@@ -155,7 +155,7 @@ function JobCard({ job, area }: { job: BoardJob; area: string }) {
 
       <Card.Footer className="grid grid-cols-2 gap-2">
         <Link
-          href={`/owner/jobs/${job.id}`}
+          href={`/owner/${job.id}`}
           className={buttonVariants({
             variant: "outline",
             fullWidth: true,

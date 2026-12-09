@@ -1,5 +1,5 @@
 import { Alert, Breadcrumbs, Button, Card, Link } from "@heroui/react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ClaimJobButton } from "@/components/claim-job-button";
 import { StatusChip } from "@/components/status-chip";
 import {
@@ -120,16 +120,25 @@ async function OpenJobCard({ job }: { job: Job }) {
   );
 }
 
+/**
+ * Open jobs live under the board (/owner/[id]) and claimed ones under My jobs
+ * (/owner/jobs/[id]), so the sidebar marks the right section. A job on the
+ * wrong URL, such as one just claimed, redirects to the other.
+ */
 export async function JobDetail({
   params,
+  onBoard = false,
 }: {
-  params: PageProps<"/owner/jobs/[id]">["params"];
+  params: Promise<{ id: string }>;
+  onBoard?: boolean;
 }) {
   const { id } = await params;
   const job = await getJob(id);
   if (!job) notFound();
 
   const isOpen = job.status === "waiting";
+  if (isOpen !== onBoard)
+    redirect(isOpen ? `/owner/${job.id}` : `/owner/jobs/${job.id}`);
   const claimedAt = lastEventAt(job, "claimed");
   const inProgress = job.status === "claimed" || job.status === "printing";
 
