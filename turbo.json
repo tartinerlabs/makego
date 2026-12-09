@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "globalPassThroughEnv": ["HEROUI_AUTH_TOKEN"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
