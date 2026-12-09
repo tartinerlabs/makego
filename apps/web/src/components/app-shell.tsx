@@ -1,6 +1,6 @@
 "use client";
 
-import { Sidebar } from "@heroui-pro/react";
+import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
 import {
   CirclePlus,
   LayoutGrid,
@@ -48,6 +48,7 @@ export function AppShell({
       <Sidebar>
         <Sidebar.Header>
           <Brand side={side} />
+          <ModeToggle side={side} />
         </Sidebar.Header>
         <Sidebar.Content>
           <NavMenu side={side} />
@@ -57,6 +58,7 @@ export function AppShell({
       <Sidebar.Mobile>
         <Sidebar.Header>
           <Brand side={side} />
+          <ModeToggle side={side} />
         </Sidebar.Header>
         <Sidebar.Content>
           <NavMenu side={side} />
@@ -90,15 +92,30 @@ function Brand({ side }: { side: Side }) {
         />
         <span data-sidebar="label">MakeGo</span>
       </Link>
-      {side === "owner" && (
-        <span
-          data-sidebar="label"
-          className="rounded-lg border border-border px-2 py-0.5 text-xs text-muted"
-        >
-          Owner
-        </span>
-      )}
     </div>
+  );
+}
+
+// POC: one account switches between the customer and owner sides.
+function ModeToggle({ side }: { side: Side }) {
+  const router = useRouter();
+  const { collapsible, isMobile, isOpen } = useSidebar();
+  if (collapsible === "icon" && !isMobile && !isOpen) return null;
+
+  return (
+    <Segment
+      aria-label="Mode"
+      size="sm"
+      className="w-full"
+      selectedKey={side}
+      onSelectionChange={(key) => {
+        if (key === "customer" || key === "owner")
+          router.push(NAV[key][0].href);
+      }}
+    >
+      <Segment.Item id="customer">Customer</Segment.Item>
+      <Segment.Item id="owner">Owner</Segment.Item>
+    </Segment>
   );
 }
 
