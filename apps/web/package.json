@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "portless run --name makego next dev",
     "build": "next build",
     "start": "next start",
     "check-types": "tsc --noEmit"

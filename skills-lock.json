@@ -20,6 +20,20 @@
       "skillPath": "skills/hono-void/SKILL.md",
       "source": "honojs/skills",
       "sourceType": "github"
+    },
+    "oauth": {
+      "commit": "27b052a7922422877165df326464f51bdd7cddf3",
+      "computedHash": "19d92dd4a230cc11f9087bfa9016d907fc56fe2eac7a337d61a2108df9a4b11f",
+      "skillPath": "skills/oauth/SKILL.md",
+      "source": "vercel-labs/portless",
+      "sourceType": "github"
+    },
+    "portless": {
+      "commit": "27b052a7922422877165df326464f51bdd7cddf3",
+      "computedHash": "e2feef73cf718a7f367847d3cbc3e6be417a66fe1131b73fc694f1e87bdcf32d",
+      "skillPath": "skills/portless/SKILL.md",
+      "source": "vercel-labs/portless",
+      "sourceType": "github"
     }
   },
   "version": 2
