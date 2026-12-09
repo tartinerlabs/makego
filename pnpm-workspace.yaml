@@ -4,7 +4,9 @@ packages:
 
 allowBuilds:
   "@heroui-pro/react": true
+  "@swc/core": false
   "@zowe/secrets-for-zowe-sdk": false
+  cbor-extract: false
   esbuild: false
   heroui-pro: true
 

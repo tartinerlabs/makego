@@ -1,4 +1,9 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"]
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "outputs": [".output/**", ".vercel/output/**"]
+    }
+  }
 }

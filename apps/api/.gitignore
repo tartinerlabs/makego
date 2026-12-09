@@ -11,6 +11,11 @@
 # deps
 node_modules/
 
+# Build outputs
+dist/
+.nitro/
+.output/
+
 # env
 .env
 .env.production
@@ -26,3 +31,4 @@ lerna-debug.log*
 
 # misc
 .DS_Store
+/.swc

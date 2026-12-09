@@ -1,12 +1,17 @@
-import { serve } from "@hono/node-server";
-import app from "./app.ts";
+import { Hono } from "hono";
+import { start } from "workflow/api";
+import { handleUserSignup } from "../workflows/user-signup.js";
 
-serve(
-  {
-    fetch: app.fetch,
-    port: Number(process.env.PORT ?? 3001),
-  },
-  (info) => {
-    console.log(`Server is running on http://localhost:${info.port}`);
-  },
-);
+const app = new Hono();
+
+app.get("/", (c) => {
+  return c.text("Hello Hono!");
+});
+
+app.post("/api/signup", async (c) => {
+  const { email } = await c.req.json<{ email: string }>();
+  await start(handleUserSignup, [email]);
+  return c.json({ message: "User signup workflow started" });
+});
+
+export default app;

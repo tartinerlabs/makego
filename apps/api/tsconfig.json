@@ -11,8 +11,8 @@
     "typeRoots": ["./node_modules/@types"],
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
-    "rootDir": "./src",
-    "outDir": "./dist"
+    "noEmit": true,
+    "plugins": [{ "name": "workflow" }]
   },
   "exclude": ["node_modules"]
 }

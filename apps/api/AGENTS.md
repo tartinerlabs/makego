@@ -1,19 +1,19 @@
 # AGENTS.md
 
-A [Hono](https://hono.dev) app running on Node.js. The Hono app is `src/app.ts` (default export); `src/index.ts` serves it with `@hono/node-server` on port 3000.
+A [Hono](https://hono.dev) app built and served by [Nitro](https://nitro.build), with the [Workflow SDK](https://workflow-sdk.dev) set up per its [Hono guide](https://workflow-sdk.dev/docs/getting-started/hono). The Hono app is `src/index.ts` (default export); `nitro.config.ts` routes `/**` to it and loads the `workflow/nitro` module. Workflows live in `workflows/`.
 
 ## Run
 
 The commands below are written for npm. If the project has a `pnpm-lock.yaml`, `yarn.lock`, or `bun.lock`, use that package manager instead.
 
 - `npm install`
-- `npm run dev` starts the server with tsx in watch mode. It is for humans; do not start it to check your work.
-- `npm run build` compiles with tsc to `dist/`; `npm start` runs it.
+- `npm run dev` starts `nitro dev` through portless. It is for humans; do not start it to check your work.
+- `npm run build` runs `nitro build` to `.output/` (or `.vercel/output/` on Vercel).
+- `npx workflow inspect runs` or `npx workflow web` inspects local workflow runs (stored in `.workflow-data/`).
 
 ## Hono CLI
 
-Run `npx hono --help` first, and use the CLI instead of a dev server.
-The app is not at the default path, so pass `src/app.ts` to every command: `npx hono routes src/app.ts`.
+Run `npx hono --help` first, and use the CLI instead of a dev server: `npx hono routes src/index.ts`.
 
 ## Docs
 
