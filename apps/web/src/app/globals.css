@@ -1,26 +1,64 @@
 @import "tailwindcss";
+@import "@heroui/styles";
+@import "@heroui-pro/react/css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * MakeGo brand on top of the HeroUI default theme.
+ * Values come from the approved design canvas (tokens note). Light only for now:
+ * the mockups define no dark values, so <html> is pinned to the light theme.
+ */
+:root,
+[data-theme="light"] {
+  --background: #f5f6fc;
+  --foreground: #0e1217;
+  --surface: #ffffff;
+  --surface-secondary: #eef0f8;
+  --overlay: #ffffff;
+  --muted: #60636c;
+  --default: #eef0f8;
+  --default-foreground: #0e1217;
+  --border: #dfe1e7;
+  --separator: #dfe1e7;
+  --link: #4d53d9;
+
+  --field-background: #ffffff;
+  --field-foreground: #0e1217;
+  --field-placeholder: #60636c;
+  --field-border: #8b8f9a;
+  --field-border-width: 1px;
+  --field-radius: 0.625rem;
+
+  --accent: #4d53d9;
+  --accent-foreground: #ffffff;
+  --focus: #4d53d9;
+  --ring-offset-width: 3px;
+
+  --success: #1c6b44;
+  --success-foreground: #ffffff;
+  --warning: #8a5a00;
+  --warning-foreground: #ffffff;
+  --danger: #b42318;
+  --danger-foreground: #ffffff;
+
+  /* Tinted fills for chips and callouts (Printing, Ready to collect, warnings, Waiting) */
+  --accent-soft: #e4e6f8;
+  --accent-soft-foreground: #3c41b5;
+  --success-soft: #e1f2e8;
+  --success-soft-foreground: #1c6b44;
+  --warning-soft: #fbf3e4;
+  --warning-soft-foreground: #8a5a00;
+  --default-soft: #eef0f8;
+  --default-soft-foreground: #42454d;
+
+  --radius: 0.5rem;
+  /* Transparent rather than none: these feed box-shadow lists that also carry focus rings */
+  --surface-shadow: 0 0 0 0 transparent inset;
+  --field-shadow: 0 0 0 0 transparent inset;
+  --overlay-shadow: 0 24px 48px rgb(14 18 23 / 0.2);
+  --backdrop: rgb(14 18 23 / 0.45);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }

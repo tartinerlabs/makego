@@ -13,9 +13,12 @@
     "@heroui/react": "3.2.8",
     "@heroui/styles": "3.2.8",
     "@iconify/react": "6.0.5",
+    "motion": "15.0.1",
     "next": "16.5.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-resizable-panels": "4.27.2",
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.2",
