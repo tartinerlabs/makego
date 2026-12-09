@@ -3,6 +3,9 @@ packages:
   - packages/*
 
 allowBuilds:
+  "@heroui-pro/react": true
+  "@zowe/secrets-for-zowe-sdk": false
   esbuild: false
+  heroui-pro: true
 
 savePrefix: ""
