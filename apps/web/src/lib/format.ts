@@ -1,0 +1,65 @@
+import type { Order, OrderStatus, TravelRange } from "@/lib/data/types";
+
+const SG = "Asia/Singapore";
+
+/** "Sun 7 Dec, 10:14" */
+export function formatDateTime(iso: string) {
+  return new Intl.DateTimeFormat("en-SG", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: SG,
+  }).format(new Date(iso));
+}
+
+/** "Tue 9 Dec" */
+export function formatDay(isoDate: string) {
+  return new Intl.DateTimeFormat("en-SG", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: SG,
+  }).format(
+    new Date(isoDate.length === 10 ? `${isoDate}T12:00:00+08:00` : isoDate),
+  );
+}
+
+/** "2.4 MB" */
+export function formatBytes(bytes: number) {
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  if (bytes >= 1000) return `${Math.round(bytes / 1000)} KB`;
+  return `${bytes} B`;
+}
+
+/** "82 × 64 × 96 mm" */
+export function formatDimensions([w, d, h]: [number, number, number]) {
+  return `${w} × ${d} × ${h} mm`;
+}
+
+/** "3 h 20 m" */
+export function formatMinutes(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h} h ${String(m).padStart(2, "0")} m` : `${m} m`;
+}
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  waiting: "Waiting",
+  claimed: "Claimed",
+  printing: "Printing",
+  ready: "Ready to collect",
+  collected: "Collected",
+  cancelled: "Cancelled",
+};
+
+export const TRAVEL_LABEL: Record<TravelRange, string> = {
+  area: "Same area",
+  km5: "Up to 5 km",
+  km10: "Up to 10 km",
+};
+
+export const isActive = (o: Pick<Order, "status">) =>
+  o.status !== "collected" && o.status !== "cancelled";
