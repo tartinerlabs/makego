@@ -11,6 +11,7 @@ import {
   Card,
   Chip,
 } from "@heroui/react";
+import { Check, Clock, Lock, MapPin } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -26,22 +27,6 @@ const HOUR = 60 * 60 * 1000;
 
 const Num = ({ children }: { children: ReactNode }) => (
   <span className="tabular-nums">{children}</span>
-);
-
-const PinIcon = ({ className }: { className: string }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    strokeWidth="1.75"
-    className={className}
-  >
-    <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
-    <circle cx="12" cy="9.5" r="2.5" />
-  </svg>
 );
 
 const ComingSoon = ({ label }: { label: string }) => (
@@ -143,18 +128,7 @@ function CollectedCard({ order }: { order: Order }) {
       className="items-center gap-2.5 text-center"
     >
       <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          strokeWidth="2.5"
-          className="size-7"
-        >
-          <path d="M5 12l5 5L20 7" />
-        </svg>
+        <Check />
       </span>
       <h2 id="done-h" className="text-[22px] font-semibold tracking-[-0.02em]">
         Collected
@@ -223,7 +197,7 @@ function PickupCard({ order }: { order: Order }) {
         </Card.Header>
         <Card.Content className="gap-3">
           <div className="flex gap-3">
-            <PinIcon className="mt-0.5 size-5 shrink-0" />
+            <MapPin />
             <div>
               <p className="font-medium">{order.pickup.address}</p>
               <p className="text-[13px] text-muted">{order.pickupArea}</p>
@@ -231,19 +205,7 @@ function PickupCard({ order }: { order: Order }) {
           </div>
           {order.pickup.window ? (
             <div className="flex gap-3">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                strokeWidth="1.75"
-                className="mt-0.5 size-5 shrink-0"
-              >
-                <circle cx="12" cy="12" r="8.5" />
-                <path d="M12 7.5V12l3 2" />
-              </svg>
+              <Clock />
               <div>
                 <p className="font-medium tabular-nums">
                   {order.pickup.window}
@@ -274,7 +236,7 @@ function PickupCard({ order }: { order: Order }) {
     <Card aria-labelledby="pickup-h">
       <Card.Header className="flex-row items-start gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-default">
-          <PinIcon className="size-5" />
+          <MapPin />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <Card.Title id="pickup-h" aria-level={2}>
@@ -285,19 +247,7 @@ function PickupCard({ order }: { order: Order }) {
             ready to collect.
           </Card.Description>
           <span className="mt-2 flex items-center gap-1.5 text-[13px] text-muted">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              strokeWidth="1.75"
-              className="size-3.5"
-            >
-              <rect x="5" y="11" width="14" height="10" rx="2" />
-              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-            </svg>
+            <Lock />
             Hidden until ready
           </span>
         </div>

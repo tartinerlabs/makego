@@ -9,6 +9,7 @@ import {
   useMediaQuery,
 } from "@heroui/react";
 import { Segment } from "@heroui-pro/react";
+import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type Key, useState } from "react";
 import { StatusChip } from "@/components/status-chip";
@@ -132,18 +133,7 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
                 dependencies={[columns]}
                 renderEmptyState={() => (
                   <EmptyState className="flex w-full flex-col items-center justify-center gap-4 py-10 text-center">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      aria-hidden="true"
-                      className="size-6 text-muted"
-                    >
-                      <circle cx="11" cy="11" r="6.5" />
-                      <path d="M20 20l-4.4-4.4" />
-                    </svg>
+                    <Search />
                     <span className="text-sm text-muted">
                       No orders match your search.
                     </span>

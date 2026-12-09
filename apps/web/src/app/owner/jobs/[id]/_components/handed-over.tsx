@@ -1,5 +1,6 @@
 import { Card, Link } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
+import { Check } from "lucide-react";
 import NextLink from "next/link";
 import {
   getMyOwnerProfile,
@@ -32,19 +33,7 @@ export async function HandedOver({ job }: { job: Job }) {
         className="items-center gap-2.5 px-4 py-6 text-center"
       >
         <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground">
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M5 12l5 5L20 7" />
-          </svg>
+          <Check />
         </span>
         <h2
           id="done-heading"

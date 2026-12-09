@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Button, Card, Chip, toast } from "@heroui/react";
+import { ChevronRight, Clock, RefreshCw } from "lucide-react";
 import { type ReactNode, useState, useTransition } from "react";
 import { changeTravelAction } from "@/lib/actions";
 import { CancelOrderButton } from "./cancel-order-button";
@@ -34,21 +35,6 @@ function NoticeHeader({
     </Card.Header>
   );
 }
-
-const chevron = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    className="size-[18px] shrink-0 text-muted"
-  >
-    <path d="M9 5l7 7-7 7" />
-  </svg>
-);
 
 /** Shown when a waiting order has had no claim for over 24 hours. */
 export function WaitingNotice({
@@ -89,20 +75,7 @@ export function WaitingNotice({
         id="wait-h"
         title="Not claimed yet"
         iconClassName="bg-warning-soft text-warning-soft-foreground"
-        icon={
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            aria-hidden="true"
-            className="size-5"
-          >
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M12 7.5V12l3 2" />
-          </svg>
-        }
+        icon={<Clock />}
       >
         It's been on the board for{" "}
         <span className="tabular-nums">{hoursWaiting} h</span>. No owner near{" "}
@@ -127,7 +100,7 @@ export function WaitingNotice({
                 {moreOwners === 1 ? "owner" : "owners"} in range
               </span>
             </span>
-            {chevron}
+            <ChevronRight />
           </Button>
         ) : null}
         <Button
@@ -140,7 +113,7 @@ export function WaitingNotice({
             <span className="font-medium">Change the colour</span>
             <Chip size="sm">Coming soon</Chip>
           </span>
-          {chevron}
+          <ChevronRight />
         </Button>
         <div aria-live="polite" className="empty:hidden">
           {widened ? (
@@ -189,23 +162,7 @@ export function ReleasedNotice({
         id="rel-h"
         title="Back on the job board"
         iconClassName="bg-default text-foreground"
-        icon={
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="size-5"
-          >
-            <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" />
-            <path d="M20 4v5h-5" />
-            <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15" />
-            <path d="M4 20v-5h5" />
-          </svg>
-        }
+        icon={<RefreshCw />}
       >
         {ownerName} couldn't finish this and released it on{" "}
         <span className="tabular-nums">{releasedAt}</span>. Your file and

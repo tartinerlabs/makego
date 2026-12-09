@@ -7,6 +7,7 @@ import {
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@heroui-pro/react";
+import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
@@ -20,19 +21,7 @@ export default function NotFound() {
         <EmptyState size="lg">
           <EmptyStateHeader>
             <EmptyStateMedia variant="icon">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="size-6"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-4-4" />
-              </svg>
+              <Search />
             </EmptyStateMedia>
             <EmptyStateTitle aria-level={1}>Page not found</EmptyStateTitle>
             <EmptyStateDescription>

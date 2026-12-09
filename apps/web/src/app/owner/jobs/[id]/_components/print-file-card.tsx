@@ -1,4 +1,5 @@
 import { Button, Card } from "@heroui/react";
+import { Download } from "lucide-react";
 import type { Job } from "@/lib/data/types";
 import { formatBytes, formatDimensions } from "@/lib/format";
 
@@ -104,19 +105,7 @@ export function PrintFileCard({ job }: { job: Job }) {
               isDisabled
               aria-describedby="download-soon"
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-              </svg>
+              <Download />
               Download file
             </Button>
             <span id="download-soon" className="text-xs text-muted">

@@ -1,6 +1,7 @@
 "use client";
 
 import { Chip } from "@heroui/react";
+import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createOrderAction } from "@/lib/actions";
@@ -10,7 +11,6 @@ import type {
   OrderOptions,
   TravelRange,
 } from "@/lib/data/types";
-import { CheckIcon } from "./icons";
 import {
   checkModel,
   fakeDimensions,
@@ -232,11 +232,7 @@ function StepPills({ step }: { step: Step }) {
     <ol aria-label="Order steps" className="flex flex-wrap gap-2">
       <li aria-current={onReview ? undefined : "step"}>
         <Chip size="lg" variant="soft" color={onReview ? "default" : "accent"}>
-          {onReview ? (
-            <CheckIcon size={14} />
-          ) : (
-            <span className="tabular-nums">1</span>
-          )}
+          {onReview ? <Check /> : <span className="tabular-nums">1</span>}
           <Chip.Label>Model and options</Chip.Label>
         </Chip>
       </li>

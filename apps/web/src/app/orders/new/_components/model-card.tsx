@@ -17,10 +17,10 @@ import {
   TextField,
 } from "@heroui/react";
 import { DropZone, useDropZonePickerContext } from "@heroui-pro/react";
+import { Box, Upload } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { ModelFile } from "@/lib/data/types";
 import { formatBytes, formatDimensions } from "@/lib/format";
-import { CubeIcon, UploadIcon } from "./icons";
 import {
   ACCEPT_ATTR,
   extensionOf,
@@ -186,7 +186,7 @@ function EmptyUpload({
     <div className="flex flex-col gap-3">
       <DropZone.Area onDrop={handleDrop} className="min-h-64">
         <DropZone.Icon>
-          <UploadIcon size={28} />
+          <Upload />
         </DropZone.Icon>
         <DropZone.Label>Drop a 3D model here</DropZone.Label>
         <DropZone.Description>
@@ -278,7 +278,7 @@ function FileRow({ file, action }: { file: ModelFile; action?: ReactNode }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border px-3.5 py-3">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-default">
-        <CubeIcon />
+        <Box />
       </span>
       <div className="min-w-0 grow">
         <div className="truncate font-medium">{file.name}</div>
@@ -508,7 +508,7 @@ function ModelPreview({
       className="relative flex h-64 items-center justify-center rounded-xl bg-default text-muted md:h-[440px]"
     >
       <span style={colourHex ? { color: colourHex } : undefined}>
-        <CubeIcon size={120} strokeWidth={1} />
+        <Box />
       </span>
       <span className="absolute bottom-3.5 left-3.5 font-mono text-[13px] tabular-nums">
         {formatDimensions(file.dimensionsMm)}

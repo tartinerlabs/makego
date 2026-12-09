@@ -7,6 +7,7 @@ import {
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@heroui-pro/react";
+import { Box } from "lucide-react";
 import Link from "next/link";
 import { listMyOrders, type Order } from "@/lib/data";
 import { type OrderRow, OrdersTable } from "./orders-table";
@@ -62,18 +63,7 @@ export async function OrdersOverview() {
         <EmptyState size="lg">
           <EmptyStateHeader>
             <EmptyStateMedia variant="icon">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="size-6"
-              >
-                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />
-              </svg>
+              <Box />
             </EmptyStateMedia>
             <EmptyStateTitle>No orders yet</EmptyStateTitle>
             <EmptyStateDescription>

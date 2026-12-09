@@ -11,6 +11,7 @@ import {
   Select,
 } from "@heroui/react";
 import { Segment } from "@heroui-pro/react";
+import { Box, CircleCheck, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type {
   Colour,
@@ -19,7 +20,6 @@ import type {
   TravelRange,
 } from "@/lib/data/types";
 import { formatDimensions, formatMinutes, TRAVEL_LABEL } from "@/lib/format";
-import { CheckCircleIcon, CubeIcon, WarningIcon } from "./icons";
 import { GRAMS_EACH, MINUTES_EACH } from "./model";
 
 const RANGES: TravelRange[] = ["area", "km5", "km10"];
@@ -121,7 +121,7 @@ export function ReviewStep({
                 className="flex size-40 shrink-0 items-center justify-center rounded-xl bg-default text-muted"
               >
                 <span style={{ color: colour.hex }}>
-                  <CubeIcon size={72} strokeWidth={1} />
+                  <Box />
                 </span>
               </div>
               <dl className="grid grow grid-cols-1 gap-3 sm:grid-cols-2">
@@ -228,7 +228,7 @@ export function ReviewStep({
                 className="border border-border"
               >
                 <Alert.Indicator>
-                  {few ? <WarningIcon /> : <CheckCircleIcon />}
+                  {few ? <TriangleAlert /> : <CircleCheck />}
                 </Alert.Indicator>
                 <Alert.Content>
                   <Alert.Title>

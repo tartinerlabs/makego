@@ -1,4 +1,5 @@
 import { buttonVariants } from "@heroui/react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -20,17 +21,7 @@ export default function MyOrdersPage() {
           </p>
         </div>
         <Link href="/orders/new" className={buttonVariants()}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            aria-hidden="true"
-            className="size-4"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          <Plus />
           New order
         </Link>
       </div>

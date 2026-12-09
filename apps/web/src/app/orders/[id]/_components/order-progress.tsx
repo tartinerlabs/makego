@@ -7,6 +7,7 @@ import {
   TimelineMarker,
   TimelineRoot,
 } from "@heroui-pro/react";
+import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Order, OrderStatus } from "@/lib/data";
 import { formatDateTime, formatDay } from "@/lib/format";
@@ -140,35 +141,6 @@ function steps(order: Order): Step[] {
   return list;
 }
 
-const check = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    className="size-3"
-  >
-    <path d="M5 12l5 5L20 7" />
-  </svg>
-);
-
-const cross = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="3"
-    strokeLinecap="round"
-    aria-hidden="true"
-    className="size-2.5"
-  >
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-);
-
 export function OrderProgress({ order }: { order: Order }) {
   return (
     <Card aria-labelledby="progress-h">
@@ -182,8 +154,8 @@ export function OrderProgress({ order }: { order: Order }) {
           {steps(order).map((step) => (
             <TimelineItem key={step.key} status={TIMELINE_STATUS[step.state]}>
               <TimelineMarker aria-hidden="true">
-                {step.state === "done" ? check : null}
-                {step.state === "stopped" ? cross : null}
+                {step.state === "done" ? <Check /> : null}
+                {step.state === "stopped" ? <X /> : null}
               </TimelineMarker>
               <TimelineContent>
                 <p

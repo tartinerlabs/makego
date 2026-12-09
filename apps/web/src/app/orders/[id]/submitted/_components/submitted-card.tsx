@@ -1,27 +1,10 @@
 import { buttonVariants, Card } from "@heroui/react";
+import { Check, Clock, MapPin, User } from "lucide-react";
 import NextLink from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode, SVGProps } from "react";
+import type { ReactNode } from "react";
 import { StatusChip } from "@/components/status-chip";
 import { getMyOrder, getOrderOptions } from "@/lib/data";
-
-function Icon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width={18}
-      height={18}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="mt-px shrink-0 text-foreground"
-      {...props}
-    />
-  );
-}
 
 function NextItem({
   icon,
@@ -62,19 +45,7 @@ export async function SubmittedCard({
     <Card>
       <Card.Header className="items-start gap-3" role="status">
         <span className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground">
-          <svg
-            width={24}
-            height={24}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M5 12l5 5L20 7" />
-          </svg>
+          <Check />
         </span>
         <div>
           <h1
@@ -114,36 +85,15 @@ export async function SubmittedCard({
         <div>
           <h2 className="mb-3 text-[17px] font-semibold">What happens next</h2>
           <ul className="flex flex-col gap-3 text-sm text-default-soft-foreground">
-            <NextItem
-              icon={
-                <Icon>
-                  <circle cx="12" cy="8.5" r="3.5" />
-                  <path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5" />
-                </Icon>
-              }
-            >
+            <NextItem icon={<User />}>
               When an owner claims it, you'll see who's printing it and when
               they expect it to be ready.
             </NextItem>
-            <NextItem
-              icon={
-                <Icon>
-                  <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
-                  <circle cx="12" cy="9.5" r="2.5" />
-                </Icon>
-              }
-            >
+            <NextItem icon={<MapPin />}>
               Their address, a pickup window and your collection code appear
               once it's ready.
             </NextItem>
-            <NextItem
-              icon={
-                <Icon>
-                  <circle cx="12" cy="12" r="8.5" />
-                  <path d="M12 7.5V12l3 2" />
-                </Icon>
-              }
-            >
+            <NextItem icon={<Clock />}>
               If nobody claims it within a day, we'll suggest changes that bring
               in more owners.
             </NextItem>

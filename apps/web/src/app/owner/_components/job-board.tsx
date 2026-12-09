@@ -2,6 +2,12 @@
 
 import { Button, buttonVariants, Card } from "@heroui/react";
 import { EmptyState, Segment } from "@heroui-pro/react";
+import {
+  LayoutGrid,
+  type LucideIcon,
+  Pause,
+  TriangleAlert,
+} from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { ClaimJobButton } from "@/components/claim-job-button";
@@ -30,7 +36,7 @@ export function JobBoard({
       <>
         <BoardHeader subtitle={subtitle} />
         <BoardEmpty
-          icon={<path d="M9 6v12M15 6v12" />}
+          icon={Pause}
           title="You’re paused"
           body="New jobs won’t show here while Accept new jobs is off. Jobs you’ve already claimed aren’t affected."
         >
@@ -76,7 +82,7 @@ export function JobBoard({
         </div>
       ) : jobs.length > 0 ? (
         <BoardEmpty
-          icon={<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />}
+          icon={LayoutGrid}
           title="Nothing matches your stock right now"
           body={
             <>
@@ -96,7 +102,7 @@ export function JobBoard({
         </BoardEmpty>
       ) : (
         <BoardEmpty
-          icon={<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />}
+          icon={LayoutGrid}
           title="No open jobs right now"
           body="New jobs from customers near you show up here. Check back later."
         />
@@ -135,21 +141,7 @@ function JobCard({ job, area }: { job: BoardJob; area: string }) {
       <Card.Content className="justify-end gap-4">
         {job.stockMismatch && (
           <p className="flex items-center gap-1.5 text-[13px] text-warning">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className="shrink-0"
-            >
-              <path d="M12 4l9 16H3z" />
-              <path d="M12 10v4M12 17h.01" />
-            </svg>
+            <TriangleAlert />
             {job.stockMismatch}
           </p>
         )}
@@ -206,12 +198,12 @@ function JobCard({ job, area }: { job: BoardJob; area: string }) {
 }
 
 function BoardEmpty({
-  icon,
+  icon: Icon,
   title,
   body,
   children,
 }: {
-  icon: ReactNode;
+  icon: LucideIcon;
   title: string;
   body: ReactNode;
   children?: ReactNode;
@@ -221,19 +213,7 @@ function BoardEmpty({
       <EmptyState size="lg">
         <EmptyState.Header>
           <EmptyState.Media variant="icon">
-            <svg
-              width="26"
-              height="26"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              {icon}
-            </svg>
+            <Icon />
           </EmptyState.Media>
           <EmptyState.Title>{title}</EmptyState.Title>
           <EmptyState.Description className="max-w-[380px]">
