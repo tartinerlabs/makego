@@ -1,0 +1,19 @@
+{
+  "name": "api",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "5.0.0"
+  },
+  "devDependencies": {
+    "@hono/cli": "1.0.0",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}

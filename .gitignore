@@ -1,0 +1,9 @@
+node_modules
+.turbo
+.env*
+!.env.example
+.vercel
+dist
+.next
+*.tsbuildinfo
+.DS_Store
