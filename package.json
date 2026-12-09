@@ -8,10 +8,16 @@
     "build": "turbo run build",
     "check-types": "turbo run check-types",
     "lint": "biome check",
-    "format": "biome check --write"
+    "format": "biome check --write",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.2",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/config-pnpm-scopes": "21.3.0",
+    "@commitlint/types": "21.3.0",
+    "husky": "9.1.7",
     "turbo": "2.11.14"
   },
   "devEngines": {
