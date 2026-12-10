@@ -13,6 +13,18 @@
     "dev": {
       "persistent": true,
       "cache": false
+    },
+    "auth:generate": {
+      "cache": false
+    },
+    "db:push": {
+      "dependsOn": ["auth:generate"],
+      "cache": false,
+      "interactive": true
+    },
+    "db:generate": {
+      "dependsOn": ["auth:generate"],
+      "cache": false
     }
   }
 }

@@ -7,6 +7,9 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "check-types": "turbo run check-types",
+    "auth:generate": "turbo run auth:generate",
+    "db:push": "turbo run db:push",
+    "db:generate": "turbo run db:generate",
     "lint": "biome check",
     "format": "biome check --write",
     "prepare": "husky"

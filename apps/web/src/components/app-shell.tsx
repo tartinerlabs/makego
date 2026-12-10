@@ -1,10 +1,13 @@
 "use client";
 
+import { Avatar, Dropdown, Label } from "@heroui/react";
 import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
 import {
+  ChevronDown,
   CirclePlus,
   LayoutGrid,
   ListChecks,
+  LogOut,
   type LucideIcon,
   Package,
   Printer,
@@ -12,6 +15,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
+import { authClient } from "@/lib/auth-client";
 
 type Side = "customer" | "owner";
 
@@ -53,6 +57,7 @@ export function AppShell({
         <Sidebar.Content>
           <NavMenu side={side} />
         </Sidebar.Content>
+        {side === "owner" && <AccountMenu />}
         <Sidebar.Rail />
       </Sidebar>
       <Sidebar.Mobile>
@@ -63,6 +68,7 @@ export function AppShell({
         <Sidebar.Content>
           <NavMenu side={side} />
         </Sidebar.Content>
+        {side === "owner" && <AccountMenu />}
       </Sidebar.Mobile>
       <Sidebar.Main className="min-w-0 bg-background">
         <div className="flex h-14 items-center gap-3 px-4 md:px-6">
@@ -117,6 +123,62 @@ function ModeToggle({ side }: { side: Side }) {
       <Segment.Item id="owner">Owner</Segment.Item>
     </Segment>
   );
+}
+
+/** The signed-in owner, with logout. */
+function AccountMenu() {
+  const router = useRouter();
+  const { data: session } = authClient.useSession();
+  if (!session) return null;
+  const { name, image } = session.user;
+
+  return (
+    <Sidebar.Footer className="px-2 pt-0 pb-2">
+      <Dropdown>
+        <Dropdown.Trigger className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left outline-none hover:bg-default">
+          <Avatar size="sm">
+            {image && <Avatar.Image alt={name} src={image} />}
+            <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
+          </Avatar>
+          <span
+            className="truncate font-medium text-foreground text-sm"
+            data-sidebar="label"
+          >
+            {name}
+          </span>
+          <ChevronDown
+            className="ml-auto size-3 text-muted"
+            data-sidebar="label"
+          />
+        </Dropdown.Trigger>
+        <Dropdown.Popover placement="top start">
+          <Dropdown.Menu
+            aria-label="Account"
+            onAction={async (key) => {
+              if (key !== "logout") return;
+              await authClient.signOut();
+              router.push("/login");
+            }}
+          >
+            <Dropdown.Item id="logout" textValue="Log out" variant="danger">
+              <div className="flex w-full items-center justify-between gap-2">
+                <Label>Log out</Label>
+                <LogOut className="size-3.5 text-danger" />
+              </div>
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    </Sidebar.Footer>
+  );
+}
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
 }
 
 function NavMenu({ side }: { side: Side }) {
