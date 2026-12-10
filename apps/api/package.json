@@ -7,6 +7,10 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@neon/config": "1.14.18",
+    "@neon/env": "2.1.21",
+    "@neondatabase/serverless": "1.2.2",
+    "drizzle-orm": "1.0.0-rc.6",
     "hono": "5.0.0",
     "nitro": "3.0.261103-rc",
     "rollup": "4.70.1",
@@ -15,6 +19,7 @@
   "devDependencies": {
     "@hono/cli": "1.0.0",
     "@types/node": "26.6.11",
+    "drizzle-kit": "1.0.0-rc.6",
     "rolldown": "1.4.0",
     "typescript": "7.0.2"
   }
