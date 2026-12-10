@@ -25,6 +25,9 @@
     "db:generate": {
       "dependsOn": ["auth:generate"],
       "cache": false
+    },
+    "db:migrate": {
+      "cache": false
     }
   }
 }
