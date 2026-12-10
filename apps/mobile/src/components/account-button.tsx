@@ -1,0 +1,19 @@
+import { Link } from "expo-router";
+import { Avatar, PressableFeedback } from "heroui-native";
+
+import { customer } from "@/data/mock";
+
+export function AccountButton() {
+  return (
+    <Link href="/profile" asChild>
+      <PressableFeedback
+        accessibilityRole="button"
+        accessibilityLabel="Account and profile"
+      >
+        <Avatar size="sm" alt={customer.name}>
+          <Avatar.Fallback>{customer.initials}</Avatar.Fallback>
+        </Avatar>
+      </PressableFeedback>
+    </Link>
+  );
+}

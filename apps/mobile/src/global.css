@@ -1,9 +1,68 @@
-:root {
-  --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+@import "tailwindcss";
+@import "uniwind";
+@import "heroui-native/styles";
+@import "heroui-native-pro/styles";
+
+@source "../node_modules/heroui-native/lib";
+@source "../node_modules/heroui-native-pro/lib";
+
+/*
+ * MakeGo brand on top of the HeroUI Native default theme, matching apps/web.
+ * Values come from the approved design canvas. Light only for now: the mockups
+ * define no dark values, so the app is pinned to the light theme.
+ */
+@layer theme {
+  :root {
+    @variant light {
+      --font-normal: "Geist_400Regular";
+      --font-medium: "Geist_500Medium";
+      --font-semibold: "Geist_600SemiBold";
+      --font-bold: "Geist_600SemiBold";
+      --font-mono: "GeistMono_400Regular";
+
+      --background: #f5f6fc;
+      --foreground: #0e1217;
+      --surface: #ffffff;
+      --surface-foreground: #0e1217;
+      --surface-secondary: #eef0f8;
+      --surface-secondary-foreground: #0e1217;
+      --overlay: #ffffff;
+      --overlay-foreground: #0e1217;
+      --muted: #60636c;
+      --default: #eef0f8;
+      --default-foreground: #0e1217;
+      --border: #dfe1e7;
+      --separator: #dfe1e7;
+      --link: #4d53d9;
+
+      --field-background: #ffffff;
+      --field-foreground: #0e1217;
+      --field-placeholder: #60636c;
+      --field-border: #8b8f9a;
+
+      --accent: #4d53d9;
+      --accent-foreground: #ffffff;
+      --focus: #4d53d9;
+
+      --success: #1c6b44;
+      --success-foreground: #ffffff;
+      --warning: #8a5a00;
+      --warning-foreground: #ffffff;
+      --danger: #b42318;
+      --danger-foreground: #ffffff;
+
+      --surface-shadow: 0 0 0 0 transparent inset;
+      --field-shadow: 0 0 0 0 transparent inset;
+      --backdrop: rgb(14 18 23 / 0.45);
+    }
+
+    /* Uniwind needs every theme to define the same variables. Dark is unused for now. */
+    @variant dark {
+      --font-normal: "Geist_400Regular";
+      --font-medium: "Geist_500Medium";
+      --font-semibold: "Geist_600SemiBold";
+      --font-bold: "Geist_600SemiBold";
+      --font-mono: "GeistMono_400Regular";
+    }
+  }
 }

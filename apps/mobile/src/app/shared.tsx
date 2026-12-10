@@ -1,0 +1,104 @@
+import { Button, Host, Text } from "@expo/ui";
+import { frame } from "@expo/ui/swift-ui/modifiers";
+import { router } from "expo-router";
+import { Chip, Typography, useThemeColor } from "heroui-native";
+import { Platform, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ModelTile } from "@/components/model-tile";
+import { savedModels } from "@/data/mock";
+
+export default function SharedScreen() {
+  const insets = useSafeAreaInsets();
+  const accent = useThemeColor("accent");
+  const model = savedModels[0];
+
+  return (
+    <View className="flex-1 bg-background">
+      <View className="flex-1 gap-4 p-4 pt-6">
+        <Chip variant="soft" color="success" className="self-start">
+          <Chip.Label>Saved from {model.source}</Chip.Label>
+        </Chip>
+
+        <View className="flex-row items-center gap-4">
+          <ModelTile hex={model.hex} size={72} />
+          <View className="flex-1 gap-1">
+            <Typography.Heading type="h4">{model.name}</Typography.Heading>
+            <Typography.Paragraph type="body-sm" color="muted">
+              <Typography type="body-sm" color="muted" className="font-mono">
+                {model.parts}
+              </Typography>{" "}
+              parts ·{" "}
+              <Typography type="body-sm" color="muted" className="font-mono">
+                {model.size}
+              </Typography>{" "}
+              · STL
+            </Typography.Paragraph>
+            <Typography.Paragraph
+              type="body-sm"
+              className={model.fit.ok ? "text-success" : "text-warning"}
+            >
+              {model.fit.message}
+            </Typography.Paragraph>
+          </View>
+        </View>
+
+        <Typography.Paragraph type="body-sm" color="muted">
+          It's in Saved now. Nothing is sent for printing until you check out
+          your cart.
+        </Typography.Paragraph>
+      </View>
+
+      <View
+        className="gap-2 border-t border-border bg-surface px-4 pt-3"
+        style={{ paddingBottom: insets.bottom + 16 }}
+      >
+        <Host
+          matchContents={{ vertical: true }}
+          seedColor={accent}
+          style={{ width: "100%" }}
+        >
+          <Button
+            variant="filled"
+            onPress={() =>
+              router.replace({
+                pathname: "/add-to-cart/[modelId]",
+                params: { modelId: model.id },
+              })
+            }
+            style={{ height: 48 }}
+          >
+            <Text
+              style={{ width: "100%" }}
+              modifiers={
+                Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+              }
+            >
+              Add to cart
+            </Text>
+          </Button>
+        </Host>
+        <Host
+          matchContents={{ vertical: true }}
+          seedColor={accent}
+          style={{ width: "100%" }}
+        >
+          <Button
+            variant="outlined"
+            onPress={() => router.back()}
+            style={{ height: 48 }}
+          >
+            <Text
+              style={{ width: "100%" }}
+              modifiers={
+                Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+              }
+            >
+              Keep in Saved
+            </Text>
+          </Button>
+        </Host>
+      </View>
+    </View>
+  );
+}

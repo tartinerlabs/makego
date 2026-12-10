@@ -9,5 +9,6 @@ allowBuilds:
   cbor-extract: false
   esbuild: false
   heroui-pro: true
+  heroui-native-pro: true
 
 savePrefix: ""
