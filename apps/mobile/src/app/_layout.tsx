@@ -15,7 +15,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Uniwind } from "uniwind";
 
-import { CartProvider } from "@/data/store";
+import { CartProvider, OrdersProvider } from "@/data/store";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -40,26 +40,28 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <HeroUINativeProvider>
         <CartProvider>
-          <StatusBar style="dark" />
-          <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="shared"
-              options={{
-                presentation: "formSheet",
-                headerShown: false,
-                sheetAllowedDetents: [0.6],
-              }}
-            />
-            <Stack.Screen
-              name="add-to-cart/[modelId]"
-              options={{ presentation: "modal", title: "Add to cart" }}
-            />
-            <Stack.Screen
-              name="profile"
-              options={{ presentation: "modal", title: "Profile" }}
-            />
-          </Stack>
+          <OrdersProvider>
+            <StatusBar style="dark" />
+            <Stack>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="shared"
+                options={{
+                  presentation: "formSheet",
+                  headerShown: false,
+                  sheetAllowedDetents: [0.6],
+                }}
+              />
+              <Stack.Screen
+                name="add-to-cart/[modelId]"
+                options={{ presentation: "modal", title: "Add to cart" }}
+              />
+              <Stack.Screen
+                name="profile"
+                options={{ presentation: "modal", title: "Profile" }}
+              />
+            </Stack>
+          </OrdersProvider>
         </CartProvider>
       </HeroUINativeProvider>
     </GestureHandlerRootView>

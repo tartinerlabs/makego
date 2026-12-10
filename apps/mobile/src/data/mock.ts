@@ -1,4 +1,11 @@
-import type { Colour, Order, Owner, SavedModel } from "@/data/types";
+import type {
+  ChatMessage,
+  Colour,
+  Material,
+  Order,
+  Owner,
+  SavedModel,
+} from "@/data/types";
 
 // Sample data copied from the approved design canvas. Replace with API calls later.
 
@@ -23,7 +30,7 @@ export const materials = [
 ] as const;
 
 /** How many owners near the customer stock each colour, per material. */
-export const stock: Record<string, Record<"PLA" | "PETG", number>> = {
+export const stock: Record<string, Partial<Record<Material, number>>> = {
   white: { PLA: 6, PETG: 4 },
   charcoal: { PLA: 5, PETG: 3 },
   grey: { PLA: 4, PETG: 2 },
@@ -95,6 +102,47 @@ export const savedModels: SavedModel[] = [
   },
 ];
 
+/** Models from collected orders that are no longer in Saved, so they can be reordered. */
+const orderedModels: SavedModel[] = [
+  {
+    id: "headphone-hook",
+    name: "Under-desk headphone hook",
+    source: "printables.com",
+    parts: 1,
+    size: "70 × 40 × 55 mm",
+    hex: "#9a9ea8",
+    fit: fits,
+    grams: 32,
+    minutes: 110,
+  },
+  {
+    id: "knight",
+    name: "Miniature knight",
+    source: "thingiverse.com",
+    parts: 1,
+    size: "28 × 28 × 40 mm",
+    hex: "#9a9ea8",
+    fit: fits,
+    grams: 9,
+    minutes: 45,
+  },
+  {
+    id: "tower",
+    name: "Castle tower",
+    source: "printables.com",
+    parts: 2,
+    size: "60 × 60 × 120 mm",
+    hex: "#2f4a8a",
+    fit: fits,
+    grams: 28,
+    minutes: 110,
+  },
+];
+
+/** Every model the cart can hold: Saved plus models from past orders. */
+export const models = [...savedModels, ...orderedModels];
+
+/** Every owner near the customer. The first four can print the current cart. */
 export const owners: Owner[] = [
   {
     id: "junhao",
@@ -132,7 +180,66 @@ export const owners: Owner[] = [
     printer: "Creality K1",
     prints: 9,
   },
+  {
+    id: "weiming",
+    name: "Wei Ming K.",
+    initials: "WK",
+    area: "Tampines",
+    distance: "1.2 km",
+    printer: "Bambu Lab A1",
+    prints: 12,
+  },
+  {
+    id: "daniel",
+    name: "Daniel W.",
+    initials: "DW",
+    area: "Simei",
+    distance: "2.6 km",
+    printer: "Creality K1",
+    prints: 14,
+  },
+  {
+    id: "hannah",
+    name: "Hannah O.",
+    initials: "HO",
+    area: "Bedok",
+    distance: "3.9 km",
+    printer: "Bambu Lab A1 mini",
+    prints: 7,
+  },
+  {
+    id: "hafiz",
+    name: "Hafiz M.",
+    initials: "HM",
+    area: "Bedok North",
+    distance: "4.0 km",
+    printer: "Prusa MK4",
+    prints: 31,
+  },
+  {
+    id: "farid",
+    name: "Farid A.",
+    initials: "FA",
+    area: "Pasir Ris",
+    distance: "5.2 km",
+    printer: "Bambu Lab X1C",
+    prints: 64,
+  },
+  {
+    id: "grace",
+    name: "Grace L.",
+    initials: "GL",
+    area: "Paya Lebar",
+    distance: "7.8 km",
+    printer: "Prusa XL",
+    prints: 23,
+  },
 ];
+
+/** Owners who can print every line in the current cart. */
+export const cartOwners = owners.filter((owner) =>
+  ["junhao", "priya", "siti", "marcus"].includes(owner.id),
+);
 
 /** Owners nearby who can't print every line in the cart, with the reason. */
 export const ineligibleOwners = [
@@ -154,6 +261,9 @@ export const ineligibleOwners = [
 
 export const MAX_OWNERS_FIRST_ROUND = 3;
 
+/** Most owners a customer can choose when choosing owners again. */
+export const MAX_OWNERS_AGAIN = 5;
+
 const steps = (dates: (string | undefined)[], acceptedBy?: string) =>
   [
     "Requested",
@@ -162,6 +272,68 @@ const steps = (dates: (string | undefined)[], acceptedBy?: string) =>
     "Ready to collect",
     "Collected",
   ].map((label, i) => ({ label, date: dates[i] }));
+
+/** Placeholder step that resend() swaps for "Sent to new owners". */
+export const CHOOSE_AGAIN_STEP = "Choose new owners";
+
+/** Timeline after a request expired or an owner released it. */
+const chooseAgainSteps = (
+  requested: string,
+  ended: { label: string; date: string },
+) => [
+  { label: "Requested", date: requested },
+  ended,
+  { label: CHOOSE_AGAIN_STEP },
+  { label: "Accepted" },
+  { label: "Printing" },
+  { label: "Ready to collect" },
+  { label: "Collected" },
+];
+
+const siti1038Chat: ChatMessage[] = [
+  { id: "m1", kind: "system", text: "Siti accepted your request · 5 Dec" },
+  {
+    id: "m2",
+    kind: "theirs",
+    text: `Hi ${customer.name}, I can print all three. For the knob, is the hole round or D-shaped?`,
+    time: "5 Dec 13:02",
+  },
+  {
+    id: "m3",
+    kind: "mine",
+    photo: "hand",
+    text: "D-shaped. About 6 mm across, 4.5 mm on the flat side.",
+    time: "5 Dec 13:10",
+  },
+  {
+    id: "m4",
+    kind: "theirs",
+    text: "Thanks. I will print a test ring first to check the fit.",
+    time: "5 Dec 13:14",
+  },
+  { id: "m5", kind: "system", text: "Printing started · 8 Dec" },
+  { id: "m6", kind: "divider", text: "3 new" },
+  {
+    id: "m7",
+    kind: "theirs",
+    photo: "bed",
+    text: "Done. The test ring is snug on a 6 mm shaft, so the knob should fit.",
+    time: "8 Dec 20:31",
+  },
+  {
+    id: "m8",
+    kind: "theirs",
+    text: "The 4 cable clips and 2 caddy hooks are done too. All 7 pieces are in one bag.",
+    time: "8 Dec 20:32",
+  },
+  { id: "m9", kind: "system", text: "Ready to collect · Tue 9 Dec, 6–9 pm" },
+  {
+    id: "m10",
+    kind: "theirs",
+    text: "Meet at the lift lobby of my block? Message me when you are near and I will come down.",
+    time: "8 Dec 20:33",
+  },
+];
 
 export const orders: Order[] = [
   {
@@ -172,6 +344,7 @@ export const orders: Order[] = [
     summary: "3 models · 9 pieces · Sent to 3 owners · 18 h left",
     lines: [
       {
+        modelId: "organiser",
         name: "Modular cable organiser",
         material: "PLA",
         colour: "Charcoal",
@@ -180,6 +353,7 @@ export const orders: Order[] = [
         qty: 1,
       },
       {
+        modelId: "shelf",
         name: "Hex wall shelf",
         material: "PLA",
         colour: "Sand",
@@ -188,6 +362,7 @@ export const orders: Order[] = [
         qty: 2,
       },
       {
+        modelId: "label",
         name: "Desk drawer label holder",
         material: "PETG",
         colour: "Charcoal",
@@ -198,6 +373,7 @@ export const orders: Order[] = [
     ],
     grams: 258,
     minutes: 910,
+    round: 1,
     candidates: [
       { ownerId: "junhao", state: "waiting" },
       { ownerId: "siti", state: "declined", note: "Busy this week" },
@@ -206,7 +382,56 @@ export const orders: Order[] = [
     sentAt: "today at 07:02",
     expiresIn: "18 h",
     expiresAt: "Thu 11 Dec, 07:02",
+    maxOwners: MAX_OWNERS_AGAIN,
     timeline: steps(["10 Dec, 07:02"]),
+  },
+  {
+    id: "mg-1049",
+    code: "MG-1049",
+    title: "Planter with drip tray and 2 more",
+    status: "expired",
+    summary: "3 models · 9 pieces · No one accepted, choose again",
+    lines: [
+      {
+        modelId: "planter",
+        name: "Planter with drip tray",
+        material: "PLA",
+        colour: "White",
+        hex: "#f4f4f1",
+        size: "120 × 120 × 110 mm",
+        qty: 2,
+      },
+      {
+        modelId: "label",
+        name: "Desk drawer label holder",
+        material: "PETG",
+        colour: "Charcoal",
+        hex: "#3a3d45",
+        size: "40 × 12 × 18 mm",
+        qty: 6,
+      },
+      {
+        modelId: "organiser",
+        name: "Modular cable organiser",
+        material: "PLA",
+        colour: "Sand",
+        hex: "#d8c3a0",
+        size: "118 × 64 × 40 mm",
+        qty: 1,
+      },
+    ],
+    grams: 272,
+    minutes: 1010,
+    round: 1,
+    sentAt: "Tue 9 Dec, 06:40",
+    expiredAt: "Wed 10 Dec, 06:40",
+    askedBefore: ["junhao", "siti", "marcus"],
+    ineligible: [{ ownerId: "weiming", reason: "No PETG Charcoal" }],
+    maxOwners: MAX_OWNERS_AGAIN,
+    timeline: chooseAgainSteps("9 Dec, 06:40", {
+      label: "No one accepted in 24 h",
+      date: "10 Dec, 06:40",
+    }),
   },
   {
     id: "mg-1047",
@@ -217,25 +442,38 @@ export const orders: Order[] = [
     lines: [
       {
         name: "Monitor riser feet",
-        material: "PLA",
+        material: "TPU",
         colour: "Charcoal",
         hex: "#3a3d45",
-        size: "60 × 60 × 35 mm",
+        size: "60 × 60 × 18 mm",
         qty: 4,
       },
       {
-        name: "Cable tidy clip",
+        name: "Monitor cable tray",
         material: "PLA",
         colour: "Charcoal",
         hex: "#3a3d45",
-        size: "30 × 18 × 12 mm",
+        size: "160 × 40 × 30 mm",
         qty: 2,
       },
     ],
-    grams: 96,
-    minutes: 380,
+    grams: 132,
+    minutes: 480,
+    round: 1,
     releasedBy: "Daniel",
-    timeline: steps(["6 Dec"]),
+    releaseReason:
+      "My printer's nozzle is clogged and the part won't arrive until next week.",
+    releasedAt: "Tue 9 Dec, 11:20",
+    askedBefore: ["daniel", "siti", "marcus"],
+    ineligible: [
+      { ownerId: "junhao", reason: "No TPU" },
+      { ownerId: "weiming", reason: "No TPU" },
+    ],
+    maxOwners: MAX_OWNERS_AGAIN,
+    timeline: chooseAgainSteps("7 Dec", {
+      label: "Accepted by Daniel, then released",
+      date: "9 Dec",
+    }),
   },
   {
     id: "mg-1041",
@@ -257,6 +495,29 @@ export const orders: Order[] = [
     minutes: 260,
     owner: { ...owners[0], postalCode: "521123" },
     pickup: { window: "Fri 12 Dec, 7–9 pm", collectionCode: "3910" },
+    chat: {
+      state: "open",
+      messages: [
+        {
+          id: "m1",
+          kind: "system",
+          text: "Jun Hao accepted your request · 7 Dec",
+        },
+        {
+          id: "m2",
+          kind: "theirs",
+          text: `Hi ${customer.name}, I have PETG Charcoal loaded. Both stands should be ready by Friday.`,
+          time: "7 Dec 10:12",
+        },
+        {
+          id: "m3",
+          kind: "mine",
+          text: "Great, thanks. Friday evening works for me.",
+          time: "7 Dec 10:20",
+        },
+        { id: "m4", kind: "system", text: "Printing started · 9 Dec" },
+      ],
+    },
     timeline: steps(["7 Dec", "7 Dec", "9 Dec"], "Jun Hao"),
   },
   {
@@ -295,17 +556,19 @@ export const orders: Order[] = [
     minutes: 168,
     owner: { ...owners[2], postalCode: "460512" },
     pickup: { window: "Tue 9 Dec, 6–9 pm", collectionCode: "4827" },
-    unread: 1,
+    unread: 3,
+    chat: { state: "open", messages: siti1038Chat },
     timeline: steps(["5 Dec", "5 Dec", "8 Dec", "8 Dec"], "Siti"),
   },
   {
     id: "mg-1029",
     code: "MG-1029",
-    title: "Under-desk headphone hook",
+    title: "Under-desk headphone hook and 2 more",
     status: "collected",
-    summary: "PLA · Grey · ×1 · 2 Dec",
+    summary: "3 models · 7 pieces · 10 Dec",
     lines: [
       {
+        modelId: "headphone-hook",
         name: "Under-desk headphone hook",
         material: "PLA",
         colour: "Grey",
@@ -313,11 +576,86 @@ export const orders: Order[] = [
         size: "70 × 40 × 55 mm",
         qty: 1,
       },
+      {
+        modelId: "label",
+        name: "Desk drawer label holder",
+        material: "PETG",
+        colour: "Charcoal",
+        hex: "#3a3d45",
+        size: "40 × 12 × 18 mm",
+        qty: 4,
+      },
+      {
+        modelId: "planter",
+        name: "Planter with drip tray",
+        material: "PLA",
+        colour: "White",
+        hex: "#f4f4f1",
+        size: "120 × 120 × 110 mm",
+        qty: 2,
+      },
     ],
-    grams: 32,
-    minutes: 110,
-    owner: { ...owners[1], postalCode: "529654" },
-    timeline: steps(["29 Nov", "29 Nov", "30 Nov", "1 Dec", "2 Dec"], "Priya"),
+    grams: 246,
+    minutes: 870,
+    owner: { ...owners[2], postalCode: "460512" },
+    pickup: { window: "Tue 9 Dec, 6–9 pm", collectionCode: "2265" },
+    collectedAt: "Wed 10 Dec, 18:45",
+    chat: {
+      state: "ending",
+      deletesOn: "Wed 17 Dec",
+      daysLeft: 7,
+      messages: [
+        {
+          id: "m1",
+          kind: "system",
+          text: "Ready to collect · Tue 9 Dec, 6–9 pm",
+        },
+        {
+          id: "m2",
+          kind: "mine",
+          text: "Sorry, I could not make it yesterday. Is 6:30 pm today okay?",
+          time: "10 Dec 09:15",
+        },
+        {
+          id: "m3",
+          kind: "theirs",
+          text: "Sure. Same place, the lift lobby.",
+          time: "10 Dec 09:40",
+        },
+        {
+          id: "m4",
+          kind: "mine",
+          text: "I am at the lift lobby now.",
+          time: "10 Dec 18:38",
+        },
+        {
+          id: "m5",
+          kind: "system",
+          text: "Siti handed over all 7 pieces · 10 Dec 18:42",
+        },
+        {
+          id: "m6",
+          kind: "system",
+          text: "You marked the order collected · 10 Dec 18:45",
+        },
+        {
+          id: "m7",
+          kind: "mine",
+          text: "The hook fits perfectly and the planters look great. Thanks, Siti!",
+          time: "10 Dec 19:02",
+        },
+        {
+          id: "m8",
+          kind: "theirs",
+          text: "Glad it worked. Enjoy the planters!",
+          time: "10 Dec 19:05",
+        },
+      ],
+    },
+    timeline: steps(
+      ["3 Dec", "3 Dec", "5 Dec", "9 Dec", "10 Dec, 18:45"],
+      "Siti",
+    ),
   },
   {
     id: "mg-1021",
@@ -327,6 +665,7 @@ export const orders: Order[] = [
     summary: "2 models · 5 pieces · 28 Nov",
     lines: [
       {
+        modelId: "knight",
         name: "Miniature knight",
         material: "PLA",
         colour: "Grey",
@@ -335,6 +674,7 @@ export const orders: Order[] = [
         qty: 4,
       },
       {
+        modelId: "tower",
         name: "Castle tower",
         material: "PLA",
         colour: "Deep blue",
@@ -346,6 +686,8 @@ export const orders: Order[] = [
     grams: 64,
     minutes: 290,
     owner: { ...owners[2], postalCode: "460512" },
+    collectedAt: "Fri 28 Nov, 17:20",
+    chat: { state: "deleted", deletedOn: "Fri 5 Dec", messages: [] },
     timeline: steps(["24 Nov", "24 Nov", "25 Nov", "27 Nov", "28 Nov"], "Siti"),
   },
 ];

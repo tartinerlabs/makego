@@ -16,6 +16,8 @@ export default function OrdersLayout() {
         }}
       />
       <Stack.Screen name="[orderId]" options={{ title: "" }} />
+      <Stack.Screen name="choose-owners" options={{ title: "" }} />
+      <Stack.Screen name="chat/[orderId]" options={{ title: "" }} />
     </Stack>
   );
 }

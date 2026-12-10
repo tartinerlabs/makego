@@ -13,10 +13,20 @@ import { ScrollView, View } from "react-native";
 
 import { ModelTile } from "@/components/model-tile";
 import { StatusChip } from "@/components/status-chip";
-import { orders, statusLabel } from "@/data/mock";
+import { statusLabel } from "@/data/mock";
+import { useOrders } from "@/data/store";
 import type { Order } from "@/data/types";
 
 type Filter = "all" | "active" | "collected";
+
+const activeStatuses: Order["status"][] = [
+  "requested",
+  "expired",
+  "released",
+  "accepted",
+  "printing",
+  "ready",
+];
 
 function unreadLabel(count: number) {
   return `${count} unread ${count === 1 ? "message" : "messages"}`;
@@ -103,6 +113,7 @@ function OrderRow({ order }: { order: Order }) {
 
 export default function OrdersScreen() {
   const [filter, setFilter] = useState<Filter>("all");
+  const { orders } = useOrders();
   const mutedColor = useThemeColor("muted");
   const accentColor = useThemeColor("accent");
   const router = useRouter();
@@ -140,7 +151,7 @@ export default function OrdersScreen() {
   }
 
   const visible = orders.filter((order) => {
-    if (filter === "active") return order.status !== "collected";
+    if (filter === "active") return activeStatuses.includes(order.status);
     if (filter === "collected") return order.status === "collected";
     return true;
   });
@@ -168,11 +179,28 @@ export default function OrdersScreen() {
           </Segment.Item>
         </Segment.Group>
       </Segment>
-      <View className="gap-2.5">
-        {visible.map((order) => (
-          <OrderRow key={order.id} order={order} />
-        ))}
-      </View>
+      {visible.length === 0 ? (
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Title>
+              {filter === "collected"
+                ? "No collected orders yet"
+                : "No active orders"}
+            </EmptyState.Title>
+            <EmptyState.Description>
+              {filter === "collected"
+                ? "Orders you've picked up show up here."
+                : "Orders waiting for an owner, printing or ready to collect show up here."}
+            </EmptyState.Description>
+          </EmptyState.Header>
+        </EmptyState>
+      ) : (
+        <View className="gap-2.5">
+          {visible.map((order) => (
+            <OrderRow key={order.id} order={order} />
+          ))}
+        </View>
+      )}
     </ScrollView>
   );
 }

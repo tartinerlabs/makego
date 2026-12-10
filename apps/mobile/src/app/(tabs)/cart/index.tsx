@@ -13,13 +13,7 @@ import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModelTile } from "@/components/model-tile";
-import {
-  colours,
-  customer,
-  formatMinutes,
-  owners,
-  savedModels,
-} from "@/data/mock";
+import { colours, customer, formatMinutes, models, owners } from "@/data/mock";
 import { useCart } from "@/data/store";
 
 export default function CartScreen() {
@@ -29,7 +23,7 @@ export default function CartScreen() {
   const accent = useThemeColor("accent");
 
   const items = lines.flatMap((line) => {
-    const model = savedModels.find((m) => m.id === line.modelId);
+    const model = models.find((m) => m.id === line.modelId);
     const colour = colours.find((c) => c.id === line.colourId);
     return model && colour ? [{ line, model, colour }] : [];
   });
@@ -65,7 +59,8 @@ export default function CartScreen() {
             <EmptyState.Header>
               <EmptyState.Title>Your cart is empty</EmptyState.Title>
               <EmptyState.Description>
-                Add models from Saved when you're ready to print them.
+                Models you add from Saved show up here, ready to send to an
+                owner as one request.
               </EmptyState.Description>
             </EmptyState.Header>
             <EmptyState.Content>

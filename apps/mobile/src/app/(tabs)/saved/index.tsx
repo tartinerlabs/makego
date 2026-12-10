@@ -29,51 +29,53 @@ export default function SavedScreen() {
         want it printed.
       </Typography.Paragraph>
 
-      <View className="gap-2">
-        <View className="flex-row gap-2">
-          <Host
-            matchContents={{ vertical: true }}
-            seedColor={accent}
-            style={{ flex: 1 }}
-          >
-            <Button variant="outlined" onPress={() => router.push("/shared")}>
-              <Text
-                style={{ width: "100%" }}
-                modifiers={
-                  Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                }
-              >
-                Paste link
-              </Text>
-            </Button>
-          </Host>
-          <Host
-            matchContents={{ vertical: true }}
-            seedColor={accent}
-            style={{ flex: 1 }}
-          >
-            <Button
-              variant="outlined"
-              onPress={() =>
-                toast.show({ label: "Uploading files is coming soon" })
-              }
+      {savedModels.length > 0 ? (
+        <View className="gap-2">
+          <View className="flex-row gap-2">
+            <Host
+              matchContents={{ vertical: true }}
+              seedColor={accent}
+              style={{ flex: 1 }}
             >
-              <Text
-                style={{ width: "100%" }}
-                modifiers={
-                  Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+              <Button variant="outlined" onPress={() => router.push("/shared")}>
+                <Text
+                  style={{ width: "100%" }}
+                  modifiers={
+                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+                  }
+                >
+                  Paste link
+                </Text>
+              </Button>
+            </Host>
+            <Host
+              matchContents={{ vertical: true }}
+              seedColor={accent}
+              style={{ flex: 1 }}
+            >
+              <Button
+                variant="outlined"
+                onPress={() =>
+                  toast.show({ label: "Uploading files is coming soon" })
                 }
               >
-                Upload file
-              </Text>
-            </Button>
-          </Host>
+                <Text
+                  style={{ width: "100%" }}
+                  modifiers={
+                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+                  }
+                >
+                  Upload file
+                </Text>
+              </Button>
+            </Host>
+          </View>
+          <Typography.Paragraph type="body-sm" color="muted">
+            Or tap Share on a model page in Printables, MakerWorld or
+            Thingiverse and pick MakeGo.
+          </Typography.Paragraph>
         </View>
-        <Typography.Paragraph type="body-sm" color="muted">
-          Or tap Share on a model page in Printables, MakerWorld or Thingiverse
-          and pick MakeGo.
-        </Typography.Paragraph>
-      </View>
+      ) : null}
 
       {savedModels.length === 0 ? (
         <EmptyState>
@@ -81,12 +83,21 @@ export default function SavedScreen() {
             <EmptyState.Media variant="icon">
               <SymbolView name="bookmark" size={24} tintColor={mutedColor} />
             </EmptyState.Media>
-            <EmptyState.Title>No saved models yet</EmptyState.Title>
+            <EmptyState.Title>Nothing saved yet</EmptyState.Title>
             <EmptyState.Description>
-              Models you share to MakeGo or upload show up here, ready to add to
-              your cart.
+              Models you share from Printables, MakerWorld or Thingiverse (Share
+              &gt; MakeGo) or upload show up here.
             </EmptyState.Description>
           </EmptyState.Header>
+          <EmptyState.Content>
+            <Host matchContents seedColor={accent}>
+              <Button
+                variant="filled"
+                label="Paste link"
+                onPress={() => router.push("/shared")}
+              />
+            </Host>
+          </EmptyState.Content>
         </EmptyState>
       ) : (
         <View className="gap-3">

@@ -15,13 +15,7 @@ import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModelTile } from "@/components/model-tile";
-import {
-  colours,
-  formatMinutes,
-  materials,
-  savedModels,
-  stock,
-} from "@/data/mock";
+import { colours, formatMinutes, materials, models, stock } from "@/data/mock";
 import { useCart } from "@/data/store";
 import type { Material } from "@/data/types";
 
@@ -30,7 +24,7 @@ export default function AddToCartScreen() {
   const insets = useSafeAreaInsets();
   const { lines, upsert } = useCart();
 
-  const model = savedModels.find((m) => m.id === modelId);
+  const model = models.find((m) => m.id === modelId);
   const existing = lines.find((l) => l.modelId === modelId);
 
   const [material, setMaterial] = useState<Material>(
