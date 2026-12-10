@@ -3,6 +3,15 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "env": [
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "OAUTH_PROXY_SECRET"
+      ],
       "outputs": [
         "$TURBO_EXTENDS$",
         ".next/**",
