@@ -16,19 +16,21 @@ import { markReadyAction } from "@/lib/actions";
 type Props = {
   jobId: string;
   windows: string[];
-  address: string;
+  postalCode: string;
   customerName: string;
-  /** Secondary while the job hasn't started printing yet. */
-  isPrimary: boolean;
+  modelCount: number;
+  /** Models not ticked as printed yet; Mark ready waits for all of them. */
+  modelsLeft: number;
 };
 
-/** Pick a pickup window, then share the address and mark the job ready. */
+/** Pick a pickup window, then mark the job ready. */
 export function MarkReadyForm({
   jobId,
   windows,
-  address,
+  postalCode,
   customerName,
-  isPrimary,
+  modelCount,
+  modelsLeft,
 }: Props) {
   const [pickupWindow, setPickupWindow] = useState<string | null>(null);
   const [error, setError] = useState<string>();
@@ -51,7 +53,7 @@ export function MarkReadyForm({
       const result = await markReadyAction(jobId, pickupWindow);
       if (result.ok) {
         succeeded.current = true;
-        toast.success(`Marked ready. Address shared with ${customerName}.`);
+        toast.success(`Marked ready. ${customerName} has your pickup window.`);
       } else {
         setError(result.error);
       }
@@ -76,9 +78,10 @@ export function MarkReadyForm({
             <Select.Indicator />
           </Select.Trigger>
           <Description>
-            Marking it ready shares your full address, {address}, and this
-            window with {customerName}
-            {customerName.endsWith(".") ? "" : "."}
+            Marking the order ready sends this window to {customerName}. They
+            already have your postal code,{" "}
+            <span className="tabular-nums">{postalCode}</span>. Agree the exact
+            spot in chat.
           </Description>
           <Select.Popover>
             <ListBox>
@@ -91,24 +94,41 @@ export function MarkReadyForm({
             </ListBox>
           </Select.Popover>
         </Select>
-        <Button
-          fullWidth
-          variant={isPrimary ? "primary" : "secondary"}
-          isDisabled={!pickupWindow}
-          isPending={isPending}
-          onPress={markReady}
-        >
-          {({ isPending }) => (
-            <>
-              {isPending && <Spinner color="current" size="sm" />}
-              Share address and mark ready
-            </>
+        <div className="flex flex-col gap-1.5">
+          <Button
+            fullWidth
+            isDisabled={!pickupWindow || modelsLeft > 0}
+            isPending={isPending}
+            onPress={markReady}
+            aria-describedby={modelsLeft > 0 ? "ready-help" : undefined}
+          >
+            {({ isPending }) => (
+              <>
+                {isPending && <Spinner color="current" size="sm" />}
+                Mark ready
+              </>
+            )}
+          </Button>
+          {modelsLeft > 0 && (
+            <p id="ready-help" className="text-[13px] text-muted">
+              {modelCount === 1 ? (
+                "Tick the model as printed first."
+              ) : (
+                <>
+                  Tick all{" "}
+                  <span className="font-mono tabular-nums">{modelCount}</span>{" "}
+                  models as printed first.{" "}
+                  <span className="font-mono tabular-nums">{modelsLeft}</span>{" "}
+                  still to go.
+                </>
+              )}
+            </p>
           )}
-        </Button>
+        </div>
       </div>
       <div aria-live="polite">
         {error && (
-          <Alert status="danger" className="mt-4 bg-danger-soft">
+          <Alert status="danger" className="mt-4">
             <Alert.Indicator />
             <Alert.Content>
               <Alert.Title>{error}</Alert.Title>

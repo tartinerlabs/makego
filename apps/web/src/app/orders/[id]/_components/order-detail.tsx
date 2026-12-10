@@ -19,6 +19,7 @@ import { StatusChip } from "@/components/status-chip";
 import { getMyOrder, getOrderOptions, type Order } from "@/lib/data";
 import { formatDateTime, formatDimensions } from "@/lib/format";
 import { CancelOrderButton } from "./cancel-order-button";
+import { ConfirmCollectedButton } from "./confirm-collected-button";
 import { OrderBreadcrumbs } from "./order-breadcrumbs";
 import { ReleasedNotice, WaitingNotice } from "./order-notices";
 import { OrderProgress } from "./order-progress";
@@ -49,12 +50,11 @@ export async function OrderDetail({
   const hoursWaiting = Math.floor(
     (Date.now() - new Date(order.createdAt).getTime()) / HOUR,
   );
-  const waitingLong =
-    order.status === "waiting" && !order.release && hoursWaiting >= 24;
+  const waitingLong = order.status === "requested" && hoursWaiting >= 24;
   const options = waitingLong ? await getOrderOptions() : null;
 
   let notice: ReactNode = null;
-  if (order.status === "waiting" && order.release) {
+  if (order.status === "released" && order.release) {
     notice = (
       <ReleasedNotice
         orderId={order.id}
@@ -92,7 +92,7 @@ export async function OrderDetail({
         <span className="text-[13px] text-muted">
           Ordered <Num>{formatDateTime(order.createdAt)}</Num>
         </span>
-        {order.status === "waiting" && !notice ? (
+        {order.status === "requested" && !notice ? (
           <CancelOrderButton orderId={order.id} title={order.title} />
         ) : null}
       </div>
@@ -199,7 +199,9 @@ function PickupCard({ order }: { order: Order }) {
           <div className="flex gap-3">
             <MapPin />
             <div>
-              <p className="font-medium">{order.pickup.address}</p>
+              <p className="font-medium tabular-nums">
+                {order.pickup.postalCode}
+              </p>
               <p className="text-[13px] text-muted">{order.pickupArea}</p>
             </div>
           </div>
@@ -225,7 +227,8 @@ function PickupCard({ order }: { order: Order }) {
             </div>
           ) : null}
         </Card.Content>
-        <Card.Footer>
+        <Card.Footer className="flex-col gap-2">
+          {order.handedOverAt && <ConfirmCollectedButton orderId={order.id} />}
           <ComingSoon label={`Message ${owner}`} />
         </Card.Footer>
       </Card>

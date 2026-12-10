@@ -47,7 +47,7 @@ function toRow(order: Order, now: number): OrderRow {
     status: order.status,
     owner: order.owner
       ? `${order.owner.name} · ${order.owner.area}`
-      : order.status === "waiting"
+      : order.status === "requested"
         ? "Not claimed yet"
         : "Not claimed",
     updated: updatedLabel(order.updatedAt, now),
@@ -86,7 +86,10 @@ export async function OrdersOverview() {
   const count = (statuses: Order["status"][]) =>
     orders.filter((o) => statuses.includes(o.status)).length;
   const stats = [
-    { label: "In progress", value: count(["waiting", "claimed", "printing"]) },
+    {
+      label: "In progress",
+      value: count(["requested", "accepted", "printing"]),
+    },
     { label: "Ready to collect", value: count(["ready"]) },
     { label: "Collected", value: count(["collected"]) },
   ];

@@ -13,7 +13,7 @@ export default function MyJobsPage() {
           My jobs
         </h1>
         <p className="mt-1 text-sm text-muted md:mt-1.5 md:text-[15px]">
-          Jobs you've claimed, from printing to handover.
+          Requests you've accepted, from printing to handover.
         </p>
       </div>
       <Suspense fallback={<JobGroupsSkeleton />}>

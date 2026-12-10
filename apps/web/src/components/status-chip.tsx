@@ -3,8 +3,10 @@ import type { OrderStatus } from "@/lib/data/types";
 import { STATUS_LABEL } from "@/lib/format";
 
 const COLOR = {
-  waiting: "default",
-  claimed: "default",
+  requested: "default",
+  expired: "warning",
+  released: "default",
+  accepted: "default",
   printing: "accent",
   ready: "success",
   collected: "default",
@@ -13,7 +15,8 @@ const COLOR = {
 
 /** The one status badge used on every list and detail page. */
 export function StatusChip({ status }: { status: OrderStatus }) {
-  const done = status === "collected" || status === "cancelled";
+  const done =
+    status === "collected" || status === "cancelled" || status === "released";
   return (
     <Chip color={COLOR[status]} variant={done ? "secondary" : "soft"} size="sm">
       {STATUS_LABEL[status]}

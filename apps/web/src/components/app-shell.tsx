@@ -5,7 +5,7 @@ import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
 import {
   ChevronDown,
   CirclePlus,
-  LayoutGrid,
+  Inbox,
   ListChecks,
   LogOut,
   type LucideIcon,
@@ -31,18 +31,23 @@ const NAV: Record<Side, NavItem[]> = {
     { href: "/orders", label: "My orders", icon: Package },
   ],
   owner: [
-    { href: "/owner", label: "Job board", icon: LayoutGrid },
+    { href: "/owner", label: "Requests", icon: Inbox },
     { href: "/owner/jobs", label: "My jobs", icon: ListChecks },
-    { href: "/owner/profile", label: "Profile and stock", icon: Printer },
+    { href: "/owner/profile", label: "Profile", icon: Printer },
   ],
 };
+
+/** Trailing counts per nav href, e.g. open requests. Usually Suspense-wrapped server components. */
+type NavChips = Partial<Record<string, ReactNode>>;
 
 /** Navigation and page frame for one side of the marketplace. */
 export function AppShell({
   side,
+  chips,
   children,
 }: {
   side: Side;
+  chips?: NavChips;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -55,7 +60,7 @@ export function AppShell({
           <ModeToggle side={side} />
         </Sidebar.Header>
         <Sidebar.Content>
-          <NavMenu side={side} />
+          <NavMenu side={side} chips={chips} />
         </Sidebar.Content>
         {side === "owner" && <AccountMenu />}
         <Sidebar.Rail />
@@ -66,7 +71,7 @@ export function AppShell({
           <ModeToggle side={side} />
         </Sidebar.Header>
         <Sidebar.Content>
-          <NavMenu side={side} />
+          <NavMenu side={side} chips={chips} />
         </Sidebar.Content>
         {side === "owner" && <AccountMenu />}
       </Sidebar.Mobile>
@@ -181,23 +186,37 @@ function initials(name: string) {
     .join("");
 }
 
-function NavMenu({ side }: { side: Side }) {
+function NavMenu({ side, chips }: { side: Side; chips?: NavChips }) {
   return (
     <Sidebar.Group>
       {/* Reading the URL suspends during prerender, so the fallback marks nothing current */}
-      <Suspense fallback={<Menu side={side} />}>
-        <CurrentMenu side={side} />
+      <Suspense fallback={<Menu side={side} chips={chips} />}>
+        <CurrentMenu side={side} chips={chips} />
       </Suspense>
     </Sidebar.Group>
   );
 }
 
-function CurrentMenu({ side }: { side: Side }) {
+function CurrentMenu({ side, chips }: { side: Side; chips?: NavChips }) {
   const pathname = usePathname();
-  return <Menu side={side} current={currentHref(NAV[side], pathname)} />;
+  return (
+    <Menu
+      side={side}
+      chips={chips}
+      current={currentHref(NAV[side], pathname)}
+    />
+  );
 }
 
-function Menu({ side, current }: { side: Side; current?: string }) {
+function Menu({
+  side,
+  chips,
+  current,
+}: {
+  side: Side;
+  chips?: NavChips;
+  current?: string;
+}) {
   return (
     <Sidebar.Menu aria-label="Navigation">
       {NAV[side].map((item) => (
@@ -212,6 +231,9 @@ function Menu({ side, current }: { side: Side; current?: string }) {
             <item.icon />
           </Sidebar.MenuIcon>
           <Sidebar.MenuLabel>{item.label}</Sidebar.MenuLabel>
+          {chips?.[item.href] ? (
+            <Sidebar.MenuChip>{chips[item.href]}</Sidebar.MenuChip>
+          ) : null}
         </Sidebar.MenuItem>
       ))}
     </Sidebar.Menu>

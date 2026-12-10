@@ -1,0 +1,107 @@
+"use client";
+
+import { Alert, AlertDialog, Button, Label, Link, Switch } from "@heroui/react";
+import { useState } from "react";
+import { setAcceptingJobsAction } from "@/lib/actions";
+import { SaveError, SaveStatus, useAutosave } from "./autosave";
+
+type Props = { initialOn: boolean; canGoLive: boolean };
+
+export function ProfileHeader({ initialOn, canGoLive }: Props) {
+  const [on, setOn] = useState(initialOn);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const { isPending, saved, error, save } = useAutosave();
+
+  // Turning it off asks first
+  function change(next: boolean) {
+    if (next) apply(true);
+    else setConfirmOff(true);
+  }
+
+  function apply(next: boolean) {
+    setOn(next);
+    save(
+      () => setAcceptingJobsAction(next),
+      () => setOn(!next),
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
+            Profile and stock
+          </h1>
+          <p className="mt-1 text-muted md:mt-1.5">
+            {on
+              ? "Customers near you see you when they choose an owner."
+              : "Paused. Customers won’t see you while Accept new requests is off."}{" "}
+            Changes save automatically.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <SaveStatus isPending={isPending} saved={saved} />
+          <Switch
+            isSelected={on}
+            isDisabled={!canGoLive && !on}
+            onChange={change}
+          >
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              <Label className="font-medium">Accept new requests</Label>
+            </Switch.Content>
+          </Switch>
+        </div>
+      </div>
+      {!canGoLive && (
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Setup isn’t finished</Alert.Title>
+            <Alert.Description>
+              Finish your printer, filament and pickup area to turn this on.{" "}
+              <Link href="/owner/onboarding">Finish setup</Link>
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
+      <SaveError error={error} />
+      <AlertDialog.Backdrop isOpen={confirmOff} onOpenChange={setConfirmOff}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="sm:max-w-[400px]">
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="warning" />
+              <AlertDialog.Heading>
+                Stop accepting new requests?
+              </AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <p>
+                Customers won't be able to pick you. Requests already waiting
+                stay until they expire, and jobs you've accepted aren't
+                affected.
+              </p>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button slot="close" variant="tertiary">
+                Keep accepting
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  setConfirmOff(false);
+                  apply(false);
+                }}
+              >
+                Stop accepting
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </div>
+  );
+}

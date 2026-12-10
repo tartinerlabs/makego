@@ -94,7 +94,8 @@ export function StockCard({ materials, stock, palette }: Props) {
           <h2 className="text-[17px] font-semibold">Filament in stock</h2>
           <Card.Description>
             Remove a colour when it runs out, or switch off a whole material.
-            Jobs that need it move out of your matches.
+            You only get requests where your printer fits every model and you
+            stock every material and colour.
           </Card.Description>
         </div>
         <SaveStatus isPending={isPending} saved={saved} />
@@ -111,7 +112,7 @@ export function StockCard({ materials, stock, palette }: Props) {
             return (
               <li
                 key={m.id}
-                className="flex flex-wrap items-center gap-4 border-t border-border py-3.5"
+                className="flex flex-wrap items-center gap-4 border-t border-separator py-3.5"
               >
                 <Switch
                   aria-label={`${m.name} in stock`}
@@ -125,7 +126,7 @@ export function StockCard({ materials, stock, palette }: Props) {
                     </Switch.Control>
                   </Switch.Content>
                 </Switch>
-                <div className="w-36">
+                <div className="w-[150px]">
                   <div className="font-medium">{m.name}</div>
                   <div className="text-[13px] text-muted">
                     <SpoolsNote row={row} />
@@ -136,7 +137,7 @@ export function StockCard({ materials, stock, palette }: Props) {
                     <Chip key={c.id} variant="secondary" className="pr-1">
                       <span
                         aria-hidden="true"
-                        className="size-4 shrink-0 rounded-full border border-border"
+                        className="size-4 shrink-0 rounded-full border border-separator"
                         style={{ backgroundColor: c.hex }}
                       />
                       <Chip.Label>{c.name}</Chip.Label>
@@ -178,7 +179,7 @@ export function StockCard({ materials, stock, palette }: Props) {
                           >
                             <span
                               aria-hidden="true"
-                              className="size-4 shrink-0 rounded-full border border-border"
+                              className="size-4 shrink-0 rounded-full border border-separator"
                               style={{ backgroundColor: c.hex }}
                             />
                             <Label>{c.name}</Label>
@@ -189,7 +190,7 @@ export function StockCard({ materials, stock, palette }: Props) {
                   </Dropdown>
                   {row.on && row.colours.length === 0 && (
                     <p className="text-sm text-muted">
-                      Add a colour to start getting {m.name} jobs.
+                      Add a colour to start getting {m.name} requests.
                     </p>
                   )}
                 </div>

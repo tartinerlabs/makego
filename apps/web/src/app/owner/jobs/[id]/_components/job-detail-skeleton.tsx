@@ -8,16 +8,22 @@ export function JobDetailSkeleton() {
       <Skeleton className="mb-3 h-4 w-36 rounded" />
       <Skeleton className="mb-7 h-8 w-64 max-w-full rounded-lg" />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card className="gap-4">
-          <Skeleton className="h-40 rounded-xl md:h-[340px]" />
-          <Skeleton className="h-16 rounded-xl" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {["a", "b", "c", "d"].map((k) => (
-              <Skeleton key={k} className="h-16 rounded-[10px]" />
-            ))}
-          </div>
-        </Card>
         <div className="flex flex-col gap-6">
+          <Card className="gap-3">
+            <Skeleton className="h-4 w-full rounded" />
+            {["a", "b", "c"].map((k) => (
+              <div key={k} className="flex items-center gap-3">
+                <Skeleton className="size-9 shrink-0 rounded-lg" />
+                <Skeleton className="h-3.5 flex-1 rounded" />
+              </div>
+            ))}
+          </Card>
+          <Card className="gap-3">
+            <Skeleton className="h-5 w-24 rounded" />
+            <Skeleton className="h-40 rounded-xl" />
+          </Card>
+        </div>
+        <div className="order-first flex flex-col gap-6 lg:order-none">
           <Card className="gap-4">
             <Skeleton className="h-5 w-20 rounded" />
             <Skeleton className="h-10 rounded-lg" />

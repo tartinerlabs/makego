@@ -2,8 +2,8 @@
  * The only module pages read data through.
  *
  * Today every function answers from the in-memory mock store. To connect the API,
- * keep these signatures and swap each body for a Hono RPC call (`hc<AppType>`);
- * pages, components and actions should not need to change.
+ * keep these signatures and swap each body; pages, components and actions should
+ * not need to change.
  *
  * Each read awaits `connection()` because real data is per-request: pages must
  * already wrap these reads in <Suspense>, exactly as they will with the API.
@@ -12,38 +12,60 @@
 import { connection } from "next/server";
 import {
   AREAS,
+  type ChatRow,
   COLOURS,
   CURRENT_CUSTOMER_ID,
   CURRENT_OWNER_ID,
   db,
+  type LineRow,
   MATERIALS,
   type OrderRow,
   type OwnerRow,
+  POSTAL_SECTOR_AREA,
+  type UserRow,
 } from "./mock-store";
 import type {
   ActionErrorCode,
   ActionResult,
+  ChatState,
   Job,
+  JobChat,
+  JobGroup,
+  JobStatus,
+  JobStep,
+  LineCheck,
   MaterialId,
   NewOrderInput,
   Order,
+  OrderLine,
   OrderOptions,
   OrderStatus,
+  OrderTotals,
+  OwnerNavCounts,
+  OwnerOnboarding,
   OwnerProfile,
   OwnerSummary,
-  Person,
+  ReadyOnOption,
+  Request,
   TravelRange,
 } from "./types";
 
 export type * from "./types";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Chats are deleted this long after handover + collection, or after release/cancel. */
+const CHAT_KEEP_MS = 7 * DAY_MS;
+
 // ---------- shaping rows for each viewer ----------
 
-function person(userId: string): Person {
+function userRow(userId: string): UserRow {
   const u = db.users.find((x) => x.id === userId);
   if (!u) throw new Error(`Unknown user ${userId}`);
-  return { id: u.id, name: u.name, initials: u.initials };
+  return u;
 }
+
+/** First name + initial, e.g. "Ru Chern C." */
+const displayName = (u: UserRow) => `${u.firstName} ${u.lastInitial}.`;
 
 function ownerRow(userId: string): OwnerRow {
   const o = db.owners.find((x) => x.userId === userId);
@@ -52,91 +74,144 @@ function ownerRow(userId: string): OwnerRow {
 }
 
 function ownerSummary(userId: string): OwnerSummary {
+  const u = userRow(userId);
   const o = ownerRow(userId);
   return {
-    ...person(userId),
-    area: o.area,
-    printer: o.printer,
+    id: u.id,
+    name: displayName(u),
+    initials: u.initials,
+    area: o.area ?? u.area,
+    printer: o.printer ?? "",
     printsDone: o.printsDone,
   };
 }
 
-const shared = (row: OrderRow) => ({
-  id: row.id,
-  title: row.title,
-  file: {
-    name: row.fileName,
-    sizeBytes: row.fileSizeBytes,
-    dimensionsMm: row.dimensionsMm,
-  },
-  material: row.material,
-  colour: COLOURS[row.colourId],
-  quantity: row.quantity,
-  notes: row.notes,
-  gramsEach: row.gramsEach,
-  minutesEach: row.minutesEach,
-  pickupArea: row.pickupArea,
-  travel: row.travel,
-  status: row.status,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-  events: row.events,
-  expectedReadyOn: row.expectedReadyOn,
-});
-
-/** The customer's view. The owner's address is only included while Ready. */
-function toOrder(row: OrderRow): Order {
-  const ready = row.status === "ready" && row.ownerId;
+function toLine(row: LineRow): OrderLine {
   return {
-    ...shared(row),
-    release: row.release,
-    owner: row.ownerId ? ownerSummary(row.ownerId) : undefined,
-    pickup: ready
-      ? {
-          address: ownerRow(row.ownerId as string).address,
-          window: row.pickupWindow ?? "",
-        }
-      : undefined,
-    collectionCode: row.status === "ready" ? row.collectionCode : undefined,
+    id: row.id,
+    name: row.name,
+    material: row.material,
+    colour: COLOURS[row.colourId],
+    quantity: row.quantity,
+    sizeMm: row.sizeMm,
+    gramsEach: row.gramsEach,
+    minutesEach: row.minutesEach,
+    grams: row.gramsEach * row.quantity,
+    minutes: row.minutesEach * row.quantity,
+    fileCount: row.files.length,
+    note: row.note,
   };
 }
 
-function stockMismatch(row: OrderRow, owner: OwnerRow) {
-  const material = owner.stock.find((s) => s.material === row.material);
-  const name = MATERIALS.find((m) => m.id === row.material)?.name;
-  if (!material || material.colours.length === 0)
-    return `You don't stock ${name}`;
-  if (!material.colours.some((c) => c.id === row.colourId))
-    return `You don't have ${COLOURS[row.colourId].name} ${name} in stock`;
+function totals(lines: LineRow[]): OrderTotals {
+  return {
+    models: lines.length,
+    pieces: lines.reduce((n, l) => n + l.quantity, 0),
+    grams: lines.reduce((n, l) => n + l.gramsEach * l.quantity, 0),
+    minutes: lines.reduce((n, l) => n + l.minutesEach * l.quantity, 0),
+    fileCount: lines.reduce((n, l) => n + l.files.length, 0),
+    largestMm: Math.max(...lines.flatMap((l) => l.sizeMm)),
+  };
+}
+
+/** Fits in any orientation, and the material + colour is in stock. */
+function lineCheck(line: LineRow, owner: OwnerRow): LineCheck {
+  const size = [...line.sizeMm].sort((a, b) => a - b);
+  const volume = [...(owner.buildVolumeMm ?? [0, 0, 0])].sort((a, b) => a - b);
+  const stock = owner.stock.find((s) => s.material === line.material);
+  return {
+    fits: size.every((mm, i) => mm <= volume[i]),
+    inStock: !!stock?.colourIds.includes(line.colourId),
+  };
+}
+
+/** The reason this owner can't print the whole order, if any. */
+function cantPrint(row: OrderRow, owner: OwnerRow) {
+  for (const line of row.lines) {
+    const check = lineCheck(line, owner);
+    const material = MATERIALS.find((m) => m.id === line.material)?.name;
+    if (!check.fits) return `${line.name} doesn't fit your printer`;
+    if (!check.inStock)
+      return `You don't have ${material} ${COLOURS[line.colourId].name} in stock`;
+  }
   return undefined;
 }
 
-/** The owner's view. Never includes the collection code. */
-function toJob(row: OrderRow, owner: OwnerRow): Job {
-  const customer = person(row.customerId);
+const nowIso = () => new Date().toISOString();
+
+/** Requests nobody accepted in 24 h become Expired. */
+function sweepExpired() {
+  const now = Date.now();
+  for (const row of db.orders) {
+    if (row.status !== "requested" || !row.expiresAt) continue;
+    if (Date.parse(row.expiresAt) > now) continue;
+    row.status = "expired";
+    row.updatedAt = row.expiresAt;
+    row.events.push({ status: "expired", at: row.expiresAt });
+    for (const c of row.candidates)
+      if (c.state === "waiting" || c.state === "declined") c.state = "expired";
+  }
+}
+
+// ---------- customer view (temporary /orders harness) ----------
+
+function toOrder(row: OrderRow): Order {
+  const first = row.lines[0];
+  const release = row.releases.at(-1);
+  const withOwner =
+    row.ownerId &&
+    (row.status === "accepted" ||
+      row.status === "printing" ||
+      row.status === "ready");
   return {
-    ...shared(row),
-    customer: {
-      ...customer,
-      ordersCount: db.orders.filter((o) => o.customerId === customer.id).length,
+    ...totals(row.lines),
+    id: row.id,
+    title: row.title,
+    lines: row.lines.map(toLine),
+    file: {
+      name: first.files[0]?.name ?? first.name,
+      sizeBytes: first.files.reduce((n, f) => n + f.sizeBytes, 0),
+      dimensionsMm: first.sizeMm,
     },
-    stockMismatch:
-      row.status === "waiting" ? stockMismatch(row, owner) : undefined,
-    pickupWindow: row.pickupWindow,
+    material: first.material,
+    colour: COLOURS[first.colourId],
+    quantity: first.quantity,
+    notes: first.note,
+    gramsEach: first.gramsEach,
+    minutesEach: first.minutesEach,
+    pickupArea: row.pickupArea,
+    travel: row.travel,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    events: row.events,
+    owner: row.ownerId ? ownerSummary(row.ownerId) : undefined,
+    expectedReadyOn: row.readyOn,
+    pickup: withOwner
+      ? {
+          postalCode: ownerRow(row.ownerId as string).postalCode ?? "",
+          window: row.status === "ready" ? row.pickupWindow : undefined,
+        }
+      : undefined,
+    collectionCode: row.status === "ready" ? row.collectionCode : undefined,
+    handedOverAt: row.handedOverAt,
+    release: release && {
+      ownerName: displayName(userRow(release.ownerId)),
+      reason: release.reason,
+      at: release.at,
+    },
   };
 }
 
 const byUpdated = (a: { updatedAt: string }, b: { updatedAt: string }) =>
   b.updatedAt.localeCompare(a.updatedAt);
 
-// ---------- reads: customer ----------
-
 export async function getOrderOptions(): Promise<OrderOptions> {
   await connection();
   const colourIds = new Set(
     db.owners
       .filter((o) => o.acceptingJobs)
-      .flatMap((o) => o.stock.flatMap((s) => s.colours.map((c) => c.id))),
+      .flatMap((o) => o.stock.flatMap((s) => s.colourIds)),
   );
   return {
     materials: MATERIALS,
@@ -148,6 +223,7 @@ export async function getOrderOptions(): Promise<OrderOptions> {
 
 export async function listMyOrders(): Promise<Order[]> {
   await connection();
+  sweepExpired();
   return db.orders
     .filter((o) => o.customerId === CURRENT_CUSTOMER_ID)
     .sort(byUpdated)
@@ -156,53 +232,368 @@ export async function listMyOrders(): Promise<Order[]> {
 
 export async function getMyOrder(id: string): Promise<Order | null> {
   await connection();
+  sweepExpired();
   const row = db.orders.find(
     (o) => o.id === id && o.customerId === CURRENT_CUSTOMER_ID,
   );
   return row ? toOrder(row) : null;
 }
 
-// ---------- reads: owner ----------
+// ---------- owner view ----------
 
-export async function listJobBoard(): Promise<Job[]> {
-  await connection();
-  const owner = ownerRow(CURRENT_OWNER_ID);
-  return db.orders
-    .filter((o) => o.status === "waiting")
-    .sort(byUpdated)
-    .map((o) => toJob(o, owner));
+const myCandidate = (row: OrderRow) =>
+  row.candidates.find((c) => c.ownerId === CURRENT_OWNER_ID);
+
+/** Rows that went to this owner as a request. Never the owner's own orders. */
+function requestRows() {
+  return db.orders.filter(
+    (o) => o.customerId !== CURRENT_OWNER_ID && myCandidate(o),
+  );
 }
 
-export async function listMyJobs(): Promise<Job[]> {
-  await connection();
-  const owner = ownerRow(CURRENT_OWNER_ID);
-  return db.orders
-    .filter((o) => o.ownerId === CURRENT_OWNER_ID)
-    .sort(byUpdated)
-    .map((o) => toJob(o, owner));
+function requestState(row: OrderRow): Request["state"] {
+  const c = myCandidate(row);
+  if (!c) return "expired";
+  if (c.state === "accepted") return "accepted";
+  if (c.state === "expired" || row.status === "expired") return "expired";
+  if (c.state === "cleared" || row.status !== "requested") return "cleared";
+  if (c.state === "declined") return "declined";
+  return "open";
 }
 
-/** A job that is open on the board, or one this owner has claimed. */
+function toRequest(row: OrderRow): Request {
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  const state = requestState(row);
+  return {
+    ...totals(row.lines),
+    id: row.id,
+    title: row.title,
+    lines: row.lines.map((l) => ({ ...toLine(l), check: lineCheck(l, owner) })),
+    state,
+    clearedBy:
+      state === "cleared"
+        ? row.status === "cancelled"
+          ? "customer_cancelled"
+          : "other_owner"
+        : undefined,
+    customerArea: userRow(row.customerId).area,
+    distanceKm: myCandidate(row)?.distanceKm ?? 0,
+    otherOwners: row.candidates.length - 1,
+    clearedOwners: row.candidates.filter((c) => c.state === "cleared").length,
+    sentAt: row.sentAt ?? row.createdAt,
+    expiresAt: row.expiresAt ?? row.createdAt,
+  };
+}
+
+/** Rows this owner accepted, including ones they released or the customer cancelled. */
+function jobRows() {
+  return db.orders.filter(
+    (o) =>
+      o.ownerId === CURRENT_OWNER_ID ||
+      o.releases.some((r) => r.ownerId === CURRENT_OWNER_ID),
+  );
+}
+
+function jobStatus(row: OrderRow): JobStatus {
+  if (row.releases.some((r) => r.ownerId === CURRENT_OWNER_ID))
+    return "released";
+  return row.status as JobStatus;
+}
+
+function chatRow(orderId: string) {
+  return db.chats.find(
+    (c) => c.orderId === orderId && c.ownerId === CURRENT_OWNER_ID,
+  );
+}
+
+function chatInfo(
+  row: OrderRow,
+  chat: ChatRow | undefined,
+): { state: ChatState; deletesOn?: string } {
+  if (!chat || chat.deletedOn)
+    return { state: "deleted", deletesOn: chat?.deletedOn };
+  const status = jobStatus(row);
+  let state: ChatState = "open";
+  let from: string | undefined;
+  if (status === "released" || status === "cancelled") {
+    state = "read_only";
+    from = chat.closedAt ?? row.updatedAt;
+  } else if (row.handedOverAt && row.collectedAt) {
+    state = "ending";
+    from = [row.handedOverAt, row.collectedAt].sort().at(-1);
+  }
+  if (!from || chat.disputeOpen) return { state };
+  const deletesOn = new Date(Date.parse(from) + CHAT_KEEP_MS).toISOString();
+  if (Date.parse(deletesOn) <= Date.now())
+    return { state: "deleted", deletesOn };
+  return { state, deletesOn };
+}
+
+const isTheirs = (authorId: string) =>
+  authorId !== "system" && authorId !== CURRENT_OWNER_ID;
+
+function unreadCount(chat: ChatRow | undefined) {
+  if (!chat || chat.deletedOn) return 0;
+  return chat.messages.filter(
+    (m) =>
+      isTheirs(m.authorId) &&
+      (!chat.ownerLastReadAt || m.at > chat.ownerLastReadAt),
+  ).length;
+}
+
+/** This owner's release of the row, if they released it. */
+const myRelease = (row: OrderRow) =>
+  row.releases.findLast((r) => r.ownerId === CURRENT_OWNER_ID);
+
+function jobSteps(row: OrderRow, status: JobStatus): JobStep[] {
+  // A released job shows this owner's own times, not a later owner's
+  const release = status === "released" ? myRelease(row) : undefined;
+  const reached: Omit<JobStep, "state">[] = release
+    ? [
+        { key: "accepted", label: "Accepted", at: release.acceptedAt },
+        { key: "printing", label: "Printing", at: release.printingAt },
+        { key: "ready", label: "Ready" },
+        { key: "handed_over", label: "Handed over" },
+      ]
+    : [
+        { key: "accepted", label: "Accepted", at: row.acceptedAt },
+        { key: "printing", label: "Printing", at: row.printingAt },
+        { key: "ready", label: "Ready", at: row.readyAt },
+        { key: "handed_over", label: "Handed over", at: row.handedOverAt },
+      ];
+  const ended = status === "released" || status === "cancelled";
+  const last = reached.findLastIndex((s) => s.at);
+  return reached.map((s, i) => ({
+    ...s,
+    state: !s.at
+      ? "todo"
+      : i === last && !ended && s.key !== "handed_over"
+        ? "current"
+        : "done",
+  }));
+}
+
+/** The owner's view. Never includes the collection code. */
+function toJob(row: OrderRow): Job {
+  const customer = userRow(row.customerId);
+  const status = jobStatus(row);
+  const chat = chatRow(row.id);
+  const release = status === "released" ? myRelease(row) : undefined;
+  const chatState = chatInfo(row, chat);
+  return {
+    ...totals(row.lines),
+    id: row.id,
+    title: row.title,
+    status,
+    lines: row.lines.map(toLine),
+    files: row.lines.flatMap((l) =>
+      l.files.map((f) => ({ ...f, lineId: l.id, modelName: l.name })),
+    ),
+    printedLineIds: [...row.printedLineIds],
+    customer: {
+      id: customer.id,
+      name: displayName(customer),
+      firstName: customer.firstName,
+      initials: customer.initials,
+      area: customer.area,
+      distanceKm: myCandidate(row)?.distanceKm ?? 0,
+      ordersCount: db.orders.filter((o) => o.customerId === customer.id).length,
+    },
+    acceptedAt:
+      (release ? release.acceptedAt : row.acceptedAt) ?? row.createdAt,
+    readyOn: row.readyOn ?? "",
+    printingAt: release ? release.printingAt : row.printingAt,
+    readyAt: release ? undefined : row.readyAt,
+    pickupWindow: release ? undefined : row.pickupWindow,
+    handedOverAt: row.handedOverAt,
+    collectedAt: row.collectedAt,
+    release: release && { reason: release.reason, at: release.at },
+    cancelledAt: row.cancelledAt,
+    steps: jobSteps(row, status),
+    unread: unreadCount(chat),
+    chatState: chatState.state,
+    chatDeletesOn: chatState.deletesOn,
+  };
+}
+
+/** Open requests for this owner, plus "accepted by someone else" cards not yet dismissed. Newest first. */
+export async function listRequests(): Promise<Request[]> {
+  await connection();
+  sweepExpired();
+  return requestRows()
+    .filter((o) => {
+      const state = requestState(o);
+      return (
+        state === "open" || (state === "cleared" && !myCandidate(o)?.dismissed)
+      );
+    })
+    .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""))
+    .map(toRequest);
+}
+
+/** Any request sent to this owner, in any state. Null if it never went to them. */
+export async function getRequest(id: string): Promise<Request | null> {
+  await connection();
+  sweepExpired();
+  const row = requestRows().find((o) => o.id === id);
+  return row ? toRequest(row) : null;
+}
+
+/** Three days the owner can pick when accepting, one marked as suggested from the print time. */
+export async function getReadyOnOptions(id: string): Promise<ReadyOnOption[]> {
+  await connection();
+  const row = requestRows().find((o) => o.id === id);
+  const minutes = row ? totals(row.lines).minutes : 0;
+  const suggested = Math.min(3, Math.max(1, Math.ceil(minutes / 600)));
+  const iso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Singapore",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const labels = ["Tomorrow", "In 2 days", "In 3 days"] as const;
+  return labels.map((label, i) => ({
+    isoDate: iso.format(new Date(Date.now() + (i + 1) * DAY_MS)),
+    label,
+    suggested: i + 1 === suggested,
+  }));
+}
+
+const GROUPS: { key: JobGroup["key"]; title: string; has: JobStatus[] }[] = [
+  { key: "ready", title: "Ready to collect", has: ["ready"] },
+  { key: "printing", title: "Printing", has: ["printing"] },
+  { key: "accepted", title: "Accepted", has: ["accepted"] },
+  { key: "collected", title: "Collected", has: ["collected"] },
+  {
+    key: "closed",
+    title: "Released or cancelled",
+    has: ["released", "cancelled"],
+  },
+];
+
+/** My jobs, grouped Ready, Printing, Accepted, Collected, Released or cancelled. Empty groups left out. */
+export async function listMyJobs(): Promise<JobGroup[]> {
+  await connection();
+  const jobs = jobRows().sort(byUpdated).map(toJob);
+  return GROUPS.map(({ key, title, has }) => ({
+    key,
+    title,
+    jobs: jobs.filter((j) => has.includes(j.status)),
+  })).filter((g) => g.jobs.length > 0);
+}
+
+/** A job this owner accepted (including released or cancelled ones). */
 export async function getJob(id: string): Promise<Job | null> {
   await connection();
-  const owner = ownerRow(CURRENT_OWNER_ID);
-  const row = db.orders.find(
-    (o) =>
-      o.id === id && (o.status === "waiting" || o.ownerId === CURRENT_OWNER_ID),
-  );
-  return row ? toJob(row, owner) : null;
+  const row = jobRows().find((o) => o.id === id);
+  return row ? toJob(row) : null;
 }
 
-export async function getMyOwnerProfile(): Promise<OwnerProfile> {
+/** The job's chat. Opening it marks the customer's messages as read. */
+export async function getJobChat(id: string): Promise<JobChat | null> {
+  await connection();
+  const row = jobRows().find((o) => o.id === id);
+  if (!row) return null;
+  const chat = chatRow(id);
+  const { state, deletesOn } = chatInfo(row, chat);
+  const customer = userRow(row.customerId);
+  const deleted = state === "deleted" || !chat;
+  const messages = deleted
+    ? []
+    : chat.messages.map((m) => ({
+        id: m.id,
+        kind:
+          m.authorId === "system"
+            ? ("system" as const)
+            : m.authorId === CURRENT_OWNER_ID
+              ? ("mine" as const)
+              : ("theirs" as const),
+        text: m.text,
+        photo: m.photo,
+        at: m.at,
+      }));
+  const firstUnreadId = deleted
+    ? undefined
+    : chat.messages.find(
+        (m) =>
+          isTheirs(m.authorId) &&
+          (!chat.ownerLastReadAt || m.at > chat.ownerLastReadAt),
+      )?.id;
+  if (chat && !deleted) chat.ownerLastReadAt = nowIso();
+  return {
+    jobId: id,
+    state,
+    messages,
+    firstUnreadId,
+    deletesOn,
+    disputeOpen: chat?.disputeOpen ?? false,
+    customer: {
+      id: customer.id,
+      name: displayName(customer),
+      firstName: customer.firstName,
+      initials: customer.initials,
+    },
+  };
+}
+
+export async function getOwnerProfile(): Promise<OwnerProfile> {
   await connection();
   const o = ownerRow(CURRENT_OWNER_ID);
   return {
     ...ownerSummary(o.userId),
     acceptingJobs: o.acceptingJobs,
-    address: o.address,
-    buildVolumeMm: o.buildVolumeMm,
-    stock: o.stock,
+    postalCode: o.postalCode ?? "",
+    buildVolumeMm: o.buildVolumeMm ?? [0, 0, 0],
+    stock: o.stock.map((s) => ({
+      material: s.material,
+      spools: s.spools,
+      colours: s.colourIds.map((id) => COLOURS[id]),
+    })),
   };
+}
+
+function onboarding(o: OwnerRow): OwnerOnboarding {
+  const printer = !!o.printer && !!o.buildVolumeMm;
+  const filament = o.stock.some((s) => s.colourIds.length > 0);
+  const pickup = !!o.postalCode && !!o.area;
+  const doneCount = [printer, filament, pickup].filter(Boolean).length;
+  return {
+    printer,
+    filament,
+    pickup,
+    doneCount,
+    canGoLive: doneCount === 3,
+    acceptingJobs: o.acceptingJobs,
+  };
+}
+
+export async function getOnboarding(): Promise<OwnerOnboarding> {
+  await connection();
+  return onboarding(ownerRow(CURRENT_OWNER_ID));
+}
+
+export async function getOwnerNavCounts(): Promise<OwnerNavCounts> {
+  await connection();
+  sweepExpired();
+  return {
+    requests: requestRows().filter((o) => requestState(o) === "open").length,
+    activeJobs: jobRows().filter((o) =>
+      ["accepted", "printing", "ready"].includes(jobStatus(o)),
+    ).length,
+  };
+}
+
+/** Area shown to customers for a postal code, or null if it isn't one we cover. */
+export async function getAreaForPostalCode(
+  postalCode: string,
+): Promise<string | null> {
+  await connection();
+  return areaFor(postalCode);
+}
+
+function areaFor(postalCode: string) {
+  if (!/^\d{6}$/.test(postalCode)) return null;
+  return POSTAL_SECTOR_AREA[postalCode.slice(0, 2)] ?? null;
 }
 
 /** Evening pickup windows an owner can offer, starting tomorrow. */
@@ -214,33 +605,15 @@ export async function getPickupWindowOptions(): Promise<string[]> {
     month: "short",
     timeZone: "Asia/Singapore",
   });
-  const day = 24 * 60 * 60 * 1000;
   return [1, 2, 3].map((n) => {
-    const label = fmt.format(new Date(Date.now() + n * day));
+    const label = fmt.format(new Date(Date.now() + n * DAY_MS));
     return `${label}, ${n === 2 ? "7–10 pm" : "6–9 pm"}`;
   });
 }
 
-// ---------- writes (called only from ./actions.ts) ----------
+// ---------- writes (called only from ../actions.ts) ----------
 
-const nowIso = () => new Date().toISOString();
-
-function setStatus(row: OrderRow, status: OrderStatus) {
-  const at = nowIso();
-  row.status = status;
-  row.updatedAt = at;
-  row.events.push({ status, at });
-}
-
-function myOrderRow(id: string) {
-  return db.orders.find(
-    (o) => o.id === id && o.customerId === CURRENT_CUSTOMER_ID,
-  );
-}
-
-function myJobRow(id: string) {
-  return db.orders.find((o) => o.id === id && o.ownerId === CURRENT_OWNER_ID);
-}
+const ok = { ok: true, data: undefined } as const;
 
 const fail = (code: ActionErrorCode, error: string): ActionResult<never> => ({
   ok: false,
@@ -248,45 +621,135 @@ const fail = (code: ActionErrorCode, error: string): ActionResult<never> => ({
   error,
 });
 
+function setStatus(row: OrderRow, status: OrderStatus, at = nowIso()) {
+  row.status = status;
+  row.updatedAt = at;
+  row.events.push({ status, at });
+}
+
+function postSystem(orderId: string, ownerId: string, text: string) {
+  const chat = db.chats.find(
+    (c) => c.orderId === orderId && c.ownerId === ownerId,
+  );
+  if (!chat) return;
+  chat.messages.push({
+    id: `m${chat.messages.length + 1}`,
+    authorId: "system",
+    text,
+    at: nowIso(),
+  });
+}
+
+const dayLabel = (at = new Date()) =>
+  new Intl.DateTimeFormat("en-SG", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Singapore",
+  }).format(at);
+
+const timeLabel = (at = new Date()) =>
+  new Intl.DateTimeFormat("en-SG", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Singapore",
+  }).format(at);
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// customer (temporary /orders harness)
+
+const myOrderRow = (id: string) =>
+  db.orders.find((o) => o.id === id && o.customerId === CURRENT_CUSTOMER_ID);
+
+/** Mock distances from the signed-in customer to each owner. */
+const DISTANCE_KM: Record<string, number> = {
+  u_junhao: 0.8,
+  u_priya: 2.1,
+  u_daniel: 2.6,
+  u_siti: 3.4,
+  u_marcus: 4.6,
+};
+
 export async function createOrder(
   input: NewOrderInput,
 ): Promise<ActionResult<{ id: string }>> {
   const next = Math.max(...db.orders.map((o) => Number(o.id.slice(3)))) + 1;
   const at = nowIso();
   const id = `MG-${next}`;
-  db.orders.push({
+  const row: OrderRow = {
     id,
     customerId: CURRENT_CUSTOMER_ID,
     title: input.title,
-    fileName: input.file.name,
-    fileSizeBytes: input.file.sizeBytes,
-    dimensionsMm: input.file.dimensionsMm,
-    material: input.material,
-    colourId: input.colourId,
-    quantity: input.quantity,
-    notes: input.notes,
-    gramsEach: 46,
-    minutesEach: 200,
+    lines: [
+      {
+        id: "l1",
+        name: input.title,
+        material: input.material,
+        colourId: input.colourId,
+        quantity: input.quantity,
+        sizeMm: input.file.dimensionsMm,
+        gramsEach: 46,
+        minutesEach: 200,
+        files: [{ name: input.file.name, sizeBytes: input.file.sizeBytes }],
+        note: input.notes,
+      },
+    ],
     pickupArea: input.pickupArea,
     travel: input.travel,
-    status: "waiting",
+    status: "requested",
     createdAt: at,
     updatedAt: at,
-    events: [{ status: "waiting", at }],
-  });
+    events: [{ status: "requested", at }],
+    round: 1,
+    candidates: [],
+    askedBefore: [],
+    sentAt: at,
+    expiresAt: new Date(Date.parse(at) + DAY_MS).toISOString(),
+    printedLineIds: [],
+    releases: [],
+  };
+  // Up to 3 nearest owners who can print every line, never the customer themself
+  row.candidates = db.owners
+    .filter(
+      (o) =>
+        o.acceptingJobs &&
+        o.userId !== CURRENT_CUSTOMER_ID &&
+        !cantPrint(row, o),
+    )
+    .map((o) => ({
+      ownerId: o.userId,
+      state: "waiting" as const,
+      distanceKm: DISTANCE_KM[o.userId] ?? 5,
+    }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, 3);
+  db.orders.push(row);
   return { ok: true, data: { id } };
 }
 
 export async function cancelOrder(id: string): Promise<ActionResult> {
   const row = myOrderRow(id);
   if (!row) return fail("not_found", "Order not found.");
-  if (row.status !== "waiting")
-    return fail(
-      "invalid_state",
-      "Only orders no one has claimed can be cancelled.",
+  if (!["requested", "accepted", "printing"].includes(row.status))
+    return fail("invalid_state", "This order can't be cancelled now.");
+  const at = nowIso();
+  if (row.ownerId) {
+    const chat = db.chats.find(
+      (c) => c.orderId === id && c.ownerId === row.ownerId,
     );
-  setStatus(row, "cancelled");
-  return { ok: true, data: undefined };
+    if (chat) chat.closedAt = at;
+    postSystem(
+      id,
+      row.ownerId,
+      `${userRow(row.customerId).firstName} cancelled the order · ${dayLabel()} ${timeLabel()}`,
+    );
+  }
+  for (const c of row.candidates)
+    if (c.state === "waiting") c.state = "cleared";
+  row.cancelledAt = at;
+  setStatus(row, "cancelled", at);
+  return ok;
 }
 
 export async function changeTravel(
@@ -295,44 +758,160 @@ export async function changeTravel(
 ): Promise<ActionResult> {
   const row = myOrderRow(id);
   if (!row) return fail("not_found", "Order not found.");
-  if (row.status !== "waiting")
-    return fail("invalid_state", "This order has already been claimed.");
+  if (row.status !== "requested")
+    return fail("invalid_state", "This order has already been accepted.");
   row.travel = travel;
   row.updatedAt = nowIso();
-  return { ok: true, data: undefined };
+  return ok;
 }
 
-export async function claimJob(
+/** The customer confirms they collected every piece. */
+export async function confirmCollected(id: string): Promise<ActionResult> {
+  const row = myOrderRow(id);
+  if (!row) return fail("not_found", "Order not found.");
+  if (row.status !== "ready" || !row.handedOverAt)
+    return fail("invalid_state", "The owner hasn't handed this over yet.");
+  const at = nowIso();
+  row.collectedAt = at;
+  setStatus(row, "collected", at);
+  if (row.ownerId) {
+    ownerRow(row.ownerId).printsDone += 1;
+    postSystem(
+      id,
+      row.ownerId,
+      `${userRow(row.customerId).firstName} marked the order collected · ${dayLabel()} ${timeLabel()}`,
+    );
+  }
+  return ok;
+}
+
+// owner: requests
+
+/** Atomic: the first owner to accept gets the whole order; the others are cleared. */
+export async function acceptRequest(
   id: string,
   readyOn: string,
-): Promise<ActionResult> {
+): Promise<ActionResult<{ id: string }>> {
+  sweepExpired();
   const row = db.orders.find((o) => o.id === id);
-  if (!row) return fail("not_found", "Job not found.");
+  const mine = row && myCandidate(row);
+  if (!row || !mine) return fail("not_found", "Request not found.");
+  if (row.customerId === CURRENT_OWNER_ID)
+    return fail("own_order", "You can't accept your own order.");
   if (row.ownerId === CURRENT_OWNER_ID)
-    return fail("already_yours", "You've already claimed this job.");
+    return fail("already_yours", "You've already accepted this order.");
   if (row.status === "cancelled")
     return fail("cancelled", "The customer cancelled this order.");
-  if (row.status !== "waiting")
-    return fail("taken", "Another owner just claimed this.");
+  if (row.status === "expired")
+    return fail("expired", "This request expired before anyone accepted it.");
+  if (row.status !== "requested" || mine.state === "cleared")
+    return fail("taken", "Another owner accepted this first.");
+  if (mine.state === "declined")
+    return fail("invalid_state", "You declined this request.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(readyOn))
+    return fail("invalid_input", "Choose when it will be ready.");
   const owner = ownerRow(CURRENT_OWNER_ID);
-  if (!owner.acceptingJobs)
-    return fail("paused", "Turn on Accept new jobs in your profile first.");
-  const mismatch = stockMismatch(row, owner);
-  if (mismatch) return fail("no_stock", `${mismatch}.`);
+  const reason = cantPrint(row, owner);
+  if (reason) return fail("no_stock", `${reason}.`);
+
+  const at = nowIso();
   row.ownerId = CURRENT_OWNER_ID;
-  row.expectedReadyOn = readyOn;
-  row.release = undefined;
-  setStatus(row, "claimed");
-  return { ok: true, data: undefined };
+  row.acceptedAt = at;
+  row.readyOn = readyOn;
+  row.collectionCode = String(1000 + Math.floor(Math.random() * 9000));
+  // Only owners still waiting are cleared; a decline stays a decline
+  for (const c of row.candidates)
+    if (c.ownerId === CURRENT_OWNER_ID) c.state = "accepted";
+    else if (c.state === "waiting") c.state = "cleared";
+  setStatus(row, "accepted", at);
+  const t = totals(row.lines);
+  db.chats.push({
+    orderId: id,
+    ownerId: CURRENT_OWNER_ID,
+    disputeOpen: false,
+    ownerLastReadAt: at,
+    messages: [
+      {
+        id: "m1",
+        authorId: "system",
+        text: `Order ${id} accepted · ${plural(t.models, "model")}, ${plural(t.pieces, "piece")} · ${dayLabel()}`,
+        at,
+      },
+    ],
+  });
+  return { ok: true, data: { id } };
 }
+
+export async function declineRequest(
+  id: string,
+  reason?: string,
+): Promise<ActionResult> {
+  sweepExpired();
+  const row = requestRows().find((o) => o.id === id);
+  const mine = row && myCandidate(row);
+  if (!row || !mine) return fail("not_found", "Request not found.");
+  if (requestState(row) !== "open")
+    return fail("invalid_state", "This request is no longer open.");
+  mine.state = "declined";
+  mine.note = reason?.trim() || undefined;
+  return ok;
+}
+
+/** Undo a decline while the request is still open. */
+export async function undoDeclineRequest(id: string): Promise<ActionResult> {
+  sweepExpired();
+  const row = requestRows().find((o) => o.id === id);
+  const mine = row && myCandidate(row);
+  if (!row || !mine) return fail("not_found", "Request not found.");
+  if (requestState(row) !== "declined")
+    return fail("invalid_state", "This request is no longer open.");
+  mine.state = "waiting";
+  mine.note = undefined;
+  return ok;
+}
+
+/** Hide a request another owner accepted first (or the customer cancelled). */
+export async function dismissRequest(id: string): Promise<ActionResult> {
+  const row = requestRows().find((o) => o.id === id);
+  const mine = row && myCandidate(row);
+  if (!row || !mine) return fail("not_found", "Request not found.");
+  mine.dismissed = true;
+  return ok;
+}
+
+// owner: jobs
+
+const myJobRow = (id: string) =>
+  db.orders.find((o) => o.id === id && o.ownerId === CURRENT_OWNER_ID);
 
 export async function startPrinting(id: string): Promise<ActionResult> {
   const row = myJobRow(id);
   if (!row) return fail("not_found", "Job not found.");
-  if (row.status !== "claimed")
+  if (row.status !== "accepted")
     return fail("invalid_state", "This job isn't waiting to print.");
-  setStatus(row, "printing");
-  return { ok: true, data: undefined };
+  const at = nowIso();
+  row.printingAt = at;
+  setStatus(row, "printing", at);
+  postSystem(id, CURRENT_OWNER_ID, `Order ${id} printing · ${dayLabel()}`);
+  return ok;
+}
+
+/** Tick a model off as printed (or untick it). */
+export async function setLinePrinted(
+  id: string,
+  lineId: string,
+  printed: boolean,
+): Promise<ActionResult> {
+  const row = myJobRow(id);
+  if (!row) return fail("not_found", "Job not found.");
+  if (row.status !== "accepted" && row.status !== "printing")
+    return fail("invalid_state", "This job is past printing.");
+  if (!row.lines.some((l) => l.id === lineId))
+    return fail("invalid_input", "That model isn't in this order.");
+  row.printedLineIds = row.printedLineIds.filter((x) => x !== lineId);
+  if (printed) row.printedLineIds.push(lineId);
+  row.updatedAt = nowIso();
+  return ok;
 }
 
 export async function markReady(
@@ -341,83 +920,201 @@ export async function markReady(
 ): Promise<ActionResult> {
   const row = myJobRow(id);
   if (!row) return fail("not_found", "Job not found.");
-  if (row.status !== "printing" && row.status !== "claimed")
-    return fail("invalid_state", "This job can't be marked ready.");
-  row.pickupWindow = window;
-  row.collectionCode = String(1000 + Math.floor(Math.random() * 9000));
-  setStatus(row, "ready");
-  return { ok: true, data: undefined };
+  if (row.status !== "printing")
+    return fail("invalid_state", "Start printing before marking it ready.");
+  if (!row.lines.every((l) => row.printedLineIds.includes(l.id)))
+    return fail(
+      "invalid_state",
+      `Tick all ${plural(row.lines.length, "model")} as printed first.`,
+    );
+  if (!window.trim()) return fail("invalid_input", "Choose a pickup window.");
+  const at = nowIso();
+  row.pickupWindow = window.trim();
+  row.readyAt = at;
+  setStatus(row, "ready", at);
+  postSystem(
+    id,
+    CURRENT_OWNER_ID,
+    `Order ${id} ready to collect · ${row.pickupWindow}`,
+  );
+  return ok;
 }
 
+/** The owner types the customer's 4-digit code; the server compares it. */
 export async function confirmHandover(
   id: string,
   code: string,
 ): Promise<ActionResult> {
   const row = myJobRow(id);
   if (!row) return fail("not_found", "Job not found.");
-  if (row.status !== "ready")
-    return fail("invalid_state", "This job isn't ready to collect.");
-  if (code !== row.collectionCode)
+  if (row.status !== "ready" || row.handedOverAt)
+    return fail("invalid_state", "This job isn't waiting for handover.");
+  if (!/^\d{4}$/.test(code.trim()))
+    return fail("invalid_input", "Enter the 4-digit code.");
+  if (code.trim() !== row.collectionCode)
     return fail(
       "wrong_code",
-      "That code doesn't match. Ask the customer to read it again.",
+      `That code doesn't match. Ask ${userRow(row.customerId).firstName} to check their order page.`,
     );
-  setStatus(row, "collected");
-  row.pickupWindow = undefined;
-  ownerRow(CURRENT_OWNER_ID).printsDone += 1;
-  return { ok: true, data: undefined };
+  row.handedOverAt = nowIso();
+  row.updatedAt = row.handedOverAt;
+  postSystem(id, CURRENT_OWNER_ID, `Order ${id} handed over · ${timeLabel()}`);
+  return ok;
 }
 
+/** Give the whole order back to the customer, with a reason. */
 export async function releaseJob(
   id: string,
   reason: string,
 ): Promise<ActionResult> {
   const row = myJobRow(id);
   if (!row) return fail("not_found", "Job not found.");
-  if (row.status !== "claimed" && row.status !== "printing")
+  if (row.status !== "accepted" && row.status !== "printing")
     return fail(
       "invalid_state",
       "Only jobs you haven't finished can be released.",
     );
   if (!reason.trim())
     return fail("invalid_input", "Tell the customer why you're releasing it.");
-  row.release = {
-    ownerName: person(CURRENT_OWNER_ID).name,
+  const at = nowIso();
+  row.releases.push({
+    ownerId: CURRENT_OWNER_ID,
     reason: reason.trim(),
-    at: nowIso(),
-  };
+    at,
+    acceptedAt: row.acceptedAt,
+    printingAt: row.printingAt,
+  });
+  if (!row.askedBefore.includes(CURRENT_OWNER_ID))
+    row.askedBefore.push(CURRENT_OWNER_ID);
   row.ownerId = undefined;
-  row.expectedReadyOn = undefined;
-  setStatus(row, "waiting");
-  return { ok: true, data: undefined };
+  row.readyOn = undefined;
+  row.collectionCode = undefined;
+  row.printedLineIds = [];
+  // The next owner starts their own steps
+  row.acceptedAt = undefined;
+  row.printingAt = undefined;
+  row.readyAt = undefined;
+  row.pickupWindow = undefined;
+  setStatus(row, "released", at);
+  const chat = chatRow(id);
+  if (chat) chat.closedAt = at;
+  postSystem(
+    id,
+    CURRENT_OWNER_ID,
+    `You released the order · ${dayLabel()} ${timeLabel()}`,
+  );
+  return ok;
 }
+
+export async function sendChatMessage(
+  id: string,
+  text: string,
+  photo?: string,
+): Promise<ActionResult> {
+  const row = jobRows().find((o) => o.id === id);
+  if (!row) return fail("not_found", "Job not found.");
+  const chat = chatRow(id);
+  const { state } = chatInfo(row, chat);
+  if (!chat || state === "read_only" || state === "deleted")
+    return fail("read_only", "Messages are closed for this order.");
+  if (!text.trim() && !photo)
+    return fail("invalid_input", "Write a message or add a photo.");
+  const at = nowIso();
+  chat.messages.push({
+    id: `m${chat.messages.length + 1}`,
+    authorId: CURRENT_OWNER_ID,
+    text: text.trim() || undefined,
+    photo,
+    at,
+  });
+  chat.ownerLastReadAt = at;
+  return ok;
+}
+
+// owner: profile and onboarding
 
 export async function setAcceptingJobs(on: boolean): Promise<ActionResult> {
-  ownerRow(CURRENT_OWNER_ID).acceptingJobs = on;
-  return { ok: true, data: undefined };
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  if (on && !onboarding(owner).canGoLive)
+    return fail(
+      "invalid_state",
+      "Finish your printer, filament and pickup area first.",
+    );
+  owner.acceptingJobs = on;
+  return ok;
 }
 
+export async function savePrinter(
+  printer: string,
+  buildVolumeMm: [number, number, number],
+): Promise<ActionResult> {
+  if (!printer.trim())
+    return fail(
+      "invalid_input",
+      "Choose your printer, or enter its build volume.",
+    );
+  if (!buildVolumeMm.every((mm) => Number.isInteger(mm) && mm > 0))
+    return fail("invalid_input", "Enter all three sizes in millimetres.");
+  if (buildVolumeMm.some((mm) => mm > 1000))
+    return fail(
+      "invalid_input",
+      "That's larger than most printers. Check the number is in millimetres.",
+    );
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  owner.printer = printer.trim();
+  owner.buildVolumeMm = buildVolumeMm;
+  return ok;
+}
+
+/** Colours in stock for one material; [] switches the material off. Spools stay unless given. */
 export async function setMaterialStock(
   material: MaterialId,
   colourIds: string[],
+  spools?: number,
 ): Promise<ActionResult> {
+  if (!MATERIALS.some((m) => m.id === material))
+    return fail("invalid_input", "Unknown material.");
   const owner = ownerRow(CURRENT_OWNER_ID);
-  const colours = colourIds.map((id) => COLOURS[id]).filter(Boolean);
+  const ids = colourIds.filter((id) => COLOURS[id]);
   const existing = owner.stock.find((s) => s.material === material);
-  if (existing) existing.colours = colours;
-  else owner.stock.push({ material, spools: 1, colours });
-  return { ok: true, data: undefined };
+  if (existing) {
+    existing.colourIds = ids;
+    if (spools !== undefined) existing.spools = Math.max(0, spools);
+  } else owner.stock.push({ material, spools: spools ?? 1, colourIds: ids });
+  return ok;
 }
 
-export async function updatePickupLocation(
-  area: string,
-  address: string,
+/** Onboarding: every material at once. Materials left out are switched off. */
+export async function saveFilament(
+  stock: { material: MaterialId; colourIds: string[]; spools?: number }[],
 ): Promise<ActionResult> {
-  if (!AREAS.includes(area))
-    return fail("invalid_input", "Choose an area from the list.");
-  if (!address.trim()) return fail("invalid_input", "Enter your full address.");
+  if (!stock.some((s) => s.colourIds.length > 0))
+    return fail("invalid_input", "Choose at least one colour you have now.");
   const owner = ownerRow(CURRENT_OWNER_ID);
+  for (const s of owner.stock)
+    if (!stock.some((x) => x.material === s.material)) s.colourIds = [];
+  for (const s of stock) {
+    const r = await setMaterialStock(s.material, s.colourIds, s.spools);
+    if (!r.ok) return r;
+  }
+  return ok;
+}
+
+/** Pickup postal code (6 digits). The area defaults to the one for that code. Never a street or unit. */
+export async function updatePickupLocation(input: {
+  postalCode: string;
+  area?: string;
+}): Promise<ActionResult<{ area: string }>> {
+  const postalCode = input.postalCode.trim();
+  const fromCode = areaFor(postalCode);
+  if (!/^\d{6}$/.test(postalCode))
+    return fail("invalid_input", "Enter a 6-digit postal code.");
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  // Unknown sector: keep the area the owner already has
+  const area = input.area ?? fromCode ?? owner.area;
+  if (!area || !AREAS.includes(area))
+    return fail("invalid_input", "Choose an area from the list.");
+  owner.postalCode = postalCode;
   owner.area = area;
-  owner.address = address.trim();
-  return { ok: true, data: undefined };
+  return { ok: true, data: { area } };
 }

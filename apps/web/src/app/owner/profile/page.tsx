@@ -2,10 +2,10 @@ import { Card, Skeleton } from "@heroui/react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import type { Colour } from "@/lib/data";
-import { getMyOwnerProfile, getOrderOptions } from "@/lib/data";
-import { AcceptJobsCard } from "./_components/accept-jobs-card";
+import { getOnboarding, getOrderOptions, getOwnerProfile } from "@/lib/data";
 import { PickupCard } from "./_components/pickup-card";
 import { PrinterCard } from "./_components/printer-card";
+import { ProfileHeader } from "./_components/profile-header";
 import { StockCard } from "./_components/stock-card";
 
 export const metadata: Metadata = { title: "Profile and stock" };
@@ -13,24 +13,9 @@ export const metadata: Metadata = { title: "Profile and stock" };
 export default function ProfilePage() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 md:flex-nowrap md:items-start">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
-            Profile and stock
-          </h1>
-          <p className="mt-1 text-sm text-muted md:mt-1.5 md:text-[15px]">
-            Customers only see materials and colours you have in stock. Changes
-            save automatically.
-          </p>
-        </div>
-        <Suspense
-          fallback={
-            <Skeleton className="h-24 w-full rounded-2xl md:w-80 md:shrink-0" />
-          }
-        >
-          <AcceptJobs />
-        </Suspense>
-      </div>
+      <Suspense fallback={<HeaderSkeleton />}>
+        <Header />
+      </Suspense>
       <Suspense fallback={<SectionsSkeleton />}>
         <ProfileSections />
       </Suspense>
@@ -38,14 +23,22 @@ export default function ProfilePage() {
   );
 }
 
-async function AcceptJobs() {
-  const profile = await getMyOwnerProfile();
-  return <AcceptJobsCard initialOn={profile.acceptingJobs} />;
+async function Header() {
+  const [profile, onboarding] = await Promise.all([
+    getOwnerProfile(),
+    getOnboarding(),
+  ]);
+  return (
+    <ProfileHeader
+      initialOn={profile.acceptingJobs}
+      canGoLive={onboarding.canGoLive}
+    />
+  );
 }
 
 async function ProfileSections() {
   const [profile, options] = await Promise.all([
-    getMyOwnerProfile(),
+    getOwnerProfile(),
     getOrderOptions(),
   ]);
 
@@ -66,7 +59,7 @@ async function ProfileSections() {
       <div className="grid gap-6 md:grid-cols-2">
         <PickupCard
           area={profile.area}
-          address={profile.address}
+          postalCode={profile.postalCode}
           areas={options.areas}
         />
         <PrinterCard
@@ -76,6 +69,21 @@ async function ProfileSections() {
         />
       </div>
     </>
+  );
+}
+
+function HeaderSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex flex-wrap items-center justify-between gap-4"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <Skeleton className="h-8 w-56 rounded-lg" />
+        <Skeleton className="h-5 w-96 max-w-full rounded-lg" />
+      </div>
+      <Skeleton className="h-6 w-52 rounded-lg" />
+    </div>
   );
 }
 

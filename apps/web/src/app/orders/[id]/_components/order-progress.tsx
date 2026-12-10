@@ -23,8 +23,10 @@ type Step = {
 };
 
 const RANK: Partial<Record<OrderStatus, number>> = {
-  waiting: 0,
-  claimed: 1,
+  requested: 0,
+  released: 0,
+  expired: 0,
+  accepted: 1,
   printing: 2,
   ready: 3,
   collected: 4,
@@ -82,7 +84,7 @@ function steps(order: Order): Step[] {
         : "upcoming";
   const reached = (r: number) => state(r) !== "upcoming";
 
-  if (order.status === "waiting") {
+  if (order.status === "requested") {
     list.push({
       key: "waiting",
       title: "Waiting for an owner",
@@ -94,7 +96,7 @@ function steps(order: Order): Step[] {
     key: "claimed",
     title: owner && reached(1) ? `Claimed by ${owner}` : "Claimed",
     state: state(1),
-    at: reached(1) ? lastAt("claimed") : undefined,
+    at: reached(1) ? lastAt("accepted") : undefined,
   });
 
   const printingAt = reached(2) ? lastAt("printing") : undefined;

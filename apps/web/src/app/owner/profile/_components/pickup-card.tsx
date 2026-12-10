@@ -14,35 +14,44 @@ import { useState } from "react";
 import { updatePickupLocationAction } from "@/lib/actions";
 import { SaveError, SaveStatus, useAutosave } from "./autosave";
 
-type Props = { area: string; address: string; areas: string[] };
+type Props = { area: string; postalCode: string; areas: string[] };
 
 export function PickupCard({
   area: savedArea,
-  address: savedAddress,
+  postalCode: savedPostalCode,
   areas,
 }: Props) {
   const [area, setArea] = useState(savedArea);
-  const [address, setAddress] = useState(savedAddress);
+  const [postalCode, setPostalCode] = useState(savedPostalCode);
   // Last values the server accepted, for rollback and to skip no-op saves
   const [saved, setSaved] = useState({
     area: savedArea,
-    address: savedAddress,
+    postalCode: savedPostalCode,
   });
-  const [failedField, setFailedField] = useState<"area" | "address" | null>(
+  const [failedField, setFailedField] = useState<"area" | "postalCode" | null>(
     null,
   );
   const autosave = useAutosave();
 
-  function persist(field: "area" | "address", next: typeof saved) {
+  /** Without an area, the server takes the one for the postal code. */
+  function persist(
+    field: "area" | "postalCode",
+    next: { area?: string; postalCode: string },
+  ) {
     setFailedField(field);
     autosave.save(
       async () => {
-        const result = await updatePickupLocationAction(
-          next.area,
-          next.address,
-        );
-        if (result.ok) setSaved({ ...next, address: next.address.trim() });
-        return result;
+        const result = await updatePickupLocationAction({
+          postalCode: next.postalCode,
+          area: next.area,
+        });
+        if (!result.ok) return result;
+        setArea(result.data.area);
+        setSaved({
+          area: result.data.area,
+          postalCode: next.postalCode.trim(),
+        });
+        return { ok: true as const, data: undefined };
       },
       () => {
         if (field === "area") setArea(saved.area);
@@ -50,8 +59,8 @@ export function PickupCard({
     );
   }
 
-  const addressError =
-    failedField === "address" && !autosave.isPending ? autosave.error : null;
+  const postalCodeError =
+    failedField === "postalCode" && !autosave.isPending ? autosave.error : null;
   const areaError =
     failedField === "area" && !autosave.isPending ? autosave.error : null;
 
@@ -69,7 +78,7 @@ export function PickupCard({
           onChange={(key) => {
             if (typeof key !== "string" || key === area) return;
             setArea(key);
-            persist("area", { area: key, address: address.trim() });
+            persist("area", { area: key, postalCode: postalCode.trim() });
           }}
         >
           <Label>Area</Label>
@@ -87,24 +96,29 @@ export function PickupCard({
               ))}
             </ListBox>
           </Select.Popover>
-          <Description>Shown on every job</Description>
+          <Description>Shown to customers choosing an owner</Description>
         </Select>
         <TextField
           fullWidth
-          name="address"
-          autoComplete="street-address"
-          value={address}
-          onChange={setAddress}
+          name="postalCode"
+          autoComplete="postal-code"
+          inputMode="numeric"
+          maxLength={6}
+          value={postalCode}
+          onChange={setPostalCode}
           onBlur={() => {
-            if (address.trim() === saved.address) return;
-            persist("address", { area, address: address.trim() });
+            if (postalCode.trim() === saved.postalCode) return;
+            persist("postalCode", { postalCode: postalCode.trim() });
           }}
-          isInvalid={Boolean(addressError)}
+          isInvalid={Boolean(postalCodeError)}
         >
-          <Label>Full address</Label>
-          <Input />
-          <Description>Shown only when a job is ready</Description>
-          <FieldError>{addressError}</FieldError>
+          <Label>Pickup postal code</Label>
+          <Input className="font-mono tabular-nums" />
+          <Description>
+            Customers see this only after you accept their request. Never your
+            street or unit.
+          </Description>
+          <FieldError>{postalCodeError}</FieldError>
         </TextField>
       </Card.Content>
     </Card>

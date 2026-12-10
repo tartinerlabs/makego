@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { getOwnerProfile, getReadyOnOptions, getRequest } from "@/lib/data";
+import { RequestDetail } from "./_components/request-detail";
+import { RequestDetailSkeleton } from "./_components/request-detail-skeleton";
+
+export const metadata: Metadata = { title: "Request" };
+
+export default function RequestPage({
+  params,
+}: PageProps<"/owner/requests/[id]">) {
+  return (
+    <Suspense fallback={<RequestDetailSkeleton />}>
+      <RequestData params={params} />
+    </Suspense>
+  );
+}
+
+async function RequestData({
+  params,
+}: Pick<PageProps<"/owner/requests/[id]">, "params">) {
+  const { id } = await params;
+  const [request, readyOn, profile] = await Promise.all([
+    getRequest(id),
+    getReadyOnOptions(id),
+    getOwnerProfile(),
+  ]);
+  if (!request) notFound();
+  if (request.state === "accepted") redirect(`/owner/jobs/${request.id}`);
+
+  return (
+    <RequestDetail
+      request={request}
+      readyOn={readyOn}
+      postalCode={profile.postalCode}
+      ownerArea={profile.area}
+      now={Date.now()}
+    />
+  );
+}

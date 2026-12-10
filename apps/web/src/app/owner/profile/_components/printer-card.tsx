@@ -1,33 +1,67 @@
-import { Card } from "@heroui/react";
+"use client";
+
+import { Card, FieldError, Input, Label, Link, TextField } from "@heroui/react";
+import { useState } from "react";
+import { savePrinterAction } from "@/lib/actions";
 import type { OwnerProfile } from "@/lib/data/types";
+import { SaveStatus, useAutosave } from "./autosave";
 
 type Props = Pick<OwnerProfile, "printer" | "buildVolumeMm" | "printsDone">;
 
-export function PrinterCard({ printer, buildVolumeMm, printsDone }: Props) {
+export function PrinterCard({
+  printer: savedPrinter,
+  buildVolumeMm,
+  printsDone,
+}: Props) {
+  const [printer, setPrinter] = useState(savedPrinter);
+  const [lastSaved, setLastSaved] = useState(savedPrinter);
+  const { isPending, saved, error, save } = useAutosave();
   const [w, d, h] = buildVolumeMm;
+
+  function persist() {
+    const next = printer.trim();
+    if (next === lastSaved) return;
+    save(async () => {
+      const result = await savePrinterAction(next, buildVolumeMm);
+      if (result.ok) setLastSaved(next);
+      return result;
+    });
+  }
+
   return (
     <Card>
-      <Card.Header>
+      <Card.Header className="flex-row items-start justify-between gap-4">
         <h2 className="text-[17px] font-semibold">Printer</h2>
+        <SaveStatus isPending={isPending} saved={saved} />
       </Card.Header>
-      <Card.Content>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <dt className="text-sm font-medium">Model</dt>
-            <dd className="mt-1">{printer}</dd>
-          </div>
-          <div className="rounded-xl bg-default p-3">
+      <Card.Content className="gap-3.5">
+        <TextField
+          fullWidth
+          name="printer"
+          value={printer}
+          onChange={setPrinter}
+          onBlur={persist}
+          isInvalid={Boolean(error) && !isPending}
+        >
+          <Label>Model</Label>
+          <Input />
+          <FieldError>{error}</FieldError>
+        </TextField>
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-background p-3">
             <dt className="text-[13px] text-muted">Build volume</dt>
             <dd className="font-mono font-medium whitespace-nowrap tabular-nums">
-              {w} × {d} × {h}{" "}
-              <span className="font-sans font-normal text-muted">mm</span>
+              {w} × {d} × {h}
             </dd>
           </div>
-          <div className="rounded-xl bg-default p-3">
+          <div className="rounded-xl bg-background p-3">
             <dt className="text-[13px] text-muted">Prints done</dt>
             <dd className="font-mono font-medium tabular-nums">{printsDone}</dd>
           </div>
         </dl>
+        <Link href="/owner/onboarding?step=printer" className="text-sm">
+          Change build volume
+        </Link>
       </Card.Content>
     </Card>
   );

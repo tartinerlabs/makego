@@ -3,7 +3,7 @@
 /**
  * Server Actions for every mutation. They call the data layer, then refresh the
  * current route. When the API lands, only `@/lib/data` changes; auth checks
- * (Better Auth session, role) also belong here.
+ * (Better Auth session, owner capability) also belong here.
  */
 
 import { refresh, revalidatePath } from "next/cache";
@@ -17,16 +17,18 @@ import type {
 
 /**
  * Refresh after every action, including failures: a failure usually means the
- * data changed underneath the page (claimed elsewhere, cancelled), so the page
+ * data changed underneath the page (accepted elsewhere, cancelled), so the page
  * should show the current state rather than keep offering the stale action.
  */
 async function done<T>(result: Promise<ActionResult<T>>) {
   const r = await result;
-  // Order and job lists live on other routes too
+  // Order and job lists, and the nav counts, live on other routes too
   revalidatePath("/", "layout");
   refresh();
   return r;
 }
+
+// ---------- customer (temporary /orders harness) ----------
 
 export async function createOrderAction(input: NewOrderInput) {
   return done(data.createOrder(input));
@@ -40,12 +42,40 @@ export async function changeTravelAction(id: string, travel: TravelRange) {
   return done(data.changeTravel(id, travel));
 }
 
-export async function claimJobAction(id: string, readyOn: string) {
-  return done(data.claimJob(id, readyOn));
+export async function confirmCollectedAction(id: string) {
+  return done(data.confirmCollected(id));
 }
+
+// ---------- owner: requests ----------
+
+export async function acceptRequestAction(id: string, readyOn: string) {
+  return done(data.acceptRequest(id, readyOn));
+}
+
+export async function declineRequestAction(id: string, reason?: string) {
+  return done(data.declineRequest(id, reason));
+}
+
+export async function undoDeclineRequestAction(id: string) {
+  return done(data.undoDeclineRequest(id));
+}
+
+export async function dismissRequestAction(id: string) {
+  return done(data.dismissRequest(id));
+}
+
+// ---------- owner: jobs ----------
 
 export async function startPrintingAction(id: string) {
   return done(data.startPrinting(id));
+}
+
+export async function setLinePrintedAction(
+  id: string,
+  lineId: string,
+  printed: boolean,
+) {
+  return done(data.setLinePrinted(id, lineId, printed));
 }
 
 export async function markReadyAction(id: string, window: string) {
@@ -60,20 +90,44 @@ export async function releaseJobAction(id: string, reason: string) {
   return done(data.releaseJob(id, reason));
 }
 
+export async function sendChatMessageAction(
+  id: string,
+  text: string,
+  photo?: string,
+) {
+  return done(data.sendChatMessage(id, text, photo));
+}
+
+// ---------- owner: profile and onboarding ----------
+
 export async function setAcceptingJobsAction(on: boolean) {
   return done(data.setAcceptingJobs(on));
+}
+
+export async function savePrinterAction(
+  printer: string,
+  buildVolumeMm: [number, number, number],
+) {
+  return done(data.savePrinter(printer, buildVolumeMm));
 }
 
 export async function setMaterialStockAction(
   material: MaterialId,
   colourIds: string[],
+  spools?: number,
 ) {
-  return done(data.setMaterialStock(material, colourIds));
+  return done(data.setMaterialStock(material, colourIds, spools));
 }
 
-export async function updatePickupLocationAction(
-  area: string,
-  address: string,
+export async function saveFilamentAction(
+  stock: { material: MaterialId; colourIds: string[]; spools?: number }[],
 ) {
-  return done(data.updatePickupLocation(area, address));
+  return done(data.saveFilament(stock));
+}
+
+export async function updatePickupLocationAction(input: {
+  postalCode: string;
+  area?: string;
+}) {
+  return done(data.updatePickupLocation(input));
 }

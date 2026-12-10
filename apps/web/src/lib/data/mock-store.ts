@@ -2,8 +2,12 @@
  * In-memory sample data, shaped like the rows the database will hold.
  * Delete this file once the data layer calls the API.
  *
+ * Orders, names and models match the mobile app mock (apps/mobile/src/data/mock.ts):
+ * the customer is Ru Chern, and the signed-in owner is Jun Hao T. in Tampines.
+ *
  * Kept on globalThis so edits survive hot reloads in `next dev`. Changes are lost
- * when the server restarts, which is fine for mocks.
+ * when the server restarts, which is fine for mocks. Open requests are timed
+ * relative to server start so they don't expire while you work.
  */
 
 import type {
@@ -12,8 +16,6 @@ import type {
   MaterialId,
   OrderEvent,
   OrderStatus,
-  Release,
-  StockMaterial,
   TravelRange,
 } from "./types";
 
@@ -22,35 +24,37 @@ export const MATERIALS: Material[] = [
     id: "pla",
     name: "PLA",
     tag: "Most popular",
-    hint: "Everyday parts and models. Rigid, matte finish.",
+    hint: "Rigid, indoor use.",
   },
   {
     id: "petg",
     name: "PETG",
     tag: "Tougher",
-    hint: "Handles heat and outdoor use. Slight sheen.",
+    hint: "Tougher, handles heat.",
   },
   {
     id: "tpu",
     name: "TPU",
     tag: "Flexible",
-    hint: "Rubbery and bendable, for grips, feet and cases.",
+    hint: "Flexible and rubbery. Slow to print.",
   },
 ];
 
 export const COLOURS: Record<string, Colour> = {
-  charcoal: { id: "charcoal", name: "Charcoal", hex: "#3a3d45" },
   white: { id: "white", name: "White", hex: "#f4f4f1" },
+  charcoal: { id: "charcoal", name: "Charcoal", hex: "#3a3d45" },
   grey: { id: "grey", name: "Grey", hex: "#9a9ea8" },
-  red: { id: "red", name: "Signal red", hex: "#c8352b" },
-  blue: { id: "blue", name: "Ocean blue", hex: "#2a6fb0" },
   sand: { id: "sand", name: "Sand", hex: "#d8c3a0" },
+  blue: { id: "blue", name: "Deep blue", hex: "#2f4a8a" },
 };
 
 export const AREAS = [
   "Tampines",
+  "Simei",
   "Bedok",
+  "Bedok North",
   "Pasir Ris",
+  "Paya Lebar",
   "Jurong East",
   "Ang Mo Kio",
   "Toa Payoh",
@@ -58,77 +62,229 @@ export const AREAS = [
   "Woodlands",
 ];
 
-export type UserRow = { id: string; name: string; initials: string };
+/** Area for the first two digits of a postal code (mock; the API will geocode). */
+export const POSTAL_SECTOR_AREA: Record<string, string> = {
+  "51": "Pasir Ris",
+  "52": "Tampines",
+  "46": "Bedok",
+  "47": "Bedok North",
+  "40": "Paya Lebar",
+  "60": "Jurong East",
+  "56": "Ang Mo Kio",
+  "31": "Toa Payoh",
+  "57": "Bishan",
+  "73": "Woodlands",
+};
 
+export type UserRow = {
+  id: string;
+  firstName: string;
+  lastInitial: string;
+  initials: string;
+  area: string;
+  postalCode: string;
+};
+
+/** Owner capability on a user account. Setup fields stay unset until onboarding fills them. */
 export type OwnerRow = {
   userId: string;
-  area: string;
-  address: string;
-  printer: string;
-  buildVolumeMm: [number, number, number];
+  area?: string;
+  postalCode?: string;
+  printer?: string;
+  buildVolumeMm?: [number, number, number];
   printsDone: number;
   acceptingJobs: boolean;
-  stock: StockMaterial[];
+  stock: { material: MaterialId; spools: number; colourIds: string[] }[];
+};
+
+export type LineRow = {
+  id: string;
+  name: string;
+  material: MaterialId;
+  colourId: string;
+  quantity: number;
+  sizeMm: [number, number, number];
+  gramsEach: number;
+  minutesEach: number;
+  files: { name: string; sizeBytes: number }[];
+  note?: string;
+};
+
+export type CandidateRow = {
+  ownerId: string;
+  state: "waiting" | "declined" | "accepted" | "cleared" | "expired";
+  /** Distance between the customer and this owner. */
+  distanceKm: number;
+  /** Optional reason given when declining. */
+  note?: string;
+  /** The owner dismissed the "accepted by someone else" card. */
+  dismissed?: boolean;
 };
 
 export type OrderRow = {
   id: string;
   customerId: string;
+  /** The accepted owner, while there is one. */
   ownerId?: string;
   title: string;
-  fileName: string;
-  fileSizeBytes: number;
-  dimensionsMm: [number, number, number];
-  material: MaterialId;
-  colourId: string;
-  quantity: number;
-  notes?: string;
-  gramsEach: number;
-  minutesEach: number;
+  lines: LineRow[];
   pickupArea: string;
   travel: TravelRange;
   status: OrderStatus;
   createdAt: string;
   updatedAt: string;
   events: OrderEvent[];
-  expectedReadyOn?: string;
+  round: number;
+  /** Owners the current round was sent to. */
+  candidates: CandidateRow[];
+  /** Owners asked or released in earlier rounds, never asked again. */
+  askedBefore: string[];
+  sentAt?: string;
+  expiresAt?: string;
+  acceptedAt?: string;
+  /** ISO date the owner said it will be ready. */
+  readyOn?: string;
+  printingAt?: string;
+  readyAt?: string;
   pickupWindow?: string;
+  /** Server only. Never sent to the owner. */
   collectionCode?: string;
-  release?: Release;
+  handedOverAt?: string;
+  collectedAt?: string;
+  printedLineIds: string[];
+  /** Each release keeps that owner's own step times, since the row's are reset. */
+  releases: {
+    ownerId: string;
+    reason: string;
+    at: string;
+    acceptedAt?: string;
+    printingAt?: string;
+  }[];
+  cancelledAt?: string;
+};
+
+export type ChatMessageRow = {
+  id: string;
+  /** A user id, or "system". */
+  authorId: string;
+  text?: string;
+  photo?: string;
+  at: string;
+};
+
+/** One chat per order and owner: only the customer and that owner see it. */
+export type ChatRow = {
+  orderId: string;
+  ownerId: string;
+  messages: ChatMessageRow[];
+  ownerLastReadAt?: string;
+  /** When the chat turned read-only (release or cancel). */
+  closedAt?: string;
+  disputeOpen: boolean;
+  deletedOn?: string;
 };
 
 /** The signed-in people, until Better Auth provides a session. */
-export const CURRENT_CUSTOMER_ID = "u_ryan";
+export const CURRENT_CUSTOMER_ID = "u_ruchern";
 export const CURRENT_OWNER_ID = "u_junhao";
 
 const users: UserRow[] = [
-  { id: "u_ryan", name: "Ryan C.", initials: "RC" },
-  { id: "u_junhao", name: "Jun Hao", initials: "JH" },
-  { id: "u_siti", name: "Siti", initials: "SN" },
-  { id: "u_marcus", name: "Marcus", initials: "ML" },
-  { id: "u_aisha", name: "Aisha", initials: "AR" },
-  { id: "u_weiling", name: "Wei Ling", initials: "WL" },
-  { id: "u_daniel", name: "Daniel", initials: "DT" },
+  {
+    id: "u_ruchern",
+    firstName: "Ru Chern",
+    lastInitial: "C",
+    initials: "RC",
+    area: "Tampines",
+    postalCode: "520856",
+  },
+  {
+    id: "u_weiling",
+    firstName: "Wei Ling",
+    lastInitial: "T",
+    initials: "WT",
+    area: "Tampines",
+    postalCode: "521456",
+  },
+  {
+    id: "u_aisha",
+    firstName: "Aisha",
+    lastInitial: "R",
+    initials: "AR",
+    area: "Simei",
+    postalCode: "529889",
+  },
+  {
+    id: "u_meixin",
+    firstName: "Mei Xin",
+    lastInitial: "O",
+    initials: "MO",
+    area: "Pasir Ris",
+    postalCode: "518213",
+  },
+  {
+    id: "u_junhao",
+    firstName: "Jun Hao",
+    lastInitial: "T",
+    initials: "JH",
+    area: "Tampines",
+    postalCode: "521123",
+  },
+  {
+    id: "u_siti",
+    firstName: "Siti",
+    lastInitial: "N",
+    initials: "SN",
+    area: "Bedok",
+    postalCode: "460512",
+  },
+  {
+    id: "u_marcus",
+    firstName: "Marcus",
+    lastInitial: "L",
+    initials: "ML",
+    area: "Pasir Ris",
+    postalCode: "519610",
+  },
+  {
+    id: "u_daniel",
+    firstName: "Daniel",
+    lastInitial: "W",
+    initials: "DW",
+    area: "Simei",
+    postalCode: "529501",
+  },
+  {
+    id: "u_priya",
+    firstName: "Priya",
+    lastInitial: "R",
+    initials: "PR",
+    area: "Simei",
+    postalCode: "529340",
+  },
+  {
+    id: "u_weiming",
+    firstName: "Wei Ming",
+    lastInitial: "K",
+    initials: "WK",
+    area: "Tampines",
+    postalCode: "521870",
+  },
 ];
 
 const stock = (
   material: MaterialId,
   spools: number,
   colourIds: string[],
-): StockMaterial => ({
-  material,
-  spools,
-  colours: colourIds.map((id) => COLOURS[id]),
-});
+): OwnerRow["stock"][number] => ({ material, spools, colourIds });
 
 const owners: OwnerRow[] = [
   {
     userId: "u_junhao",
     area: "Tampines",
-    address: "Blk 856 Tampines St 82, #07-214",
+    postalCode: "521123",
     printer: "Bambu Lab P1S",
     buildVolumeMm: [256, 256, 256],
-    printsDone: 38,
+    printsDone: 31,
     acceptingJobs: true,
     stock: [
       stock("pla", 3, ["white", "grey", "charcoal", "sand"]),
@@ -139,369 +295,1043 @@ const owners: OwnerRow[] = [
   {
     userId: "u_siti",
     area: "Bedok",
-    address: "Blk 412 Bedok North Ave 2, #11-36",
+    postalCode: "460512",
     printer: "Prusa MK4",
     buildVolumeMm: [250, 210, 220],
-    printsDone: 61,
+    printsDone: 52,
     acceptingJobs: true,
     stock: [
-      stock("pla", 4, ["white", "grey", "red", "blue"]),
-      stock("petg", 2, ["white", "sand"]),
+      stock("pla", 4, ["white", "grey", "charcoal", "sand", "blue"]),
+      stock("petg", 2, ["white", "grey", "charcoal"]),
       stock("tpu", 1, ["charcoal"]),
     ],
   },
   {
     userId: "u_marcus",
-    area: "Jurong East",
-    address: "Blk 231 Jurong East St 21, #04-118",
-    printer: "Bambu Lab A1",
-    buildVolumeMm: [256, 256, 256],
-    printsDone: 17,
+    area: "Pasir Ris",
+    postalCode: "519610",
+    printer: "Creality K1",
+    buildVolumeMm: [220, 220, 250],
+    printsDone: 9,
     acceptingJobs: true,
-    stock: [stock("pla", 2, ["grey", "charcoal"]), stock("petg", 0, [])],
+    stock: [
+      stock("pla", 2, ["white", "charcoal", "sand"]),
+      stock("petg", 1, ["charcoal"]),
+      stock("tpu", 1, ["charcoal"]),
+    ],
+  },
+  {
+    userId: "u_daniel",
+    area: "Simei",
+    postalCode: "529501",
+    printer: "Creality K1",
+    buildVolumeMm: [220, 220, 250],
+    printsDone: 14,
+    acceptingJobs: false,
+    stock: [stock("pla", 2, ["charcoal"]), stock("tpu", 1, ["charcoal"])],
+  },
+  {
+    userId: "u_priya",
+    area: "Simei",
+    postalCode: "529340",
+    printer: "Prusa MK4",
+    buildVolumeMm: [250, 210, 220],
+    printsDone: 18,
+    acceptingJobs: true,
+    stock: [stock("pla", 3, ["white", "sand", "charcoal"])],
   },
 ];
 
 const ev = (status: OrderStatus, at: string): OrderEvent => ({ status, at });
 
+const file = (name: string, mb: number) => ({
+  name,
+  sizeBytes: Math.round(mb * 1_000_000),
+});
+
+/** Open requests are timed from server start so the demo doesn't expire. */
+const START = Date.now();
+const hoursAgo = (h: number) => new Date(START - h * 3_600_000).toISOString();
+const hoursAfter = (iso: string, h: number) =>
+  new Date(Date.parse(iso) + h * 3_600_000).toISOString();
+
+const orderDefaults = {
+  travel: "km5" as TravelRange,
+  round: 1,
+  askedBefore: [] as string[],
+  printedLineIds: [] as string[],
+  releases: [] as OrderRow["releases"],
+};
+
+// Lines reused across orders, as in the mobile mock.
+const organiser = (
+  id: string,
+  colourId: string,
+  quantity: number,
+  note?: string,
+): LineRow => ({
+  id,
+  name: "Modular cable organiser",
+  material: "pla",
+  colourId,
+  quantity,
+  sizeMm: [118, 64, 40],
+  gramsEach: 46,
+  minutesEach: 200,
+  files: [
+    file("cable-organiser-base.stl", 1.8),
+    file("cable-organiser-clip.stl", 0.4),
+    file("cable-organiser-lid.stl", 0.7),
+  ],
+  note,
+});
+
+const labelHolder = (id: string, quantity: number): LineRow => ({
+  id,
+  name: "Desk drawer label holder",
+  material: "petg",
+  colourId: "charcoal",
+  quantity,
+  sizeMm: [40, 12, 18],
+  gramsEach: 6,
+  minutesEach: 25,
+  files: [file("label-holder.3mf", 0.3)],
+});
+
+const planter = (id: string, quantity: number): LineRow => ({
+  id,
+  name: "Planter with drip tray",
+  material: "pla",
+  colourId: "white",
+  quantity,
+  sizeMm: [120, 120, 110],
+  gramsEach: 95,
+  minutesEach: 330,
+  files: [file("planter.stl", 2.2), file("planter-drip-tray.stl", 0.9)],
+});
+
+const sent1052 = hoursAgo(3);
+const sent1051 = hoursAgo(1);
+const sent1050 = hoursAgo(15);
+const accepted1048 = hoursAgo(2);
+
 const orders: OrderRow[] = [
+  // ---------- Ru Chern's orders (match the mobile app) ----------
   {
-    id: "MG-1047",
-    customerId: "u_ryan",
-    title: "Cable clips, set of 6",
-    fileName: "cable-clip-6x.3mf",
-    fileSizeBytes: 640_000,
-    dimensionsMm: [24, 18, 12],
-    material: "pla",
-    colourId: "white",
-    quantity: 1,
-    gramsEach: 18,
-    minutesEach: 80,
-    pickupArea: "Tampines",
-    travel: "area",
-    status: "waiting",
-    createdAt: "2026-12-08T07:10:00+08:00",
-    updatedAt: "2026-12-08T07:10:00+08:00",
-    events: [ev("waiting", "2026-12-08T07:10:00+08:00")],
-  },
-  {
-    id: "MG-1044",
-    customerId: "u_ryan",
-    title: "Monitor riser feet",
-    fileName: "riser-foot.stl",
-    fileSizeBytes: 1_100_000,
-    dimensionsMm: [60, 60, 40],
-    material: "pla",
-    colourId: "charcoal",
-    quantity: 4,
-    gramsEach: 34,
-    minutesEach: 110,
-    pickupArea: "Tampines",
-    travel: "km5",
-    status: "waiting",
-    createdAt: "2026-12-06T20:45:00+08:00",
-    updatedAt: "2026-12-09T08:20:00+08:00",
-    events: [
-      ev("waiting", "2026-12-06T20:45:00+08:00"),
-      ev("claimed", "2026-12-07T09:30:00+08:00"),
-      ev("waiting", "2026-12-09T08:20:00+08:00"),
+    ...orderDefaults,
+    id: "MG-1052",
+    customerId: "u_ruchern",
+    title: "Hex wall shelf and 2 more",
+    lines: [
+      organiser("l1", "charcoal", 1, "Matte finish if you have it."),
+      {
+        id: "l2",
+        name: "Hex wall shelf",
+        material: "pla",
+        colourId: "sand",
+        quantity: 2,
+        sizeMm: [180, 156, 90],
+        gramsEach: 88,
+        minutesEach: 280,
+        files: [file("hex-shelf.stl", 3.1)],
+      },
+      labelHolder("l3", 6),
     ],
-    release: {
-      ownerName: "Marcus",
-      reason:
-        "My printer's nozzle clogged and the replacement won't arrive until next week. Sorry for the delay.",
-      at: "2026-12-09T08:20:00+08:00",
-    },
+    pickupArea: "Tampines",
+    status: "requested",
+    createdAt: sent1052,
+    updatedAt: sent1052,
+    events: [ev("requested", sent1052)],
+    candidates: [
+      { ownerId: "u_junhao", state: "waiting", distanceKm: 0.8 },
+      {
+        ownerId: "u_siti",
+        state: "declined",
+        distanceKm: 3.4,
+        note: "Busy this week",
+      },
+      { ownerId: "u_marcus", state: "waiting", distanceKm: 4.6 },
+    ],
+    sentAt: sent1052,
+    expiresAt: hoursAfter(sent1052, 24),
   },
   {
-    id: "MG-1042",
-    customerId: "u_ryan",
+    ...orderDefaults,
+    id: "MG-1049",
+    customerId: "u_ruchern",
+    title: "Planter with drip tray and 2 more",
+    lines: [planter("l1", 2), labelHolder("l2", 6), organiser("l3", "sand", 1)],
+    pickupArea: "Tampines",
+    status: "expired",
+    createdAt: "2026-12-09T06:40:00+08:00",
+    updatedAt: "2026-12-10T06:40:00+08:00",
+    events: [
+      ev("requested", "2026-12-09T06:40:00+08:00"),
+      ev("expired", "2026-12-10T06:40:00+08:00"),
+    ],
+    candidates: [
+      { ownerId: "u_junhao", state: "expired", distanceKm: 0.8 },
+      { ownerId: "u_siti", state: "expired", distanceKm: 3.4 },
+      { ownerId: "u_marcus", state: "expired", distanceKm: 4.6 },
+    ],
+    sentAt: "2026-12-09T06:40:00+08:00",
+    expiresAt: "2026-12-10T06:40:00+08:00",
+  },
+  {
+    ...orderDefaults,
+    id: "MG-1047",
+    customerId: "u_ruchern",
+    title: "Monitor riser feet and 1 more",
+    lines: [
+      {
+        id: "l1",
+        name: "Monitor riser feet",
+        material: "tpu",
+        colourId: "charcoal",
+        quantity: 4,
+        sizeMm: [60, 60, 18],
+        gramsEach: 18,
+        minutesEach: 60,
+        files: [file("riser-foot.stl", 1.1)],
+      },
+      {
+        id: "l2",
+        name: "Monitor cable tray",
+        material: "pla",
+        colourId: "charcoal",
+        quantity: 2,
+        sizeMm: [160, 40, 30],
+        gramsEach: 30,
+        minutesEach: 120,
+        files: [file("monitor-cable-tray.stl", 1.6)],
+      },
+    ],
+    pickupArea: "Tampines",
+    status: "released",
+    createdAt: "2026-12-07T20:10:00+08:00",
+    updatedAt: "2026-12-09T11:20:00+08:00",
+    events: [
+      ev("requested", "2026-12-07T20:10:00+08:00"),
+      ev("accepted", "2026-12-08T13:40:00+08:00"),
+      ev("printing", "2026-12-08T15:00:00+08:00"),
+      ev("released", "2026-12-09T11:20:00+08:00"),
+    ],
+    candidates: [
+      { ownerId: "u_daniel", state: "accepted", distanceKm: 2.6 },
+      { ownerId: "u_siti", state: "cleared", distanceKm: 3.4 },
+      { ownerId: "u_marcus", state: "cleared", distanceKm: 4.6 },
+    ],
+    askedBefore: ["u_daniel", "u_siti", "u_marcus"],
+    sentAt: "2026-12-07T20:10:00+08:00",
+    expiresAt: "2026-12-08T20:10:00+08:00",
+    acceptedAt: "2026-12-08T13:40:00+08:00",
+    printingAt: "2026-12-08T15:00:00+08:00",
+    releases: [
+      {
+        ownerId: "u_daniel",
+        reason:
+          "My printer's nozzle is clogged and the part won't arrive until next week.",
+        at: "2026-12-09T11:20:00+08:00",
+        acceptedAt: "2026-12-08T13:40:00+08:00",
+        printingAt: "2026-12-08T15:00:00+08:00",
+      },
+    ],
+  },
+  {
+    ...orderDefaults,
+    id: "MG-1041",
+    customerId: "u_ruchern",
     ownerId: "u_junhao",
     title: "Phone stand",
-    fileName: "phone-stand-v2.stl",
-    fileSizeBytes: 2_400_000,
-    dimensionsMm: [82, 64, 96],
-    material: "petg",
-    colourId: "charcoal",
-    quantity: 2,
-    notes:
-      "Needs to hold an iPhone 15 Pro Max in a case. Smooth side facing up, please.",
-    gramsEach: 46,
-    minutesEach: 200,
-    pickupArea: "Tampines",
-    travel: "km5",
-    status: "printing",
-    createdAt: "2026-12-07T10:14:00+08:00",
-    updatedAt: "2026-12-08T09:30:00+08:00",
-    events: [
-      ev("waiting", "2026-12-07T10:14:00+08:00"),
-      ev("claimed", "2026-12-07T13:02:00+08:00"),
-      ev("printing", "2026-12-08T09:30:00+08:00"),
+    lines: [
+      {
+        id: "l1",
+        name: "Phone stand",
+        material: "petg",
+        colourId: "charcoal",
+        quantity: 2,
+        sizeMm: [80, 70, 95],
+        gramsEach: 37,
+        minutesEach: 130,
+        files: [file("phone-stand-v2.stl", 2.4)],
+      },
     ],
-    expectedReadyOn: "2026-12-09",
+    pickupArea: "Tampines",
+    status: "printing",
+    createdAt: "2026-12-06T21:30:00+08:00",
+    updatedAt: "2026-12-09T09:30:00+08:00",
+    events: [
+      ev("requested", "2026-12-06T21:30:00+08:00"),
+      ev("accepted", "2026-12-07T10:05:00+08:00"),
+      ev("printing", "2026-12-09T09:30:00+08:00"),
+    ],
+    candidates: [
+      { ownerId: "u_junhao", state: "accepted", distanceKm: 0.8 },
+      { ownerId: "u_priya", state: "cleared", distanceKm: 2.1 },
+      { ownerId: "u_siti", state: "cleared", distanceKm: 3.4 },
+    ],
+    sentAt: "2026-12-06T21:30:00+08:00",
+    expiresAt: "2026-12-07T21:30:00+08:00",
+    acceptedAt: "2026-12-07T10:05:00+08:00",
+    readyOn: "2026-12-12",
+    printingAt: "2026-12-09T09:30:00+08:00",
+    collectionCode: "3910",
   },
   {
+    ...orderDefaults,
     id: "MG-1038",
-    customerId: "u_ryan",
+    customerId: "u_ruchern",
     ownerId: "u_siti",
-    title: "Replacement fridge knob",
-    fileName: "fridge-knob.stl",
-    fileSizeBytes: 380_000,
-    dimensionsMm: [38, 38, 22],
-    material: "petg",
-    colourId: "white",
-    quantity: 1,
-    gramsEach: 12,
-    minutesEach: 55,
-    pickupArea: "Bedok",
+    title: "Replacement fridge knob and 2 more",
+    lines: [
+      {
+        id: "l1",
+        name: "Replacement fridge knob",
+        material: "petg",
+        colourId: "white",
+        quantity: 1,
+        sizeMm: [38, 38, 24],
+        gramsEach: 12,
+        minutesEach: 56,
+        files: [file("fridge-knob.stl", 0.4)],
+      },
+      {
+        id: "l2",
+        name: "Cable clip",
+        material: "petg",
+        colourId: "white",
+        quantity: 4,
+        sizeMm: [22, 14, 10],
+        gramsEach: 3,
+        minutesEach: 17,
+        files: [file("cable-clip.stl", 0.2)],
+      },
+      {
+        id: "l3",
+        name: "Shower caddy hook",
+        material: "petg",
+        colourId: "grey",
+        quantity: 2,
+        sizeMm: [60, 18, 45],
+        gramsEach: 7,
+        minutesEach: 22,
+        files: [file("caddy-hook.stl", 0.5)],
+      },
+    ],
+    pickupArea: "Tampines",
     travel: "km10",
     status: "ready",
-    createdAt: "2026-12-05T18:20:00+08:00",
-    updatedAt: "2026-12-08T16:05:00+08:00",
+    createdAt: "2026-12-05T08:30:00+08:00",
+    updatedAt: "2026-12-08T20:30:00+08:00",
     events: [
-      ev("waiting", "2026-12-05T18:20:00+08:00"),
-      ev("claimed", "2026-12-06T08:40:00+08:00"),
-      ev("printing", "2026-12-07T10:00:00+08:00"),
-      ev("ready", "2026-12-08T16:05:00+08:00"),
+      ev("requested", "2026-12-05T08:30:00+08:00"),
+      ev("accepted", "2026-12-05T12:55:00+08:00"),
+      ev("printing", "2026-12-08T09:00:00+08:00"),
+      ev("ready", "2026-12-08T20:30:00+08:00"),
     ],
-    expectedReadyOn: "2026-12-08",
-    pickupWindow: "Wed 10 Dec, 7–10 pm",
-    collectionCode: "4821",
+    candidates: [{ ownerId: "u_siti", state: "accepted", distanceKm: 3.4 }],
+    acceptedAt: "2026-12-05T12:55:00+08:00",
+    readyOn: "2026-12-09",
+    printingAt: "2026-12-08T09:00:00+08:00",
+    readyAt: "2026-12-08T20:30:00+08:00",
+    pickupWindow: "Tue 9 Dec, 6–9 pm",
+    collectionCode: "4827",
+    printedLineIds: ["l1", "l2", "l3"],
   },
   {
-    id: "MG-1031",
-    customerId: "u_ryan",
-    ownerId: "u_junhao",
-    title: "Under-desk headphone hook",
-    fileName: "headphone-hook.stl",
-    fileSizeBytes: 900_000,
-    dimensionsMm: [70, 40, 110],
-    material: "pla",
-    colourId: "grey",
-    quantity: 1,
-    gramsEach: 38,
-    minutesEach: 150,
-    pickupArea: "Tampines",
-    travel: "area",
-    status: "collected",
-    createdAt: "2026-11-29T21:00:00+08:00",
-    updatedAt: "2026-12-02T19:40:00+08:00",
-    events: [
-      ev("waiting", "2026-11-29T21:00:00+08:00"),
-      ev("claimed", "2026-11-30T09:10:00+08:00"),
-      ev("printing", "2026-11-30T14:00:00+08:00"),
-      ev("ready", "2026-12-01T20:15:00+08:00"),
-      ev("collected", "2026-12-02T19:40:00+08:00"),
-    ],
-    expectedReadyOn: "2026-12-01",
-  },
-  {
-    id: "MG-1024",
-    customerId: "u_ryan",
-    ownerId: "u_marcus",
-    title: "Miniature knight, 32 mm",
-    fileName: "knight-32mm.stl",
-    fileSizeBytes: 5_200_000,
-    dimensionsMm: [22, 22, 32],
-    material: "pla",
-    colourId: "grey",
-    quantity: 3,
-    gramsEach: 6,
-    minutesEach: 75,
-    pickupArea: "Jurong East",
-    travel: "km10",
-    status: "collected",
-    createdAt: "2026-11-24T12:00:00+08:00",
-    updatedAt: "2026-11-28T18:30:00+08:00",
-    events: [
-      ev("waiting", "2026-11-24T12:00:00+08:00"),
-      ev("claimed", "2026-11-24T19:20:00+08:00"),
-      ev("printing", "2026-11-25T10:00:00+08:00"),
-      ev("ready", "2026-11-27T21:00:00+08:00"),
-      ev("collected", "2026-11-28T18:30:00+08:00"),
-    ],
-    expectedReadyOn: "2026-11-27",
-  },
-  {
-    id: "MG-1019",
-    customerId: "u_ryan",
+    ...orderDefaults,
+    id: "MG-1029",
+    customerId: "u_ruchern",
     ownerId: "u_siti",
-    title: "Plant pot drip tray",
-    fileName: "drip-tray-120.stl",
-    fileSizeBytes: 750_000,
-    dimensionsMm: [120, 120, 14],
-    material: "petg",
-    colourId: "sand",
-    quantity: 2,
-    gramsEach: 40,
-    minutesEach: 140,
-    pickupArea: "Bedok",
+    title: "Under-desk headphone hook and 2 more",
+    lines: [
+      {
+        id: "l1",
+        name: "Under-desk headphone hook",
+        material: "pla",
+        colourId: "grey",
+        quantity: 1,
+        sizeMm: [70, 40, 55],
+        gramsEach: 32,
+        minutesEach: 110,
+        files: [file("headphone-hook.stl", 0.9)],
+      },
+      labelHolder("l2", 4),
+      planter("l3", 2),
+    ],
+    pickupArea: "Tampines",
     travel: "km10",
     status: "collected",
-    createdAt: "2026-11-17T09:00:00+08:00",
-    updatedAt: "2026-11-21T19:00:00+08:00",
+    createdAt: "2026-12-03T09:00:00+08:00",
+    updatedAt: "2026-12-10T18:45:00+08:00",
     events: [
-      ev("waiting", "2026-11-17T09:00:00+08:00"),
-      ev("claimed", "2026-11-17T15:00:00+08:00"),
-      ev("printing", "2026-11-18T09:00:00+08:00"),
-      ev("ready", "2026-11-20T20:00:00+08:00"),
-      ev("collected", "2026-11-21T19:00:00+08:00"),
+      ev("requested", "2026-12-03T09:00:00+08:00"),
+      ev("accepted", "2026-12-03T11:00:00+08:00"),
+      ev("printing", "2026-12-05T09:00:00+08:00"),
+      ev("ready", "2026-12-09T10:00:00+08:00"),
+      ev("collected", "2026-12-10T18:45:00+08:00"),
     ],
-    expectedReadyOn: "2026-11-20",
+    candidates: [{ ownerId: "u_siti", state: "accepted", distanceKm: 3.4 }],
+    acceptedAt: "2026-12-03T11:00:00+08:00",
+    readyOn: "2026-12-09",
+    printingAt: "2026-12-05T09:00:00+08:00",
+    readyAt: "2026-12-09T10:00:00+08:00",
+    pickupWindow: "Tue 9 Dec, 6–9 pm",
+    collectionCode: "2265",
+    handedOverAt: "2026-12-10T18:42:00+08:00",
+    collectedAt: "2026-12-10T18:45:00+08:00",
+    printedLineIds: ["l1", "l2", "l3"],
   },
-  // Other customers' orders: open on the job board, or in Jun Hao's jobs
   {
-    id: "MG-1049",
-    customerId: "u_weiling",
-    title: "Raspberry Pi 5 case",
-    fileName: "pi5-case.3mf",
-    fileSizeBytes: 3_100_000,
-    dimensionsMm: [98, 70, 32],
-    material: "petg",
-    colourId: "charcoal",
-    quantity: 1,
-    gramsEach: 64,
-    minutesEach: 250,
+    ...orderDefaults,
+    id: "MG-1021",
+    customerId: "u_ruchern",
+    ownerId: "u_siti",
+    title: "Miniature knights and 1 more",
+    lines: [
+      {
+        id: "l1",
+        name: "Miniature knight",
+        material: "pla",
+        colourId: "grey",
+        quantity: 4,
+        sizeMm: [28, 28, 40],
+        gramsEach: 9,
+        minutesEach: 45,
+        files: [file("knight.stl", 5.2)],
+      },
+      {
+        id: "l2",
+        name: "Castle tower",
+        material: "pla",
+        colourId: "blue",
+        quantity: 1,
+        sizeMm: [60, 60, 120],
+        gramsEach: 28,
+        minutesEach: 110,
+        files: [file("castle-tower.stl", 2.8), file("castle-roof.stl", 0.9)],
+      },
+    ],
     pickupArea: "Tampines",
-    travel: "km5",
-    status: "waiting",
-    createdAt: "2026-12-09T09:40:00+08:00",
-    updatedAt: "2026-12-09T09:40:00+08:00",
-    events: [ev("waiting", "2026-12-09T09:40:00+08:00")],
+    travel: "km10",
+    status: "collected",
+    createdAt: "2026-11-24T10:00:00+08:00",
+    updatedAt: "2026-11-28T17:20:00+08:00",
+    events: [
+      ev("requested", "2026-11-24T10:00:00+08:00"),
+      ev("accepted", "2026-11-24T13:00:00+08:00"),
+      ev("printing", "2026-11-25T09:00:00+08:00"),
+      ev("ready", "2026-11-27T20:00:00+08:00"),
+      ev("collected", "2026-11-28T17:20:00+08:00"),
+    ],
+    candidates: [{ ownerId: "u_siti", state: "accepted", distanceKm: 3.4 }],
+    acceptedAt: "2026-11-24T13:00:00+08:00",
+    readyOn: "2026-11-27",
+    printingAt: "2026-11-25T09:00:00+08:00",
+    readyAt: "2026-11-27T20:00:00+08:00",
+    collectionCode: "7731",
+    handedOverAt: "2026-11-28T17:18:00+08:00",
+    collectedAt: "2026-11-28T17:20:00+08:00",
+    printedLineIds: ["l1", "l2"],
+  },
+
+  // ---------- Other customers' orders sent to Jun Hao ----------
+  {
+    ...orderDefaults,
+    id: "MG-1051",
+    customerId: "u_weiling",
+    title: "Plant pot drip tray",
+    lines: [
+      {
+        id: "l1",
+        name: "Plant pot drip tray",
+        material: "pla",
+        colourId: "sand",
+        quantity: 1,
+        sizeMm: [120, 120, 14],
+        gramsEach: 46,
+        minutesEach: 135,
+        files: [file("drip-tray-120.stl", 0.8)],
+      },
+    ],
+    pickupArea: "Tampines",
+    status: "requested",
+    createdAt: sent1051,
+    updatedAt: sent1051,
+    events: [ev("requested", sent1051)],
+    candidates: [
+      { ownerId: "u_junhao", state: "waiting", distanceKm: 0.6 },
+      { ownerId: "u_weiming", state: "waiting", distanceKm: 1.1 },
+      { ownerId: "u_priya", state: "waiting", distanceKm: 2.0 },
+    ],
+    sentAt: sent1051,
+    expiresAt: hoursAfter(sent1051, 24),
   },
   {
-    id: "MG-1048",
-    customerId: "u_daniel",
-    title: "Bike light mount",
-    fileName: "bike-light-mount.stl",
-    fileSizeBytes: 820_000,
-    dimensionsMm: [46, 30, 28],
-    material: "petg",
-    colourId: "charcoal",
-    quantity: 2,
-    gramsEach: 15,
-    minutesEach: 80,
-    pickupArea: "Pasir Ris",
-    travel: "km5",
-    status: "waiting",
-    createdAt: "2026-12-09T08:20:00+08:00",
-    updatedAt: "2026-12-09T08:20:00+08:00",
-    events: [ev("waiting", "2026-12-09T08:20:00+08:00")],
-  },
-  {
-    id: "MG-1046",
+    ...orderDefaults,
+    id: "MG-1050",
     customerId: "u_aisha",
     title: "Drawer organiser bins, 4 pcs",
-    fileName: "drawer-bin.stl",
-    fileSizeBytes: 1_400_000,
-    dimensionsMm: [84, 84, 42],
-    material: "pla",
-    colourId: "grey",
-    quantity: 4,
-    gramsEach: 30,
-    minutesEach: 98,
-    pickupArea: "Tampines",
-    travel: "area",
-    status: "waiting",
-    createdAt: "2026-12-09T07:20:00+08:00",
-    updatedAt: "2026-12-09T07:20:00+08:00",
-    events: [ev("waiting", "2026-12-09T07:20:00+08:00")],
+    lines: [
+      {
+        id: "l1",
+        name: "Drawer organiser bin",
+        material: "pla",
+        colourId: "grey",
+        quantity: 4,
+        sizeMm: [84, 84, 42],
+        gramsEach: 30,
+        minutesEach: 98,
+        files: [file("drawer-bin.stl", 1.4)],
+      },
+    ],
+    pickupArea: "Simei",
+    status: "requested",
+    createdAt: sent1050,
+    updatedAt: sent1050,
+    events: [ev("requested", sent1050)],
+    candidates: [
+      { ownerId: "u_junhao", state: "waiting", distanceKm: 2.6 },
+      { ownerId: "u_siti", state: "waiting", distanceKm: 2.9 },
+    ],
+    sentAt: sent1050,
+    expiresAt: hoursAfter(sent1050, 24),
   },
   {
+    ...orderDefaults,
+    id: "MG-1048",
+    customerId: "u_meixin",
+    ownerId: "u_marcus",
+    title: "Bike light mount",
+    lines: [
+      {
+        id: "l1",
+        name: "Bike light mount",
+        material: "petg",
+        colourId: "charcoal",
+        quantity: 2,
+        sizeMm: [46, 30, 28],
+        gramsEach: 15,
+        minutesEach: 80,
+        files: [file("bike-light-mount.stl", 0.8)],
+      },
+    ],
+    pickupArea: "Pasir Ris",
+    status: "accepted",
+    createdAt: hoursAgo(5),
+    updatedAt: accepted1048,
+    events: [ev("requested", hoursAgo(5)), ev("accepted", accepted1048)],
+    candidates: [
+      { ownerId: "u_junhao", state: "cleared", distanceKm: 3.1 },
+      { ownerId: "u_marcus", state: "accepted", distanceKm: 0.9 },
+    ],
+    sentAt: hoursAgo(5),
+    expiresAt: hoursAfter(hoursAgo(5), 24),
+    acceptedAt: accepted1048,
+    readyOn: "2026-12-13",
+    collectionCode: "6604",
+  },
+  {
+    ...orderDefaults,
+    id: "MG-1046",
+    customerId: "u_aisha",
+    ownerId: "u_junhao",
+    title: "Desk cable tray and 1 more",
+    lines: [
+      {
+        id: "l1",
+        name: "Desk cable tray",
+        material: "pla",
+        colourId: "charcoal",
+        quantity: 1,
+        sizeMm: [180, 60, 40],
+        gramsEach: 85,
+        minutesEach: 290,
+        files: [file("cable-tray.stl", 1.8)],
+      },
+      {
+        id: "l2",
+        name: "Cable tray clip",
+        material: "pla",
+        colourId: "charcoal",
+        quantity: 4,
+        sizeMm: [30, 20, 15],
+        gramsEach: 4,
+        minutesEach: 20,
+        files: [file("cable-tray-clip.stl", 0.2)],
+      },
+    ],
+    pickupArea: "Simei",
+    status: "accepted",
+    createdAt: "2026-12-09T22:10:00+08:00",
+    updatedAt: "2026-12-10T09:15:00+08:00",
+    events: [
+      ev("requested", "2026-12-09T22:10:00+08:00"),
+      ev("accepted", "2026-12-10T09:15:00+08:00"),
+    ],
+    candidates: [
+      { ownerId: "u_junhao", state: "accepted", distanceKm: 2.6 },
+      { ownerId: "u_priya", state: "cleared", distanceKm: 0.7 },
+    ],
+    sentAt: "2026-12-09T22:10:00+08:00",
+    expiresAt: "2026-12-10T22:10:00+08:00",
+    acceptedAt: "2026-12-10T09:15:00+08:00",
+    readyOn: "2026-12-13",
+    collectionCode: "8150",
+  },
+  {
+    ...orderDefaults,
     id: "MG-1045",
-    customerId: "u_daniel",
-    title: "Custom keycaps, set of 8",
-    fileName: "keycaps-8.3mf",
-    fileSizeBytes: 2_000_000,
-    dimensionsMm: [18, 18, 11],
-    material: "pla",
-    colourId: "blue",
-    quantity: 1,
-    gramsEach: 22,
-    minutesEach: 125,
-    pickupArea: "Bedok",
-    travel: "km10",
-    status: "waiting",
-    createdAt: "2026-12-09T09:20:00+08:00",
-    updatedAt: "2026-12-09T09:20:00+08:00",
-    events: [ev("waiting", "2026-12-09T09:20:00+08:00")],
-  },
-  {
-    id: "MG-1043",
     customerId: "u_weiling",
-    title: "Phone grip ring",
-    fileName: "grip-ring.stl",
-    fileSizeBytes: 300_000,
-    dimensionsMm: [40, 40, 9],
-    material: "tpu",
-    colourId: "charcoal",
-    quantity: 1,
-    gramsEach: 14,
-    minutesEach: 60,
-    pickupArea: "Tampines",
-    travel: "km5",
-    status: "waiting",
-    createdAt: "2026-12-09T05:20:00+08:00",
-    updatedAt: "2026-12-09T05:20:00+08:00",
-    events: [ev("waiting", "2026-12-09T05:20:00+08:00")],
-  },
-  {
-    id: "MG-1041",
-    customerId: "u_aisha",
     ownerId: "u_junhao",
-    title: "Desk cable tray",
-    fileName: "cable-tray.stl",
-    fileSizeBytes: 1_800_000,
-    dimensionsMm: [180, 60, 40],
-    material: "pla",
-    colourId: "charcoal",
-    quantity: 1,
-    gramsEach: 85,
-    minutesEach: 290,
-    pickupArea: "Tampines",
-    travel: "area",
-    status: "claimed",
-    createdAt: "2026-12-08T19:00:00+08:00",
-    updatedAt: "2026-12-09T08:00:00+08:00",
-    events: [
-      ev("waiting", "2026-12-08T19:00:00+08:00"),
-      ev("claimed", "2026-12-09T08:00:00+08:00"),
+    title: "Cable clips, set of 6",
+    lines: [
+      {
+        id: "l1",
+        name: "Cable clips, set of 6",
+        material: "pla",
+        colourId: "white",
+        quantity: 1,
+        sizeMm: [24, 18, 12],
+        gramsEach: 18,
+        minutesEach: 80,
+        files: [file("cable-clip-6x.3mf", 0.6)],
+      },
     ],
-    expectedReadyOn: "2026-12-10",
+    pickupArea: "Tampines",
+    status: "ready",
+    createdAt: "2026-12-08T07:10:00+08:00",
+    updatedAt: "2026-12-10T15:00:00+08:00",
+    events: [
+      ev("requested", "2026-12-08T07:10:00+08:00"),
+      ev("accepted", "2026-12-08T08:30:00+08:00"),
+      ev("printing", "2026-12-09T19:00:00+08:00"),
+      ev("ready", "2026-12-10T15:00:00+08:00"),
+    ],
+    candidates: [
+      { ownerId: "u_junhao", state: "accepted", distanceKm: 0.6 },
+      { ownerId: "u_weiming", state: "cleared", distanceKm: 1.1 },
+    ],
+    sentAt: "2026-12-08T07:10:00+08:00",
+    expiresAt: "2026-12-09T07:10:00+08:00",
+    acceptedAt: "2026-12-08T08:30:00+08:00",
+    readyOn: "2026-12-10",
+    printingAt: "2026-12-09T19:00:00+08:00",
+    readyAt: "2026-12-10T15:00:00+08:00",
+    pickupWindow: "Thu 11 Dec, 6–9 pm",
+    collectionCode: "5172",
+    printedLineIds: ["l1"],
   },
   {
-    id: "MG-1036",
+    ...orderDefaults,
+    id: "MG-1043",
+    customerId: "u_meixin",
+    title: "Gridfinity bins, set of 6",
+    lines: [
+      {
+        id: "l1",
+        name: "Gridfinity bin 2×1",
+        material: "petg",
+        colourId: "white",
+        quantity: 6,
+        sizeMm: [84, 42, 49],
+        gramsEach: 14,
+        minutesEach: 55,
+        files: [file("gridfinity-bin-2x1.stl", 0.9)],
+      },
+    ],
+    pickupArea: "Pasir Ris",
+    status: "released",
+    createdAt: "2026-12-07T09:00:00+08:00",
+    updatedAt: "2026-12-09T18:30:00+08:00",
+    events: [
+      ev("requested", "2026-12-07T09:00:00+08:00"),
+      ev("accepted", "2026-12-07T12:20:00+08:00"),
+      ev("released", "2026-12-09T18:30:00+08:00"),
+    ],
+    candidates: [
+      { ownerId: "u_junhao", state: "accepted", distanceKm: 3.1 },
+      { ownerId: "u_marcus", state: "cleared", distanceKm: 0.9 },
+    ],
+    askedBefore: ["u_junhao", "u_marcus"],
+    sentAt: "2026-12-07T09:00:00+08:00",
+    expiresAt: "2026-12-08T09:00:00+08:00",
+    acceptedAt: "2026-12-07T12:20:00+08:00",
+    releases: [
+      {
+        ownerId: "u_junhao",
+        reason:
+          "I'm away from Friday for a week, so I can't make the pickup time.",
+        at: "2026-12-09T18:30:00+08:00",
+        acceptedAt: "2026-12-07T12:20:00+08:00",
+      },
+    ],
+  },
+  {
+    ...orderDefaults,
+    id: "MG-1040",
     customerId: "u_aisha",
     ownerId: "u_junhao",
-    title: "Earbud case hinge",
-    fileName: "earbud-hinge.stl",
-    fileSizeBytes: 200_000,
-    dimensionsMm: [20, 8, 6],
-    material: "petg",
-    colourId: "white",
-    quantity: 2,
-    gramsEach: 2,
-    minutesEach: 25,
-    pickupArea: "Tampines",
-    travel: "area",
+    title: "Camera strap clips",
+    lines: [
+      {
+        id: "l1",
+        name: "Camera strap clip",
+        material: "pla",
+        colourId: "charcoal",
+        quantity: 2,
+        sizeMm: [32, 20, 12],
+        gramsEach: 5,
+        minutesEach: 30,
+        files: [file("strap-clip.stl", 0.3)],
+      },
+    ],
+    pickupArea: "Simei",
+    status: "cancelled",
+    createdAt: "2026-12-06T18:00:00+08:00",
+    updatedAt: "2026-12-09T11:02:00+08:00",
+    events: [
+      ev("requested", "2026-12-06T18:00:00+08:00"),
+      ev("accepted", "2026-12-07T08:40:00+08:00"),
+      ev("printing", "2026-12-08T10:00:00+08:00"),
+      ev("cancelled", "2026-12-09T11:02:00+08:00"),
+    ],
+    candidates: [{ ownerId: "u_junhao", state: "accepted", distanceKm: 2.6 }],
+    acceptedAt: "2026-12-07T08:40:00+08:00",
+    readyOn: "2026-12-10",
+    printingAt: "2026-12-08T10:00:00+08:00",
+    collectionCode: "2290",
+    cancelledAt: "2026-12-09T11:02:00+08:00",
+  },
+  {
+    ...orderDefaults,
+    id: "MG-1027",
+    customerId: "u_aisha",
+    ownerId: "u_junhao",
+    title: "Gridfinity baseplate",
+    lines: [
+      {
+        id: "l1",
+        name: "Gridfinity baseplate",
+        material: "pla",
+        colourId: "grey",
+        quantity: 1,
+        sizeMm: [168, 168, 5],
+        gramsEach: 60,
+        minutesEach: 180,
+        files: [file("gridfinity-baseplate-4x4.stl", 1.2)],
+      },
+    ],
+    pickupArea: "Simei",
     status: "collected",
-    createdAt: "2026-12-03T10:00:00+08:00",
-    updatedAt: "2026-12-05T20:10:00+08:00",
+    createdAt: "2026-12-05T20:00:00+08:00",
+    updatedAt: "2026-12-08T19:30:00+08:00",
     events: [
-      ev("waiting", "2026-12-03T10:00:00+08:00"),
-      ev("claimed", "2026-12-03T12:00:00+08:00"),
-      ev("printing", "2026-12-04T09:00:00+08:00"),
-      ev("ready", "2026-12-04T18:00:00+08:00"),
-      ev("collected", "2026-12-05T20:10:00+08:00"),
+      ev("requested", "2026-12-05T20:00:00+08:00"),
+      ev("accepted", "2026-12-06T09:00:00+08:00"),
+      ev("printing", "2026-12-06T10:00:00+08:00"),
+      ev("ready", "2026-12-07T18:00:00+08:00"),
+      ev("collected", "2026-12-08T19:30:00+08:00"),
     ],
-    expectedReadyOn: "2026-12-04",
+    candidates: [{ ownerId: "u_junhao", state: "accepted", distanceKm: 2.6 }],
+    acceptedAt: "2026-12-06T09:00:00+08:00",
+    readyOn: "2026-12-07",
+    printingAt: "2026-12-06T10:00:00+08:00",
+    readyAt: "2026-12-07T18:00:00+08:00",
+    pickupWindow: "Mon 8 Dec, 7–10 pm",
+    collectionCode: "1946",
+    handedOverAt: "2026-12-08T19:25:00+08:00",
+    collectedAt: "2026-12-08T19:30:00+08:00",
+    printedLineIds: ["l1"],
+  },
+  {
+    ...orderDefaults,
+    id: "MG-1022",
+    customerId: "u_meixin",
+    ownerId: "u_junhao",
+    title: "Camera cold-shoe mount",
+    lines: [
+      {
+        id: "l1",
+        name: "Camera cold-shoe mount",
+        material: "petg",
+        colourId: "charcoal",
+        quantity: 1,
+        sizeMm: [40, 20, 18],
+        gramsEach: 8,
+        minutesEach: 40,
+        files: [file("cold-shoe-mount.stl", 0.4)],
+      },
+    ],
+    pickupArea: "Pasir Ris",
+    status: "collected",
+    createdAt: "2026-11-23T10:00:00+08:00",
+    updatedAt: "2026-11-26T19:00:00+08:00",
+    events: [
+      ev("requested", "2026-11-23T10:00:00+08:00"),
+      ev("accepted", "2026-11-23T12:00:00+08:00"),
+      ev("printing", "2026-11-24T09:00:00+08:00"),
+      ev("ready", "2026-11-25T18:00:00+08:00"),
+      ev("collected", "2026-11-26T19:00:00+08:00"),
+    ],
+    candidates: [{ ownerId: "u_junhao", state: "accepted", distanceKm: 3.1 }],
+    acceptedAt: "2026-11-23T12:00:00+08:00",
+    readyOn: "2026-11-25",
+    printingAt: "2026-11-24T09:00:00+08:00",
+    readyAt: "2026-11-25T18:00:00+08:00",
+    pickupWindow: "Wed 26 Nov, 6–9 pm",
+    collectionCode: "5530",
+    handedOverAt: "2026-11-26T18:58:00+08:00",
+    collectedAt: "2026-11-26T19:00:00+08:00",
+    printedLineIds: ["l1"],
   },
 ];
 
-type Store = { users: UserRow[]; owners: OwnerRow[]; orders: OrderRow[] };
+const sys = (id: string, text: string, at: string): ChatMessageRow => ({
+  id,
+  authorId: "system",
+  text,
+  at,
+});
 
-const globalStore = globalThis as unknown as { __makegoMock?: Store };
+const chats: ChatRow[] = [
+  {
+    orderId: "MG-1041",
+    ownerId: "u_junhao",
+    disputeOpen: false,
+    ownerLastReadAt: "2026-12-09T09:30:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Order MG-1041 accepted · 1 model, 2 pieces · 7 Dec",
+        "2026-12-07T10:05:00+08:00",
+      ),
+      {
+        id: "m2",
+        authorId: "u_junhao",
+        text: "Hi Ru Chern, I have PETG Charcoal loaded. Both stands should be ready by Friday.",
+        at: "2026-12-07T10:12:00+08:00",
+      },
+      {
+        id: "m3",
+        authorId: "u_ruchern",
+        text: "Great, thanks. Friday evening works for me.",
+        at: "2026-12-07T10:20:00+08:00",
+      },
+      sys("m4", "Order MG-1041 printing · 9 Dec", "2026-12-09T09:30:00+08:00"),
+    ],
+  },
+  {
+    orderId: "MG-1046",
+    ownerId: "u_junhao",
+    disputeOpen: false,
+    ownerLastReadAt: "2026-12-10T09:15:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Order MG-1046 accepted · 2 models, 5 pieces · 10 Dec",
+        "2026-12-10T09:15:00+08:00",
+      ),
+      {
+        id: "m2",
+        authorId: "u_aisha",
+        text: "Hi Jun Hao, thanks for taking it. No rush, Saturday is fine.",
+        at: "2026-12-10T09:40:00+08:00",
+      },
+    ],
+  },
+  {
+    orderId: "MG-1045",
+    ownerId: "u_junhao",
+    disputeOpen: false,
+    ownerLastReadAt: "2026-12-10T15:00:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Order MG-1045 accepted · 1 model, 1 piece · 8 Dec",
+        "2026-12-08T08:30:00+08:00",
+      ),
+      sys("m2", "Order MG-1045 printing · 9 Dec", "2026-12-09T19:00:00+08:00"),
+      {
+        id: "m3",
+        authorId: "u_junhao",
+        photo: "bed",
+        text: "All 6 clips came out clean.",
+        at: "2026-12-10T14:55:00+08:00",
+      },
+      sys(
+        "m4",
+        "Order MG-1045 ready to collect · Thu 11 Dec, 6–9 pm",
+        "2026-12-10T15:00:00+08:00",
+      ),
+      {
+        id: "m5",
+        authorId: "u_junhao",
+        text: "Meet at the void deck of my block? Message me when you're near and I'll come down.",
+        at: "2026-12-10T15:01:00+08:00",
+      },
+      {
+        id: "m6",
+        authorId: "u_weiling",
+        text: "Sounds good. I'll be there around 7 pm.",
+        at: "2026-12-10T16:52:00+08:00",
+      },
+    ],
+  },
+  {
+    orderId: "MG-1043",
+    ownerId: "u_junhao",
+    disputeOpen: false,
+    closedAt: "2026-12-09T18:30:00+08:00",
+    ownerLastReadAt: "2026-12-09T18:30:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Order MG-1043 accepted · 1 model, 6 pieces · 7 Dec",
+        "2026-12-07T12:20:00+08:00",
+      ),
+      {
+        id: "m2",
+        authorId: "u_meixin",
+        text: "Hi! Could they be ready by Saturday?",
+        at: "2026-12-07T12:40:00+08:00",
+      },
+      {
+        id: "m3",
+        authorId: "u_junhao",
+        text: "Sorry Mei Xin, I have to travel from Friday, so I can't hand them over in time. I'm releasing the order so you can choose someone else.",
+        at: "2026-12-09T18:25:00+08:00",
+      },
+      sys(
+        "m4",
+        "You released the order · 9 Dec 18:30",
+        "2026-12-09T18:30:00+08:00",
+      ),
+    ],
+  },
+  {
+    orderId: "MG-1040",
+    ownerId: "u_junhao",
+    disputeOpen: false,
+    closedAt: "2026-12-09T11:02:00+08:00",
+    ownerLastReadAt: "2026-12-09T11:02:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Order MG-1040 accepted · 1 model, 2 pieces · 7 Dec",
+        "2026-12-07T08:40:00+08:00",
+      ),
+      sys("m2", "Order MG-1040 printing · 8 Dec", "2026-12-08T10:00:00+08:00"),
+      {
+        id: "m3",
+        authorId: "u_aisha",
+        text: "Sorry Jun Hao, I found clips at a shop that fit, so I'm cancelling.",
+        at: "2026-12-09T10:58:00+08:00",
+      },
+      sys(
+        "m4",
+        "Aisha cancelled the order · 9 Dec 11:02",
+        "2026-12-09T11:02:00+08:00",
+      ),
+    ],
+  },
+  {
+    orderId: "MG-1027",
+    ownerId: "u_junhao",
+    disputeOpen: false,
+    ownerLastReadAt: "2026-12-08T19:40:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Order MG-1027 ready to collect · Mon 8 Dec, 7–10 pm",
+        "2026-12-07T18:00:00+08:00",
+      ),
+      {
+        id: "m2",
+        authorId: "u_aisha",
+        text: "I'm at the lift lobby now.",
+        at: "2026-12-08T19:20:00+08:00",
+      },
+      sys(
+        "m3",
+        "You handed over the piece · 8 Dec 19:25",
+        "2026-12-08T19:25:00+08:00",
+      ),
+      sys(
+        "m4",
+        "Aisha marked the order collected · 8 Dec 19:30",
+        "2026-12-08T19:30:00+08:00",
+      ),
+      {
+        id: "m5",
+        authorId: "u_aisha",
+        text: "Fits my drawer perfectly. Thanks!",
+        at: "2026-12-08T19:38:00+08:00",
+      },
+    ],
+  },
+  {
+    orderId: "MG-1022",
+    ownerId: "u_junhao",
+    disputeOpen: false,
+    deletedOn: "2026-12-03T19:00:00+08:00",
+    messages: [],
+  },
+  // Daniel's released MG-1047, as in the read-only chat design
+  {
+    orderId: "MG-1047",
+    ownerId: "u_daniel",
+    disputeOpen: false,
+    closedAt: "2026-12-09T11:20:00+08:00",
+    ownerLastReadAt: "2026-12-09T11:20:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Order MG-1047 accepted · 2 models, 6 pieces · 8 Dec",
+        "2026-12-08T13:40:00+08:00",
+      ),
+      {
+        id: "m2",
+        authorId: "u_daniel",
+        text: "Hi Ru Chern, got your order. Feet in charcoal TPU and the cable tray in charcoal PLA, right?",
+        at: "2026-12-08T14:05:00+08:00",
+      },
+      {
+        id: "m3",
+        authorId: "u_ruchern",
+        text: "Yes, that's right. No rush on it.",
+        at: "2026-12-08T14:20:00+08:00",
+      },
+      sys("m4", "Order MG-1047 printing · 8 Dec", "2026-12-08T15:00:00+08:00"),
+      {
+        id: "m5",
+        authorId: "u_daniel",
+        text: "Bad news: my nozzle clogged on the first foot. The part won't come until next week, so I'm releasing the order so you're not stuck waiting. Sorry!",
+        at: "2026-12-09T11:15:00+08:00",
+      },
+      sys(
+        "m6",
+        "You released the order · 9 Dec 11:20",
+        "2026-12-09T11:20:00+08:00",
+      ),
+    ],
+  },
+];
 
-globalStore.__makegoMock ??= structuredClone({ users, owners, orders });
+type Store = {
+  users: UserRow[];
+  owners: OwnerRow[];
+  orders: OrderRow[];
+  chats: ChatRow[];
+};
 
-export const db: Store = globalStore.__makegoMock;
+const globalStore = globalThis as unknown as { __makegoMockV2?: Store };
+
+globalStore.__makegoMockV2 ??= structuredClone({
+  users,
+  owners,
+  orders,
+  chats,
+});
+
+export const db: Store = globalStore.__makegoMockV2;

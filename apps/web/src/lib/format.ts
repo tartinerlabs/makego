@@ -2,7 +2,7 @@ import type { Order, OrderStatus, TravelRange } from "@/lib/data/types";
 
 const SG = "Asia/Singapore";
 
-/** "Sun 7 Dec, 10:14" */
+/** "Sun 7 Dec, 10:14" (en-SG puts a comma after the weekday; dropped to match the design) */
 export function formatDateTime(iso: string) {
   return new Intl.DateTimeFormat("en-SG", {
     weekday: "short",
@@ -12,7 +12,9 @@ export function formatDateTime(iso: string) {
     minute: "2-digit",
     hour12: false,
     timeZone: SG,
-  }).format(new Date(iso));
+  })
+    .format(new Date(iso))
+    .replace(",", "");
 }
 
 /** "Tue 9 Dec" */
@@ -22,9 +24,11 @@ export function formatDay(isoDate: string) {
     day: "numeric",
     month: "short",
     timeZone: SG,
-  }).format(
-    new Date(isoDate.length === 10 ? `${isoDate}T12:00:00+08:00` : isoDate),
-  );
+  })
+    .format(
+      new Date(isoDate.length === 10 ? `${isoDate}T12:00:00+08:00` : isoDate),
+    )
+    .replace(",", "");
 }
 
 /** "2.4 MB" */
@@ -47,8 +51,10 @@ export function formatMinutes(minutes: number) {
 }
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
-  waiting: "Waiting",
-  claimed: "Claimed",
+  requested: "Requested",
+  expired: "Expired",
+  released: "Released",
+  accepted: "Accepted",
   printing: "Printing",
   ready: "Ready to collect",
   collected: "Collected",
@@ -63,3 +69,8 @@ export const TRAVEL_LABEL: Record<TravelRange, string> = {
 
 export const isActive = (o: Pick<Order, "status">) =>
   o.status !== "collected" && o.status !== "cancelled";
+
+/** "1.9 km" */
+export function formatKm(km: number) {
+  return `${km.toFixed(1)} km`;
+}

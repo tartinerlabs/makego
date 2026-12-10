@@ -2,7 +2,6 @@
 
 import {
   Alert,
-  Avatar,
   Button,
   Card,
   Description,
@@ -14,30 +13,33 @@ import {
 } from "@heroui/react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { confirmHandoverAction } from "@/lib/actions";
-import type { Person } from "@/lib/data/types";
 
 type Props = {
   jobId: string;
-  customer: Person;
-  pickupWindow?: string;
+  firstName: string;
+  pieces: number;
+  /** Ready to collect and not handed over yet. Until then the code field is closed. */
+  isOpen: boolean;
 };
 
-/** Ready to collect: check the customer's code before handing the print over. */
-export function HandoverCard({ jobId, customer, pickupWindow }: Props) {
+/**
+ * Handover: the owner types the customer's 4-digit code and the server
+ * compares it. The code itself never reaches this page.
+ */
+export function HandoverCard({ jobId, firstName, pieces, isOpen }: Props) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
 
-  // The refresh after success unmounts this control; move focus to the "Handed over" heading
+  // The refresh after success unmounts this card; move focus to the Status heading
   // once the new page state is committed
   const succeeded = useRef(false);
   useEffect(
     () => () => {
-      if (succeeded.current) document.getElementById("done-heading")?.focus();
+      if (succeeded.current) document.getElementById("status-heading")?.focus();
     },
     [],
   );
-  const firstName = customer.name.split(" ")[0];
 
   const confirm = () => {
     if (code.length !== 4) return;
@@ -53,7 +55,7 @@ export function HandoverCard({ jobId, customer, pickupWindow }: Props) {
       ) {
         setError(result.error);
       } else {
-        // The job changed underneath (cancelled, released, already collected);
+        // The job changed underneath (cancelled, already handed over);
         // the refresh may remove this card, so report it where it stays visible
         toast.danger(result.error);
       }
@@ -61,24 +63,27 @@ export function HandoverCard({ jobId, customer, pickupWindow }: Props) {
   };
 
   return (
-    <Card role="region" aria-labelledby="handover-heading" className="gap-4">
-      <Card.Header className="flex-row items-center gap-3">
-        <Avatar>
-          <Avatar.Fallback>{customer.initials}</Avatar.Fallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <h2 id="handover-heading" className="text-[17px] font-semibold">
-            {customer.name} is collecting
-          </h2>
-          {pickupWindow && (
-            <Card.Description>
-              <span className="tabular-nums">{pickupWindow}</span> at your place
-            </Card.Description>
-          )}
-        </div>
+    <Card role="region" aria-labelledby="handover-heading" className="gap-3">
+      <Card.Header>
+        <h2 id="handover-heading" className="text-[17px] font-semibold">
+          Handover
+        </h2>
+        <Card.Description>
+          {pieces === 1 ? (
+            "Hand over the piece."
+          ) : (
+            <>
+              Hand over all{" "}
+              <span className="font-mono tabular-nums">{pieces}</span> pieces
+              together.
+            </>
+          )}{" "}
+          {firstName} shows you one 4-digit code for the whole order. Enter it
+          to finish.
+        </Card.Description>
       </Card.Header>
 
-      <Card.Content className="gap-4">
+      <Card.Content>
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
@@ -86,38 +91,37 @@ export function HandoverCard({ jobId, customer, pickupWindow }: Props) {
             confirm();
           }}
         >
-          <div>
-            <div className="flex flex-col gap-2">
-              <Label id="code-label">Customer's collection code</Label>
-              <InputOTP
-                aria-labelledby="code-label"
-                aria-describedby="code-help"
-                autoComplete="one-time-code"
-                maxLength={4}
-                pattern={REGEXP_ONLY_DIGITS}
-                value={code}
-                onChange={(value) => {
-                  setCode(value);
-                  setError(undefined);
-                }}
-                isInvalid={Boolean(error)}
-                isDisabled={isPending}
-              >
-                <InputOTP.Group>
-                  <InputOTP.Slot index={0} />
-                  <InputOTP.Slot index={1} />
-                  <InputOTP.Slot index={2} />
-                  <InputOTP.Slot index={3} />
-                </InputOTP.Group>
-              </InputOTP>
-              <Description id="code-help">
-                Ask for the 4-digit code on their order page. If it doesn't
-                match, don't hand the print over.
-              </Description>
-            </div>
+          <div className="flex flex-col gap-2">
+            <Label id="code-label">Pickup code</Label>
+            <InputOTP
+              aria-labelledby="code-label"
+              aria-describedby="code-help"
+              autoComplete="one-time-code"
+              maxLength={4}
+              pattern={REGEXP_ONLY_DIGITS}
+              value={code}
+              onChange={(value) => {
+                setCode(value);
+                setError(undefined);
+              }}
+              isInvalid={Boolean(error)}
+              isDisabled={!isOpen || isPending}
+            >
+              <InputOTP.Group>
+                <InputOTP.Slot index={0} />
+                <InputOTP.Slot index={1} />
+                <InputOTP.Slot index={2} />
+                <InputOTP.Slot index={3} />
+              </InputOTP.Group>
+            </InputOTP>
+            <Description id="code-help">
+              {isOpen
+                ? `Ask ${firstName} to show the 4-digit code on their order page.`
+                : "Opens once the order is ready to collect."}
+            </Description>
             <div aria-live="polite">
               {error && (
-                <Alert status="danger" className="mt-4 bg-danger-soft">
+                <Alert status="danger" className="mt-2">
                   <Alert.Indicator />
                   <Alert.Content>
                     <Alert.Title>{error}</Alert.Title>
@@ -127,42 +131,22 @@ export function HandoverCard({ jobId, customer, pickupWindow }: Props) {
             </div>
           </div>
 
-          <Button
-            type="submit"
-            fullWidth
-            isDisabled={code.length !== 4}
-            isPending={isPending}
-          >
-            {({ isPending }) => (
-              <>
-                {isPending && <Spinner color="current" size="sm" />}
-                Confirm collection
-              </>
-            )}
-          </Button>
+          {isOpen && (
+            <Button
+              type="submit"
+              fullWidth
+              isDisabled={code.length !== 4}
+              isPending={isPending}
+            >
+              {({ isPending }) => (
+                <>
+                  {isPending && <Spinner color="current" size="sm" />}
+                  Confirm handover
+                </>
+              )}
+            </Button>
+          )}
         </form>
-
-        <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="outline"
-              isDisabled
-              aria-describedby="handover-soon"
-            >
-              Message {firstName}
-            </Button>
-            <Button
-              variant="outline"
-              isDisabled
-              aria-describedby="handover-soon"
-            >
-              Customer didn't come
-            </Button>
-          </div>
-          <p id="handover-soon" className="text-center text-[13px] text-muted">
-            Coming soon
-          </p>
-        </div>
       </Card.Content>
     </Card>
   );

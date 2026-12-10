@@ -1,29 +1,37 @@
 "use client";
 
 import { Stepper } from "@heroui-pro/react";
-import type { OrderStatus } from "@/lib/data/types";
-import { STATUS_LABEL } from "@/lib/format";
+import type { JobStep } from "@/lib/data/types";
+import { formatDateTime } from "@/lib/format";
 
-const STEPS = ["claimed", "printing", "ready", "collected"] as const;
-
-/** Claimed → Printing → Ready to collect → Collected, with the current step marked. */
-export function JobStepper({ status }: { status: OrderStatus }) {
-  // Collected is the end: every step shows as done
-  const current =
-    status === "collected" ? STEPS.length : STEPS.indexOf(status as never);
+/** Accepted → Printing → Ready → Handed over, with the current step marked. */
+export function JobStepper({
+  steps,
+  orientation,
+}: {
+  steps: JobStep[];
+  orientation?: "horizontal" | "vertical";
+}) {
+  // Every step done (handed over) puts the stepper past the end
+  const current = steps.findIndex((s) => s.state !== "done");
 
   return (
     <Stepper
-      aria-label="Job status"
-      currentStep={Math.max(current, 0)}
+      aria-label="Order status"
+      currentStep={current === -1 ? steps.length : current}
+      orientation={orientation}
       size="sm"
     >
-      {STEPS.map((step, i) => (
-        <Stepper.Step key={step}>
+      {steps.map((step) => (
+        <Stepper.Step key={step.key}>
           <Stepper.Indicator />
           <Stepper.Content>
-            <Stepper.Title>{STATUS_LABEL[step]}</Stepper.Title>
-            {i === current && <Stepper.Description>Now</Stepper.Description>}
+            <Stepper.Title>{step.label}</Stepper.Title>
+            {step.at && (
+              <Stepper.Description className="tabular-nums">
+                {formatDateTime(step.at)}
+              </Stepper.Description>
+            )}
           </Stepper.Content>
           <Stepper.Separator />
         </Stepper.Step>
