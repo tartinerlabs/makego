@@ -15,14 +15,14 @@ const getUniqueIdentifier = () => {
 
 const getAppName = () => {
   if (IS_DEV) {
-    return 'mobile (Dev)';
+    return 'MakeGo (Dev)';
   }
 
   if (IS_PREVIEW) {
-    return 'mobile (Preview)';
+    return 'MakeGo (Preview)';
   }
 
-  return 'mobile';
+  return 'MakeGo';
 };
 
 export default ({ config }) => ({
