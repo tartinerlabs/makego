@@ -9,7 +9,7 @@ export default function CartLayout() {
         name="index"
         options={{ title: "Cart", headerLargeTitle: true }}
       />
-      <Stack.Screen name="choose-owners" options={{ title: "Choose owners" }} />
+      <Stack.Screen name="choose-owners" options={{ title: "Choose makers" }} />
     </Stack>
   );
 }

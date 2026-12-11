@@ -43,7 +43,7 @@ export default function ProfileScreen() {
           </ListItem>
           <FieldGroup.SectionFooter>
             <Text>
-              Used only to find owners near you. Owners see your area until they
+              Used only to find makers near you. Makers see your area until they
               accept, then only this postal code.
             </Text>
           </FieldGroup.SectionFooter>
@@ -51,10 +51,10 @@ export default function ProfileScreen() {
 
         <FieldGroup.Section>
           <ListItem
-            supportingText="Owner tools are on the MakeGo website."
-            onPress={() => comingSoon("Becoming a printer owner")}
+            supportingText="Maker tools are on the MakeGo website."
+            onPress={() => comingSoon("Becoming a maker")}
           >
-            Become a printer owner
+            Become a maker
           </ListItem>
         </FieldGroup.Section>
 

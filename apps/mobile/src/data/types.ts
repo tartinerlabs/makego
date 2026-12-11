@@ -14,6 +14,8 @@ export type SavedModel = {
   parts: number;
   size: string;
   hex: string;
+  /** Mock preview photo until real model thumbnails exist. */
+  image: string;
   fit: { ok: boolean; message: string };
   isNew?: boolean;
   /** Rough filament (g) and print time (min) for one set, used for estimates. */
@@ -34,9 +36,15 @@ export type Owner = {
   name: string;
   initials: string;
   area: string;
+  /** Rounded to whole km, e.g. "about 3 km", so it can't pinpoint a home. */
   distance: string;
   printer: string;
   prints: number;
+  /**
+   * Where the maker's area circle sits on the map: their planning area's anchor
+   * plus a fixed offset. Never their address.
+   */
+  areaCenter?: { latitude: number; longitude: number };
 };
 
 export type OrderStatus =
@@ -55,6 +63,7 @@ export type OrderLine = {
   material: Material;
   colour: string;
   hex: string;
+  image?: string;
   size: string;
   qty: number;
 };
@@ -65,7 +74,7 @@ export type ChatMessage = {
   kind: "system" | "mine" | "theirs" | "divider";
   text?: string;
   time?: string;
-  /** Mock photo key (for example "bed" or "hand"). */
+  /** Mock photo URL. */
   photo?: string;
 };
 
@@ -86,7 +95,7 @@ export type Order = {
   lines: OrderLine[];
   grams: number;
   minutes: number;
-  /** Owners the request went to, while it is still a request. */
+  /** Makers the request went to, while it is still a request. */
   candidates?: {
     ownerId: string;
     state: "waiting" | "declined";

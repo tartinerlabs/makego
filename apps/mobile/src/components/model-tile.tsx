@@ -1,12 +1,40 @@
+import { Image } from "expo-image";
 import { View } from "react-native";
 
-/** Colour swatch standing in for the model preview until STL thumbnails exist. */
-export function ModelTile({ hex, size = 56 }: { hex: string; size?: number }) {
+/**
+ * Model preview: a mock photo for now, or a colour swatch when there is none.
+ * Pass `size="fill"` for a square that fills its column (the Saved grid).
+ */
+export function ModelTile({
+  image,
+  hex,
+  size = 56,
+}: {
+  image?: string;
+  hex: string;
+  size?: number | "fill";
+}) {
+  const fill = size === "fill";
+
   return (
     <View
       accessible={false}
-      className="rounded-xl border border-border"
-      style={{ width: size, height: size, backgroundColor: hex }}
-    />
+      className={`overflow-hidden border border-border ${fill ? "aspect-square w-full rounded-2xl" : size >= 96 ? "rounded-2xl" : "rounded-xl"}`}
+      style={[
+        fill ? null : { width: size, height: size },
+        // The model's own filament colour (data, not a theme colour).
+        { backgroundColor: hex },
+      ]}
+    >
+      {image ? (
+        <Image
+          source={image}
+          accessible={false}
+          contentFit="cover"
+          transition={150}
+          style={{ width: "100%", height: "100%" }}
+        />
+      ) : null}
+    </View>
   );
 }

@@ -5,10 +5,11 @@ import { useCart } from "@/data/store";
 
 export default function TabsLayout() {
   const { lines } = useCart();
-  const accent = useThemeColor("accent");
+  // Orange marks the current tab; ink stays for buttons and selection.
+  const tint = useThemeColor("link");
 
   return (
-    <NativeTabs tintColor={accent}>
+    <NativeTabs tintColor={tint}>
       <NativeTabs.Trigger name="saved">
         <NativeTabs.Trigger.Label>Saved</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

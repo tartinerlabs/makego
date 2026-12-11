@@ -65,7 +65,7 @@ type OrdersStore = {
   orders: Order[];
   /** Removes the order. */
   cancel: (orderId: string) => void;
-  /** Sends an expired or released order to new owners (next round). */
+  /** Sends an expired or released order to new makers (next round). */
   resend: (orderId: string, ownerIds: string[]) => void;
   /** Clears the unread count and the "new" divider in the chat. */
   markRead: (orderId: string) => void;
@@ -107,10 +107,10 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
           sentAt: "today at 14:10",
           expiresIn: "24 h",
           expiresAt: "Thu 11 Dec, 14:10",
-          summary: `${plural(order.lines.length, "model")} · ${plural(pieces, "piece")} · Sent to ${plural(ownerIds.length, "owner")} · 24 h left`,
+          summary: `${plural(order.lines.length, "model")} · ${plural(pieces, "piece")} · Sent to ${plural(ownerIds.length, "maker")} · 24 h left`,
           timeline: order.timeline.map((step) =>
             step.label === CHOOSE_AGAIN_STEP
-              ? { label: "Sent to new owners", date: "10 Dec, 14:10" }
+              ? { label: "Sent to new makers", date: "10 Dec, 14:10" }
               : step,
           ),
         };

@@ -21,36 +21,36 @@ export default function SharedScreen() {
         </Chip>
 
         <View className="flex-row items-center gap-4">
-          <ModelTile hex={model.hex} size={72} />
+          <ModelTile image={model.image} hex={model.hex} size={112} />
           <View className="flex-1 gap-1">
             <Typography.Heading type="h4">{model.name}</Typography.Heading>
             <Typography.Paragraph type="body-sm" color="muted">
-              <Typography type="body-sm" color="muted" className="font-mono">
-                {model.parts}
-              </Typography>{" "}
-              parts ·{" "}
-              <Typography type="body-sm" color="muted" className="font-mono">
-                {model.size}
-              </Typography>{" "}
-              · STL
+              {model.parts} {model.parts === 1 ? "part" : "parts"} ·{" "}
+              {model.size}
             </Typography.Paragraph>
-            <Typography.Paragraph
-              type="body-sm"
-              className={model.fit.ok ? "text-success" : "text-warning"}
-            >
-              {model.fit.message}
-            </Typography.Paragraph>
+            <View className="flex-row items-start gap-1.5">
+              <View
+                className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
+              />
+              <Typography.Paragraph
+                type="body-sm"
+                color={model.fit.ok ? "muted" : undefined}
+                className={model.fit.ok ? "flex-1" : "flex-1 text-warning"}
+              >
+                {model.fit.message}
+              </Typography.Paragraph>
+            </View>
           </View>
         </View>
 
         <Typography.Paragraph type="body-sm" color="muted">
-          It's in Saved now. Nothing is sent for printing until you check out
+          It’s in Saved now. Nothing is sent for printing until you check out
           your cart.
         </Typography.Paragraph>
       </View>
 
       <View
-        className="gap-2 border-t border-border bg-surface px-4 pt-3"
+        className="gap-2 border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 16 }}
       >
         <Host

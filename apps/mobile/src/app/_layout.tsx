@@ -1,12 +1,9 @@
 import "@/global.css";
 
 import {
-  Geist_400Regular,
-  Geist_500Medium,
-  Geist_600SemiBold,
+  GeistMono_400Regular,
   useFonts,
-} from "@expo-google-fonts/geist";
-import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono";
+} from "@expo-google-fonts/geist-mono";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -19,16 +16,12 @@ import { CartProvider, OrdersProvider } from "@/data/store";
 
 SplashScreen.preventAutoHideAsync();
 
-// The mockups define light values only, so the app stays light (same as apps/web).
+// The mockups define light values only, so the app stays light.
 Uniwind.setTheme("light");
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    Geist_400Regular,
-    Geist_500Medium,
-    Geist_600SemiBold,
-    GeistMono_400Regular,
-  });
+  // Text uses the system font; Geist Mono is only for order and pickup codes.
+  const [fontsLoaded] = useFonts({ GeistMono_400Regular });
 
   useEffect(() => {
     if (fontsLoaded) SplashScreen.hideAsync();

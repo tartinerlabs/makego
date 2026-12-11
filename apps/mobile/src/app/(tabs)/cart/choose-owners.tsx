@@ -1,17 +1,12 @@
-import {
-  Button,
-  Checkbox,
-  Collapsible,
-  Host,
-  RNHostView,
-  Text,
-} from "@expo/ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { Button, Collapsible, Host, RNHostView, Text } from "@expo/ui";
+import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
+import { AppleMaps } from "expo-maps";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   Avatar,
   Card,
+  colorKit,
   Separator,
   Typography,
   useThemeColor,
@@ -33,16 +28,194 @@ import {
 } from "@/data/mock";
 import { useCart, useOrders } from "@/data/store";
 
+/** Whole km from "about 3 km", for sorting makers nearest first. */
+const km = (distance: string) => Number(distance.match(/\d+/)?.[0] ?? 0);
+
+/** "Jun Hao T." -> "Jun Hao": first names only in copy. */
+const firstName = (name: string) => name.replace(/ \S+\.$/, "");
+
+const joinNames = (names: string[]) =>
+  names.join(", ").replace(/, ([^,]*)$/, " and $1");
+
 export default function ChooseOwnersScreen() {
   const { orderId } = useLocalSearchParams<{ orderId?: string }>();
   const { lines, clear } = useCart();
   const { orders, resend, cancel } = useOrders();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
-  const [accent, muted, danger] = useThemeColor(["accent", "muted", "danger"]);
+  const [accent, accentForeground, muted, danger, link, foreground] =
+    useThemeColor([
+      "accent",
+      "accent-foreground",
+      "muted",
+      "danger",
+      "link",
+      "default-foreground",
+    ]);
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
+  /** Gives the small text buttons a 44pt tap target. */
+  const tapTarget =
+    Platform.OS === "ios"
+      ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
+      : [];
   const [chosen, setChosen] = useState(orderId ? [] : ["junhao", "siti"]);
   const [isIneligibleOpen, setIsIneligibleOpen] = useState(false);
+  /** Snapshot shown after sending, so it survives the cart being cleared. */
+  const [sent, setSent] = useState<{
+    names: string[];
+    code?: string;
+    tiles: { image?: string; hex: string }[];
+  }>();
+
+  if (sent) {
+    const goToOrder = () => {
+      if (order) {
+        router.dismissTo({
+          pathname: "/orders/[orderId]",
+          params: { orderId: order.id },
+        });
+        return;
+      }
+      router.dismissAll();
+      router.navigate(
+        orders.some((o) => o.id === "mg-1052")
+          ? { pathname: "/orders/[orderId]", params: { orderId: "mg-1052" } }
+          : "/orders",
+      );
+    };
+    const goToOrders = () => {
+      if (order) {
+        router.dismissTo("/orders");
+        return;
+      }
+      router.dismissAll();
+      router.navigate("/orders");
+    };
+
+    return (
+      <View
+        className="flex-1 bg-background"
+        style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}
+      >
+        <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+        <View
+          accessible={false}
+          className="h-64 flex-row items-center justify-center"
+        >
+          {sent.tiles.map((tile, index) => (
+            <View
+              key={`${tile.image ?? tile.hex}-${index}`}
+              style={{
+                marginLeft: index > 0 ? -12 : 0,
+                marginTop: index > 0 ? 24 : 0,
+                transform: [{ rotate: index > 0 ? "7deg" : "-8deg" }],
+              }}
+            >
+              <ModelTile image={tile.image} hex={tile.hex} size={140} />
+            </View>
+          ))}
+          <View className="absolute bottom-6 size-14 items-center justify-center rounded-full border-4 border-background bg-accent">
+            <SymbolView
+              name="checkmark"
+              size={22}
+              weight="bold"
+              tintColor={accentForeground}
+            />
+          </View>
+        </View>
+
+        <View className="flex-1 items-center gap-2 px-6 pt-4">
+          <Typography.Heading
+            type="h2"
+            align="center"
+            accessibilityRole="header"
+          >
+            Request sent
+          </Typography.Heading>
+          <Typography color="muted" align="center">
+            {joinNames(sent.names)} {sent.names.length === 1 ? "has" : "have"}{" "}
+            24 hours to accept. The first one who does prints your order.
+          </Typography>
+          {sent.code ? (
+            <Typography type="body-sm" color="muted" className="mt-1">
+              Order{" "}
+              <Typography
+                type="body-sm"
+                weight="semibold"
+                className="font-mono"
+              >
+                {sent.code}
+              </Typography>
+            </Typography>
+          ) : null}
+
+          <Card accessibilityLabel="Notifications" className="mt-5 w-full">
+            <Card.Body className="flex-row items-start gap-3">
+              <View
+                accessible={false}
+                className="size-10 items-center justify-center rounded-xl bg-default"
+              >
+                <SymbolView name="bell" size={20} tintColor={foreground} />
+              </View>
+              <View className="flex-1 gap-0.5">
+                <Typography weight="semibold">
+                  Know when a maker accepts
+                </Typography>
+                <Typography type="body-sm" color="muted">
+                  We’ll only notify you about this order: accepted, ready to
+                  collect and new messages.
+                </Typography>
+              </View>
+            </Card.Body>
+          </Card>
+        </View>
+
+        <View className="gap-1 px-4 pt-3">
+          <Host
+            matchContents={{ vertical: true }}
+            seedColor={accent}
+            style={{ width: "100%" }}
+          >
+            <Button variant="filled" onPress={goToOrder}>
+              <Text
+                style={{ width: "100%" }}
+                modifiers={
+                  Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+                }
+              >
+                Turn on notifications
+              </Text>
+            </Button>
+          </Host>
+          <Host
+            matchContents={{ vertical: true }}
+            seedColor={link}
+            style={{ width: "100%", minHeight: 44 }}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel="Not now, go to Orders"
+          >
+            <Button variant="text" onPress={goToOrders}>
+              <Text
+                textStyle={{ color: link }}
+                style={{ width: "100%" }}
+                modifiers={
+                  Platform.OS === "ios"
+                    ? [
+                        frame({ maxWidth: Infinity, minHeight: 44 }),
+                        contentShape(shapes.rectangle()),
+                      ]
+                    : []
+                }
+              >
+                Not now, go to Orders
+              </Text>
+            </Button>
+          </Host>
+        </View>
+      </View>
+    );
+  }
 
   if (orderId && !order) {
     return (
@@ -60,6 +233,7 @@ export default function ChooseOwnersScreen() {
     ? order.lines.map((line) => ({
         key: line.name,
         hex: line.hex,
+        image: line.image,
         size: line.size,
         combo: `${line.material} ${line.colour}`,
         qty: line.qty,
@@ -72,6 +246,7 @@ export default function ChooseOwnersScreen() {
               {
                 key: line.modelId,
                 hex: colour.hex,
+                image: model.image,
                 size: model.size,
                 combo: `${line.material} ${colour.name}`,
                 qty: line.qty,
@@ -94,58 +269,58 @@ export default function ChooseOwnersScreen() {
     ...(releaserId ? [releaserId] : []),
   ]);
   const ineligible = order?.ineligible ?? [];
-  const eligibleOwners = order
-    ? owners.filter(
-        (o) => !hidden.has(o.id) && !ineligible.some((i) => i.ownerId === o.id),
-      )
-    : cartOwners;
+  const eligibleOwners = [
+    ...(order
+      ? owners.filter(
+          (o) =>
+            !hidden.has(o.id) && !ineligible.some((i) => i.ownerId === o.id),
+        )
+      : cartOwners),
+  ].sort((a, b) => km(a.distance) - km(b.distance));
   const lockedOwners = ineligible.flatMap(({ ownerId, reason }) => {
     const owner = owners.find((o) => o.id === ownerId);
     return owner && !hidden.has(owner.id) ? [{ owner, reason }] : [];
   });
-  const askedNames = (order?.askedBefore ?? [])
-    .flatMap((id) => {
+  const askedNames = joinNames(
+    (order?.askedBefore ?? []).flatMap((id) => {
       const owner = owners.find((o) => o.id === id);
-      return owner ? [owner.name.replace(/ \S+\.$/, "")] : [];
-    })
-    .join(", ")
-    .replace(/, ([^,]*)$/, " and $1");
+      return owner ? [firstName(owner.name)] : [];
+    }),
+  );
 
   const count = chosen.length;
   const isFull = count >= max;
 
-  const toggle = (ownerId: string, isSelected: boolean) =>
+  const toggle = (ownerId: string) =>
     setChosen((current) =>
-      isSelected
-        ? current.length < max && !current.includes(ownerId)
+      current.includes(ownerId)
+        ? current.filter((id) => id !== ownerId)
+        : current.length < max && eligibleOwners.some((o) => o.id === ownerId)
           ? [...current, ownerId]
-          : current
-        : current.filter((id) => id !== ownerId),
+          : current,
     );
 
   const sendRequest = () => {
+    const names = chosen.flatMap((id) => {
+      const owner = owners.find((o) => o.id === id);
+      return owner ? [firstName(owner.name)] : [];
+    });
+    const tiles = items.slice(0, 2).map(({ image, hex }) => ({ image, hex }));
     if (order) {
       resend(order.id, chosen);
-      toast.show({ label: "Request sent" });
-      router.dismissTo({
-        pathname: "/orders/[orderId]",
-        params: { orderId: order.id },
-      });
+      setSent({ names, code: order.code, tiles });
       return;
     }
+    // The mock flow lands on MG-1052, the open request in the sample orders.
+    const code = orders.find((o) => o.id === "mg-1052")?.code;
+    setSent({ names, code, tiles });
     clear();
-    router.dismissAll();
-    router.navigate(
-      orders.some((o) => o.id === "mg-1052")
-        ? { pathname: "/orders/[orderId]", params: { orderId: "mg-1052" } }
-        : "/orders",
-    );
   };
 
   const confirmCancel = (orderId: string) =>
     Alert.alert(
       "Cancel this order?",
-      "Owners you asked won't see it any more.",
+      "Makers you asked won't see it any more.",
       [
         { text: "Keep order", style: "cancel" },
         {
@@ -160,51 +335,118 @@ export default function ChooseOwnersScreen() {
       ],
     );
 
-  const allModels =
-    items.length === 2 ? (
-      "both"
-    ) : (
-      <>
-        all{" "}
-        <Typography type="body-xs" color="muted" className="font-mono">
-          {items.length}
-        </Typography>
-      </>
-    );
+  const allModels = items.length === 2 ? "both" : <>all {items.length}</>;
 
   const tpuLine = order?.lines.find((line) => line.material === "TPU");
+  const hasMap = Platform.OS === "ios";
 
   const postalCode = (
     <View className="flex-row flex-wrap items-center">
-      <Typography type="body-sm" color="muted">
-        Nearest first, from{" "}
-        <Typography type="body-sm" className="font-mono">
-          {customer.postalCode}
-        </Typography>{" "}
-        · {customer.area} ·{" "}
+      <Typography
+        type="body-sm"
+        color="muted"
+        style={{ fontVariant: ["tabular-nums"] }}
+      >
+        Nearest first, from {customer.postalCode} · {customer.area} ·{" "}
       </Typography>
       <Host
         matchContents
-        seedColor={accent}
+        seedColor={link}
+        accessible
+        accessibilityRole="button"
         accessibilityLabel="Change postal code"
       >
         <Button
           variant="text"
-          label="Change"
           onPress={() =>
             toast.show({
               label: "Changing your postal code is coming soon",
             })
           }
-        />
+        >
+          <Text textStyle={{ color: link }} modifiers={tapTarget}>
+            Change
+          </Text>
+        </Button>
       </Host>
     </View>
   );
 
+  const map = hasMap ? (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="Map of makers near you. Circles show each maker's area, not their home. Choose makers from the list below."
+      className="h-72 border-b border-border"
+    >
+      <AppleMaps.View
+        style={{ flex: 1 }}
+        cameraPosition={{
+          coordinates: { latitude: 1.349, longitude: 103.943 },
+          zoom: 12.6,
+        }}
+        uiSettings={{
+          compassEnabled: false,
+          myLocationButtonEnabled: false,
+          scaleBarEnabled: false,
+          togglePitchEnabled: false,
+        }}
+        properties={{
+          pointsOfInterest: { including: [] },
+          selectionEnabled: false,
+        }}
+        circles={eligibleOwners.flatMap((owner) => {
+          if (!owner.areaCenter) return [];
+          const isSelected = chosen.includes(owner.id);
+          const tone = isSelected ? accent : muted;
+          return [
+            {
+              id: owner.id,
+              center: owner.areaCenter,
+              radius: 550,
+              color: colorKit.setAlpha(tone, isSelected ? 0.16 : 0.06).hex(),
+              lineColor: colorKit.setAlpha(tone, isSelected ? 0.6 : 0.35).hex(),
+              lineWidth: isSelected ? 2 : 1,
+            },
+          ];
+        })}
+        markers={[
+          {
+            id: "you",
+            coordinates: customer.location,
+            systemImage: "person.fill",
+            title: "You",
+            tintColor: foreground,
+          },
+          ...eligibleOwners.flatMap((owner) =>
+            owner.areaCenter
+              ? [
+                  {
+                    id: owner.id,
+                    coordinates: owner.areaCenter,
+                    monogram: owner.initials,
+                    title: `${firstName(owner.name)}, ${owner.area}`,
+                    tintColor: chosen.includes(owner.id) ? accent : muted,
+                  },
+                ]
+              : [],
+          ),
+        ]}
+        onMarkerClick={(marker) => {
+          if (marker.id && marker.id !== "you") toggle(marker.id);
+        }}
+        onCircleClick={(circle) => {
+          if (circle.id) toggle(circle.id);
+        }}
+      />
+    </View>
+  ) : null;
+
   return (
     <View className="flex-1 bg-background">
+      {map}
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior={hasMap ? "never" : "automatic"}
         className="bg-background"
         contentContainerClassName="p-4 gap-4"
       >
@@ -218,270 +460,171 @@ export default function ChooseOwnersScreen() {
             />
             <Typography type="body-sm" color="muted">
               {order.status === "released" ? "Released" : "Expired"} · round{" "}
-              <Typography type="body-sm" color="muted" className="font-mono">
-                {(order.round ?? 1) + 1}
-              </Typography>
+              {(order.round ?? 1) + 1}
             </Typography>
-            <Typography.Heading type="h4">Choose new owners</Typography.Heading>
+            <Typography.Heading type="h4">Choose new makers</Typography.Heading>
             <Typography.Paragraph color="muted">
               {order.title}
             </Typography.Paragraph>
           </View>
         ) : (
-          <View className="gap-1">
-            <Typography type="body-sm" color="muted">
-              Checkout · step{" "}
-              <Typography type="body-sm" color="muted" className="font-mono">
-                2
-              </Typography>{" "}
-              of{" "}
-              <Typography type="body-sm" color="muted" className="font-mono">
-                2
-              </Typography>
-            </Typography>
-            <Typography.Paragraph color="muted">
-              Tick up to{" "}
-              <Typography color="muted" className="font-mono">
-                {MAX_OWNERS_FIRST_ROUND}
-              </Typography>{" "}
-              owners nearby. Your request goes to all of them at once.
-            </Typography.Paragraph>
-          </View>
+          <Typography.Paragraph color="muted">
+            Pick up to {MAX_OWNERS_FIRST_ROUND}. The first to accept prints your
+            order.
+            {hasMap ? " Circles show each maker's area, never their home." : ""}
+          </Typography.Paragraph>
         )}
 
-        <Card accessibilityLabel={order ? "Order summary" : "Cart summary"}>
-          <Card.Body className="gap-3">
-            <View className="flex-row items-center gap-3">
-              <View className="flex-row">
-                {items.slice(0, 3).map((item, index) => (
-                  <View
-                    key={item.key}
-                    className={index > 0 ? "-ml-4" : undefined}
-                  >
-                    <ModelTile hex={item.hex} size={40} />
-                  </View>
-                ))}
-              </View>
-              <View className="flex-1">
-                <Typography weight="medium">
-                  <Typography weight="medium" className="font-mono">
-                    {items.length}
-                  </Typography>{" "}
-                  models ·{" "}
-                  <Typography weight="medium" className="font-mono">
-                    {pieces}
-                  </Typography>{" "}
-                  pieces
-                </Typography>
-                <Typography type="body-xs" color="muted">
-                  {combos.join(", ")} · largest{" "}
-                  <Typography
-                    type="body-xs"
-                    color="muted"
-                    className="font-mono"
-                  >
-                    {largest} mm
+        {order ? (
+          <Card accessibilityLabel="Order summary">
+            <Card.Body className="gap-3">
+              <View className="flex-row items-center gap-3">
+                <View className="flex-row">
+                  {items.slice(0, 3).map((item, index) => (
+                    <View
+                      key={item.key}
+                      className={index > 0 ? "-ml-4" : undefined}
+                    >
+                      <ModelTile image={item.image} hex={item.hex} size={40} />
+                    </View>
+                  ))}
+                </View>
+                <View className="flex-1">
+                  <Typography weight="medium">
+                    {items.length} models · {pieces} pieces
                   </Typography>
-                </Typography>
+                  <Typography type="body-xs" color="muted">
+                    {combos.join(", ")} · largest {largest} mm
+                  </Typography>
+                </View>
               </View>
-              {order ? null : (
-                <Host
-                  matchContents
-                  seedColor={accent}
-                  accessibilityLabel="Edit cart"
-                >
-                  <Button
-                    variant="text"
-                    label="Edit"
-                    onPress={() => router.back()}
-                  />
-                </Host>
-              )}
-            </View>
-            <Separator />
-            {order?.status === "released" ? (
-              <Typography type="body-sm">
-                {order.releasedBy} released this order on{" "}
-                <Typography type="body-sm" className="font-mono">
-                  {order.releasedAt?.split(",")[0]}
-                </Typography>
-                , so he isn't listed. Your files and options are unchanged.
-              </Typography>
-            ) : order ? (
-              <View className="gap-1">
-                <Typography weight="medium">No one accepted in 24 h</Typography>
+              <Separator />
+              {order.status === "released" ? (
                 <Typography type="body-sm">
-                  Your request to {askedNames} ended on{" "}
-                  <Typography type="body-sm" className="font-mono">
-                    {order.expiredAt}
-                  </Typography>
-                  . Your cart of{" "}
-                  <Typography type="body-sm" className="font-mono">
-                    {items.length}
-                  </Typography>{" "}
-                  models and their options are saved. Choose owners again to
-                  send it out.
+                  {order.releasedBy} released this order on{" "}
+                  {order.releasedAt?.split(",")[0]}, so they aren’t listed. Your
+                  files and options are unchanged.
                 </Typography>
-              </View>
-            ) : (
-              postalCode
-            )}
-          </Card.Body>
-        </Card>
+              ) : (
+                <View className="gap-1">
+                  <Typography weight="medium">
+                    No one accepted in 24 h
+                  </Typography>
+                  <Typography type="body-sm">
+                    Your request to {askedNames} ended on {order.expiredAt}.
+                    Your cart of {items.length} models and their options are
+                    saved. Choose makers again to send it out.
+                  </Typography>
+                </View>
+              )}
+            </Card.Body>
+          </Card>
+        ) : null}
 
         <View className="gap-3">
           {order ? (
             <View className="gap-1">
               <Typography.Heading type="h5">
-                Choose up to{" "}
-                <Typography.Heading type="h5" className="font-mono">
-                  {max}
-                </Typography.Heading>{" "}
-                owners
+                Choose up to {max} makers
               </Typography.Heading>
               {postalCode}
               {hidden.size > 0 ? (
                 <View className="flex-row items-center gap-1">
-                  <SymbolView name="eye.slash" size={14} tintColor={muted} />
+                  <SymbolView
+                    name="eye.slash"
+                    size={14}
+                    tintColor={muted}
+                    accessible={false}
+                  />
                   <Typography type="body-sm" color="muted">
-                    <Typography
-                      type="body-sm"
-                      color="muted"
-                      className="font-mono"
-                    >
-                      {hidden.size}
-                    </Typography>{" "}
-                    {hidden.size === 1 ? "owner" : "owners"} you asked before{" "}
-                    {hidden.size === 1 ? "is" : "are"} hidden
+                    {hidden.size} {hidden.size === 1 ? "maker" : "makers"} you
+                    asked before {hidden.size === 1 ? "is" : "are"} hidden
                   </Typography>
                 </View>
               ) : null}
             </View>
-          ) : (
-            <Typography.Heading type="h5">Owners near you</Typography.Heading>
-          )}
-          <View className="gap-2">
-            {eligibleOwners.map((owner) => {
-              const isSelected = chosen.includes(owner.id);
-              const isDisabled = !isSelected && isFull;
-              return (
-                <Card
-                  key={owner.id}
-                  variant={isDisabled ? "secondary" : "default"}
-                >
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={owner.name}
-                    accessibilityState={{
-                      checked: isSelected,
-                      disabled: isDisabled,
-                    }}
-                    disabled={isDisabled}
-                    onPress={() => toggle(owner.id, !isSelected)}
-                    className="min-h-11 flex-row items-center gap-3"
-                  >
-                    <Host matchContents seedColor={accent}>
-                      <Checkbox
-                        value={isSelected}
-                        disabled={isDisabled}
-                        onValueChange={(next) => toggle(owner.id, next)}
-                      />
-                    </Host>
-                    <Avatar
-                      size="md"
-                      alt={owner.name}
-                      color={isSelected ? "accent" : "default"}
+          ) : null}
+
+          <Card
+            accessibilityLabel={`Makers who can print all ${pieces} items, nearest first`}
+          >
+            <Card.Body>
+              {eligibleOwners.map((owner, index) => {
+                const isSelected = chosen.includes(owner.id);
+                const isDisabled = !isSelected && isFull;
+                return (
+                  <View key={owner.id}>
+                    {index > 0 ? <Separator /> : null}
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={`${owner.name}, ${owner.area}, ${owner.distance}, ${owner.printer}`}
+                      accessibilityHint={
+                        isDisabled
+                          ? `You can pick up to ${max}. Untick one to swap.`
+                          : undefined
+                      }
+                      accessibilityState={{
+                        checked: isSelected,
+                        disabled: isDisabled,
+                      }}
+                      disabled={isDisabled}
+                      onPress={() => toggle(owner.id)}
+                      className={`min-h-11 flex-row items-center gap-3 py-3 ${isDisabled ? "opacity-50" : ""}`}
                     >
+                      <Avatar size="md" alt={owner.name}>
+                        <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
+                      </Avatar>
+                      <View className="flex-1">
+                        <Typography weight="semibold">{owner.name}</Typography>
+                        <Typography type="body-sm" color="muted">
+                          {owner.area} · {owner.distance} · {owner.printer}
+                        </Typography>
+                      </View>
+                      <SymbolView
+                        name={isSelected ? "checkmark.circle.fill" : "circle"}
+                        size={28}
+                        tintColor={isSelected ? accent : muted}
+                        accessible={false}
+                      />
+                    </Pressable>
+                  </View>
+                );
+              })}
+
+              {lockedOwners.map(({ owner, reason }, index) => (
+                <View key={owner.id}>
+                  {eligibleOwners.length > 0 || index > 0 ? (
+                    <Separator />
+                  ) : null}
+                  <View
+                    accessible
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={`${owner.name}, ${reason}`}
+                    accessibilityState={{ checked: false, disabled: true }}
+                    className="min-h-11 flex-row items-center gap-3 py-3 opacity-50"
+                  >
+                    <Avatar size="md" alt={owner.name}>
                       <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
                     </Avatar>
                     <View className="flex-1">
-                      <View className="flex-row justify-between gap-2">
-                        <Typography weight="medium">{owner.name}</Typography>
-                        <Typography
-                          type="body-sm"
-                          color="muted"
-                          className="font-mono"
-                        >
-                          {owner.distance}
-                        </Typography>
-                      </View>
-                      <Typography type="body-xs" color="muted">
-                        {owner.area} · {owner.printer} ·{" "}
-                        <Typography
-                          type="body-xs"
-                          color="muted"
-                          className="font-mono"
-                        >
-                          {owner.prints}
-                        </Typography>{" "}
-                        prints
+                      <Typography weight="semibold">{owner.name}</Typography>
+                      <Typography type="body-sm" color="muted">
+                        {owner.area} · {owner.distance} · {owner.printer}
                       </Typography>
-                      <Typography type="body-xs" className="text-success">
-                        {items.length === 2 ? (
-                          "Can print both models"
-                        ) : (
-                          <>
-                            Can print all{" "}
-                            <Typography
-                              type="body-xs"
-                              className="font-mono text-success"
-                            >
-                              {items.length}
-                            </Typography>{" "}
-                            models
-                          </>
-                        )}
+                      <Typography type="body-sm" color="muted">
+                        Can’t pick: {reason}
                       </Typography>
                     </View>
-                  </Pressable>
-                </Card>
-              );
-            })}
-
-            {lockedOwners.map(({ owner, reason }) => (
-              <Card key={owner.id} variant="secondary">
-                <View
-                  accessible
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={`${owner.name}, ${reason}`}
-                  accessibilityState={{ checked: false, disabled: true }}
-                  className="min-h-11 flex-row items-center gap-3"
-                >
-                  <Host matchContents seedColor={accent}>
-                    <Checkbox value={false} disabled onValueChange={() => {}} />
-                  </Host>
-                  <Avatar size="md" alt={owner.name}>
-                    <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
-                  </Avatar>
-                  <View className="flex-1">
-                    <View className="flex-row justify-between gap-2">
-                      <Typography weight="medium" color="muted">
-                        {owner.name}
-                      </Typography>
-                      <Typography
-                        type="body-sm"
-                        color="muted"
-                        className="font-mono"
-                      >
-                        {owner.distance}
-                      </Typography>
-                    </View>
-                    <Typography type="body-xs" color="muted">
-                      {owner.area} · {owner.printer}
-                    </Typography>
-                    <Typography type="body-xs" color="muted">
-                      {reason}
-                    </Typography>
                   </View>
                 </View>
-              </Card>
-            ))}
-          </View>
+              ))}
+            </Card.Body>
+          </Card>
 
           {order ? (
             <>
               <Typography type="body-xs" color="muted">
-                Only owners who can print {allModels} models
+                Only makers who can print {allModels} models
                 {tpuLine
                   ? `, including the TPU ${tpuLine.name.split(" ").at(-1)?.toLowerCase()},`
                   : ""}{" "}
@@ -536,15 +679,7 @@ export default function ChooseOwnersScreen() {
                             {other.name}
                           </Typography>
                           <Typography type="body-xs" color="muted">
-                            {other.area} ·{" "}
-                            <Typography
-                              type="body-xs"
-                              color="muted"
-                              className="font-mono"
-                            >
-                              {other.distance}
-                            </Typography>{" "}
-                            · {other.reason}
+                            {other.area} · {other.distance} · {other.reason}
                           </Typography>
                         </View>
                       </View>
@@ -558,35 +693,9 @@ export default function ChooseOwnersScreen() {
       </ScrollView>
 
       <View
-        className="gap-2 border-t border-border bg-surface px-4 pt-3"
+        className="border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
-        <View className="flex-row items-center justify-between gap-2">
-          <Typography
-            type="body-sm"
-            weight="medium"
-            accessibilityRole="text"
-            accessibilityLiveRegion="polite"
-          >
-            <Typography type="body-sm" weight="medium" className="font-mono">
-              {count}
-            </Typography>{" "}
-            of{" "}
-            <Typography type="body-sm" weight="medium" className="font-mono">
-              {max}
-            </Typography>{" "}
-            chosen
-          </Typography>
-          <Typography type="body-xs" color="muted">
-            {isFull ? (
-              "Untick one to swap"
-            ) : order ? (
-              <>First to accept prints {allModels}</>
-            ) : (
-              "First to accept gets the job"
-            )}
-          </Typography>
-        </View>
         <Host
           matchContents={{ vertical: true }}
           seedColor={accent}
@@ -600,8 +709,8 @@ export default function ChooseOwnersScreen() {
               }
             >
               {count === 0
-                ? "Send request"
-                : `Send request to ${count} ${count === 1 ? "owner" : "owners"}`}
+                ? "Pick at least 1 maker"
+                : `Send request to ${count} ${count === 1 ? "maker" : "makers"}${count === max ? " (max)" : ""}`}
             </Text>
           </Button>
         </Host>

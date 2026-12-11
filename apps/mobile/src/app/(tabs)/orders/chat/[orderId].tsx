@@ -1,4 +1,5 @@
 import { Host, TextInput, useNativeState } from "@expo/ui";
+import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -35,6 +36,7 @@ export default function OrderChatScreen() {
   const accentForeground = useThemeColor("accent-foreground");
   const muted = useThemeColor("muted");
   const border = useThemeColor("border");
+  const background = useThemeColor("background");
   const draft = useNativeState("");
   const scrollRef = useRef<ScrollViewInstance>(null);
   const rootRef = useRef<ViewInstance>(null);
@@ -100,7 +102,7 @@ export default function OrderChatScreen() {
             </EmptyState.Media>
             <EmptyState.Title>No chat for this order</EmptyState.Title>
             <EmptyState.Description>
-              The chat opens when an owner accepts your request.
+              The chat opens when a maker accepts your request.
             </EmptyState.Description>
           </EmptyState.Header>
         </EmptyState>
@@ -109,18 +111,24 @@ export default function OrderChatScreen() {
   }
 
   const ownerFirstName = owner.name.replace(/\s+\S\.$/, "");
-  const subtitle = `${order.title} · ${statusLabel[order.status]}`;
+  const status = statusLabel[order.status];
 
   const header = (
     <Stack.Screen
       options={{
         title: owner.name,
+        // The ScrollView sits inside KeyboardAvoidingView, so iOS can't find it
+        // for the scroll edge effect. A solid header keeps messages from
+        // showing through the title.
+        headerTransparent: false,
+        headerShadowVisible: true,
+        headerStyle: { backgroundColor: background },
         headerTitle: () => (
           <View
             className="flex-row items-center gap-2"
             accessible
             accessibilityRole="header"
-            accessibilityLabel={`${owner.name}, ${subtitle}`}
+            accessibilityLabel={`${owner.name}, order ${order.code}, ${status}`}
           >
             <Avatar size="sm" alt={owner.name}>
               <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
@@ -130,7 +138,10 @@ export default function OrderChatScreen() {
                 {owner.name}
               </Typography>
               <Typography type="body-xs" color="muted" numberOfLines={1}>
-                {subtitle}
+                <Typography type="body-xs" color="muted" className="font-mono">
+                  {order.code}
+                </Typography>
+                {` · ${status}`}
               </Typography>
             </View>
           </View>
@@ -209,17 +220,15 @@ export default function OrderChatScreen() {
               </Chip>
             </View>
           ) : (
-            <View className="flex-row items-center gap-2 rounded-2xl bg-surface-secondary p-3">
-              <SymbolView name="clock" size={16} tintColor={muted} />
-              <Typography.Paragraph
-                type="body-sm"
-                color="muted"
-                className="flex-1"
-              >
-                Messages and photos are deleted 7 days after the order is
-                complete.
-              </Typography.Paragraph>
-            </View>
+            <Typography.Paragraph
+              type="body-xs"
+              color="muted"
+              align="center"
+              className="px-4"
+            >
+              Only you and {ownerFirstName} can see this chat. It’s deleted 7
+              days after pickup.
+            </Typography.Paragraph>
           )}
           {chat.messages.map((m) => {
             const dividerRow =
@@ -232,11 +241,7 @@ export default function OrderChatScreen() {
                   <View className="flex-1">
                     <Separator />
                   </View>
-                  <Typography
-                    type="body-xs"
-                    weight="medium"
-                    className="text-accent"
-                  >
+                  <Typography type="body-xs" weight="medium">
                     {divider.text}
                   </Typography>
                   <View className="flex-1">
@@ -248,48 +253,67 @@ export default function OrderChatScreen() {
             if (m.kind === "divider") return null;
 
             if (m.kind === "system") {
+              const ready = m.text?.startsWith("Ready to collect") ?? false;
               return (
                 <View key={m.id} className="gap-3">
                   {dividerRow}
-                  <Typography.Paragraph
-                    type="body-xs"
-                    color="muted"
-                    className="text-center"
+                  <View
+                    className={`max-w-[90%] self-center rounded-full px-3 py-1.5 ${ready ? "bg-success-soft" : "bg-default"}`}
                   >
-                    {m.text}
-                  </Typography.Paragraph>
+                    <Typography.Paragraph
+                      type="body-sm"
+                      color={ready ? undefined : "muted"}
+                      align="center"
+                      className={
+                        ready ? "text-success-soft-foreground" : undefined
+                      }
+                    >
+                      {m.text}
+                    </Typography.Paragraph>
+                  </View>
                 </View>
               );
             }
 
             const mine = m.kind === "mine";
+            const sender = mine ? "You" : ownerFirstName;
+            const bubbleLabel = [
+              m.photo ? `${sender} sent a photo` : `${sender} said`,
+              m.text,
+              m.time,
+            ]
+              .filter(Boolean)
+              .join(", ");
             return (
               <View key={m.id} className="gap-3">
                 {dividerRow}
                 <View
-                  className={`max-w-[80%] gap-1 ${mine ? "items-end self-end" : "items-start self-start"}`}
+                  className={`max-w-[80%] gap-1.5 ${mine ? "items-end self-end" : "items-start self-start"}`}
+                  accessible
+                  accessibilityLabel={bubbleLabel}
                 >
-                  <View
-                    className={`gap-2 rounded-2xl px-3 py-2 ${mine ? "bg-accent" : "bg-surface"}`}
-                  >
-                    {m.photo ? (
-                      <View
-                        className="h-36 w-48 items-center justify-center rounded-xl bg-surface-secondary"
-                        accessible
-                        accessibilityRole="image"
-                        accessibilityLabel="Photo"
-                      >
-                        <SymbolView name="photo" size={28} tintColor={muted} />
-                      </View>
-                    ) : null}
-                    {m.text ? (
+                  {m.photo ? (
+                    <View className="h-40 w-56 overflow-hidden rounded-[18px] bg-surface-secondary">
+                      <Image
+                        source={m.photo}
+                        contentFit="cover"
+                        transition={150}
+                        accessible={false}
+                        style={{ width: "100%", height: "100%" }}
+                      />
+                    </View>
+                  ) : null}
+                  {m.text ? (
+                    <View
+                      className={`rounded-[20px] px-3.5 py-2.5 ${mine ? "rounded-br-md bg-accent" : "rounded-bl-md border border-border bg-surface"}`}
+                    >
                       <Typography.Paragraph
                         className={mine ? "text-accent-foreground" : undefined}
                       >
                         {m.text}
                       </Typography.Paragraph>
-                    ) : null}
-                  </View>
+                    </View>
+                  ) : null}
                   {m.time ? (
                     <Typography type="body-xs" color="muted">
                       {m.time}
@@ -307,16 +331,16 @@ export default function OrderChatScreen() {
         >
           <PressableFeedback
             accessibilityRole="button"
-            accessibilityLabel="Attach a photo"
-            className="size-11 items-center justify-center"
+            accessibilityLabel="Send a photo"
+            className="size-11 items-center justify-center rounded-full bg-default"
             onPress={() =>
               toast.show({ label: "Sending photos is coming soon" })
             }
           >
             <SymbolView
-              name={{ ios: "photo", android: "image" }}
-              size={22}
-              tintColor={accent}
+              name={{ ios: "camera", android: "photo_camera" }}
+              size={20}
+              tintColor={muted}
             />
           </PressableFeedback>
           <Host
@@ -326,7 +350,7 @@ export default function OrderChatScreen() {
           >
             <TextInput
               value={draft}
-              placeholder={`Message ${ownerFirstName}`}
+              placeholder="Message"
               accessibilityLabel={`Message ${ownerFirstName}`}
               returnKeyType="send"
               onSubmitEditing={send}

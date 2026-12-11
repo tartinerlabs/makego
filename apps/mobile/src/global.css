@@ -7,61 +7,58 @@
 @source "../node_modules/heroui-native-pro/lib";
 
 /*
- * MakeGo brand on top of the HeroUI Native default theme, matching apps/web.
- * Values come from the approved design canvas. Light only for now: the mockups
- * define no dark values, so the app is pinned to the light theme.
+ * MakeGo brand on top of the HeroUI Native default theme.
+ * Values come from the approved redesign on the design canvas (Product showcase):
+ * near-white neutrals, ink for primary buttons and selection, filament orange
+ * only for links, text actions and the current tab. Text uses the system font
+ * (SF on iOS); Geist Mono is kept for order numbers and pickup codes only.
+ * Light only for now: the mockups define no dark values.
  */
 @layer theme {
   :root {
     @variant light {
-      --font-normal: "Geist_400Regular";
-      --font-medium: "Geist_500Medium";
-      --font-semibold: "Geist_600SemiBold";
-      --font-bold: "Geist_600SemiBold";
       --font-mono: "GeistMono_400Regular";
 
-      --background: #f5f6fc;
-      --foreground: #0e1217;
+      --background: #fafaf9;
+      --foreground: #1c1917;
       --surface: #ffffff;
-      --surface-foreground: #0e1217;
-      --surface-secondary: #eef0f8;
-      --surface-secondary-foreground: #0e1217;
+      --surface-foreground: #1c1917;
+      --surface-secondary: #f5f5f4;
+      --surface-secondary-foreground: #1c1917;
+      --surface-tertiary: #e7e5e4;
+      --surface-tertiary-foreground: #1c1917;
       --overlay: #ffffff;
-      --overlay-foreground: #0e1217;
-      --muted: #60636c;
-      --default: #eef0f8;
-      --default-foreground: #0e1217;
-      --border: #dfe1e7;
-      --separator: #dfe1e7;
-      --link: #4d53d9;
+      --overlay-foreground: #1c1917;
+      --muted: #57534e;
+      --default: #f5f5f4;
+      --default-foreground: #44403c;
+      --border: #e7e5e4;
+      --separator: #e7e5e4;
+      --link: #c2410c;
 
       --field-background: #ffffff;
-      --field-foreground: #0e1217;
-      --field-placeholder: #60636c;
-      --field-border: #8b8f9a;
+      --field-foreground: #1c1917;
+      --field-placeholder: #78716c;
+      --field-border: #d6d3d1;
 
-      --accent: #4d53d9;
+      --accent: #1c1917;
       --accent-foreground: #ffffff;
-      --focus: #4d53d9;
+      --focus: #c2410c;
 
-      --success: #1c6b44;
+      --success: #166534;
       --success-foreground: #ffffff;
-      --warning: #8a5a00;
+      --warning: #854d0e;
       --warning-foreground: #ffffff;
-      --danger: #b42318;
+      --danger: #dc2626;
       --danger-foreground: #ffffff;
 
-      --surface-shadow: 0 0 0 0 transparent inset;
+      --surface-shadow: 0 0 0 1px #e7e5e4;
       --field-shadow: 0 0 0 0 transparent inset;
-      --backdrop: rgb(14 18 23 / 0.45);
+      --backdrop: rgb(28 25 23 / 0.4);
     }
 
     /* Uniwind needs every theme to define the same variables. Dark is unused for now. */
     @variant dark {
-      --font-normal: "Geist_400Regular";
-      --font-medium: "Geist_500Medium";
-      --font-semibold: "Geist_600SemiBold";
-      --font-bold: "Geist_600SemiBold";
       --font-mono: "GeistMono_400Regular";
     }
   }

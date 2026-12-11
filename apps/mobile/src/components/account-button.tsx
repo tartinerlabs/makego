@@ -9,6 +9,8 @@ export function AccountButton() {
       <PressableFeedback
         accessibilityRole="button"
         accessibilityLabel="Account and profile"
+        // The 40pt avatar gets a 48pt touch target.
+        hitSlop={4}
       >
         <Avatar size="sm" alt={customer.name}>
           <Avatar.Fallback>{customer.initials}</Avatar.Fallback>

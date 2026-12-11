@@ -7,13 +7,15 @@ import {
   Card,
   Chip,
   ListGroup,
+  Separator,
   Surface,
   Typography,
   useThemeColor,
   useToast,
 } from "heroui-native";
 import { EmptyState, ProgressBar, Timeline } from "heroui-native-pro";
-import { Alert, Platform, ScrollView, View } from "react-native";
+import { Fragment } from "react";
+import { Alert, Linking, Platform, ScrollView, View } from "react-native";
 
 import { ModelTile } from "@/components/model-tile";
 import { StatusChip } from "@/components/status-chip";
@@ -37,12 +39,15 @@ const REQUEST_WINDOW_HOURS = 24;
 const plural = (count: number, word: string) =>
   `${word}${count === 1 ? "" : "s"}`;
 
+const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
+
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const { toast } = useToast();
   const accent = useThemeColor("accent");
   const danger = useThemeColor("danger");
   const mutedColor = useThemeColor("muted");
+  const linkColor = useThemeColor("link");
   const router = useRouter();
   const { orders, cancel, reorder } = useOrders();
   const order = orders.find((o) => o.id === orderId);
@@ -76,7 +81,7 @@ export default function OrderDetailScreen() {
   const confirmCancel = () =>
     Alert.alert(
       "Cancel this order?",
-      "Owners you asked won't see it any more.",
+      "Makers you asked won't see it any more.",
       [
         { text: "Keep order", style: "cancel" },
         {
@@ -119,10 +124,12 @@ export default function OrderDetailScreen() {
     currentStep[order.status] + Math.max(0, order.timeline.length - 5);
   const owner = order.owner;
   const ownerFirstName = owner?.name.replace(/\s+\S\.$/, "");
+  // The postal code is only shown once a maker has accepted.
   const hasPickup =
     owner &&
     order.pickup &&
     ["accepted", "printing", "ready"].includes(order.status);
+  const ready = order.status === "ready";
   const hoursLeft = Number.parseInt(order.expiresIn ?? "0", 10);
   const round = order.round ?? 1;
   const askedNames = (order.askedBefore ?? []).map(
@@ -134,24 +141,22 @@ export default function OrderDetailScreen() {
       : askedNames.join("");
   const collected = order.status === "collected";
   const maxOwners = order.maxOwners ?? MAX_OWNERS_AGAIN;
-  const allModels =
-    models === 2 ? (
-      "both"
-    ) : (
-      <>
-        all{" "}
-        <Typography color="muted" className="font-mono">
-          {models}
-        </Typography>
-      </>
-    );
+  const allModels = models === 2 ? "both" : `all ${models}`;
   const chatDeleted = order.chat?.state === "deleted";
+  const mapsQuery = owner ? `Singapore ${owner.postalCode}` : "";
+  const openMaps = () =>
+    Linking.openURL(
+      `https://maps.apple.com/?q=Singapore%20${owner?.postalCode ?? ""}`,
+    ).catch(() => toast.show({ label: "Couldn't open Maps" }));
+  const pickupCodeLabel = order.pickup
+    ? `Pickup code ${order.pickup.collectionCode.split("").join(" ")}`
+    : "";
 
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       className="bg-background"
-      contentContainerClassName="p-4 gap-6"
+      contentContainerClassName="p-4 gap-4"
     >
       <Stack.Screen
         options={{
@@ -160,32 +165,58 @@ export default function OrderDetailScreen() {
         }}
       />
 
-      <View className="items-start gap-2">
-        <StatusChip status={order.status} />
-        <Typography.Heading type="h3">{order.title}</Typography.Heading>
-        <Typography.Paragraph color="muted">
-          <Typography color="muted" className="font-mono">
-            {models}
-          </Typography>{" "}
-          {plural(models, "model")} ·{" "}
-          <Typography color="muted" className="font-mono">
-            {pieces}
-          </Typography>{" "}
-          {plural(pieces, "piece")} · {materials}
-        </Typography.Paragraph>
-      </View>
+      {ready && owner && order.pickup ? (
+        <View className="gap-1 rounded-3xl bg-success-soft p-5">
+          <View className="flex-row items-center gap-1.5">
+            <View className="size-2 rounded-full bg-success" />
+            <Typography
+              type="body-sm"
+              weight="semibold"
+              className="text-success"
+            >
+              Ready to collect
+            </Typography>
+          </View>
+          <Typography.Heading type="h3" accessibilityRole="header">
+            Your prints are waiting with {ownerFirstName}
+          </Typography.Heading>
+          <Typography type="body-sm" className="text-success-soft-foreground">
+            Pickup window: {order.pickup.window}
+          </Typography>
+          <View className="mt-3 flex-row items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5">
+            <Typography type="body-sm" color="muted" className="flex-1">
+              Show this pickup code
+            </Typography>
+            <Typography
+              type="h2"
+              className="font-mono tracking-widest"
+              accessibilityLabel={pickupCodeLabel}
+            >
+              {order.pickup.collectionCode}
+            </Typography>
+          </View>
+        </View>
+      ) : (
+        <View className="items-start gap-2">
+          <StatusChip status={order.status} />
+          <Typography.Heading type="h3" accessibilityRole="header">
+            {order.title}
+          </Typography.Heading>
+          <Typography.Paragraph color="muted">
+            {models} {plural(models, "model")} · {pieces}{" "}
+            {plural(pieces, "piece")} · {materials}
+          </Typography.Paragraph>
+        </View>
+      )}
 
       {order.status === "requested" && order.candidates ? (
         <Card>
           <Card.Body className="gap-4">
             <View className="gap-1">
               <Card.Title>
-                Request sent to{" "}
-                <Typography weight="medium" className="font-mono text-lg">
-                  {order.candidates.length}
-                </Typography>{" "}
+                Request sent to {order.candidates.length}{" "}
                 {round > 1 ? "new " : ""}
-                {plural(order.candidates.length, "owner")}
+                {plural(order.candidates.length, "maker")}
               </Card.Title>
               <Card.Description>
                 Sent {order.sentAt}
@@ -205,14 +236,9 @@ export default function OrderDetailScreen() {
             <View className="gap-2">
               <View className="flex-row items-center justify-between">
                 <Typography weight="medium">
-                  Expires in{" "}
-                  <Typography weight="medium" className="font-mono">
-                    {order.expiresIn}
-                  </Typography>
+                  Expires in {order.expiresIn}
                 </Typography>
-                <Typography color="muted" className="font-mono">
-                  {order.expiresAt}
-                </Typography>
+                <Typography color="muted">{order.expiresAt}</Typography>
               </View>
               <ProgressBar
                 value={hoursLeft}
@@ -228,65 +254,58 @@ export default function OrderDetailScreen() {
 
             <ListGroup
               variant="secondary"
-              accessibilityLabel="Owners you asked"
+              accessibilityLabel="Makers you asked"
             >
-              {order.candidates.map((candidate) => {
+              {order.candidates.map((candidate, index) => {
                 const candidateOwner = owners.find(
                   (o) => o.id === candidate.ownerId,
                 );
                 if (!candidateOwner) return null;
                 const declined = candidate.state === "declined";
                 return (
-                  <ListGroup.Item key={candidate.ownerId}>
-                    <ListGroup.ItemPrefix>
-                      <Avatar size="sm" alt={candidateOwner.name}>
-                        <Avatar.Fallback>
-                          {candidateOwner.initials}
-                        </Avatar.Fallback>
-                      </Avatar>
-                    </ListGroup.ItemPrefix>
-                    <ListGroup.ItemContent>
-                      <ListGroup.ItemTitle>
-                        {candidateOwner.name}
-                      </ListGroup.ItemTitle>
-                      <ListGroup.ItemDescription>
-                        {candidateOwner.area} ·{" "}
-                        <Typography
-                          type="body-sm"
-                          color="muted"
-                          className="font-mono"
-                        >
-                          {candidateOwner.distance}
-                        </Typography>
-                      </ListGroup.ItemDescription>
-                      {candidate.note ? (
+                  <Fragment key={candidate.ownerId}>
+                    {index > 0 ? <Separator className="mx-4" /> : null}
+                    <ListGroup.Item>
+                      <ListGroup.ItemPrefix>
+                        <Avatar size="sm" alt={candidateOwner.name}>
+                          <Avatar.Fallback>
+                            {candidateOwner.initials}
+                          </Avatar.Fallback>
+                        </Avatar>
+                      </ListGroup.ItemPrefix>
+                      <ListGroup.ItemContent>
+                        <ListGroup.ItemTitle>
+                          {candidateOwner.name}
+                        </ListGroup.ItemTitle>
                         <ListGroup.ItemDescription>
-                          "{candidate.note}"
+                          {candidateOwner.area} · {candidateOwner.distance}
                         </ListGroup.ItemDescription>
-                      ) : null}
-                    </ListGroup.ItemContent>
-                    <ListGroup.ItemSuffix>
-                      <Chip
-                        size="sm"
-                        variant={declined ? "tertiary" : "soft"}
-                        color={declined ? "danger" : "default"}
-                      >
-                        <Chip.Label>
-                          {declined ? "Declined" : "Waiting"}
-                        </Chip.Label>
-                      </Chip>
-                    </ListGroup.ItemSuffix>
-                  </ListGroup.Item>
+                        {candidate.note ? (
+                          <ListGroup.ItemDescription>
+                            “{candidate.note}”
+                          </ListGroup.ItemDescription>
+                        ) : null}
+                      </ListGroup.ItemContent>
+                      <ListGroup.ItemSuffix>
+                        <Chip
+                          size="sm"
+                          variant={declined ? "tertiary" : "soft"}
+                          color={declined ? "danger" : "default"}
+                        >
+                          <Chip.Label>
+                            {declined ? "Declined" : "Waiting"}
+                          </Chip.Label>
+                        </Chip>
+                      </ListGroup.ItemSuffix>
+                    </ListGroup.Item>
+                  </Fragment>
                 );
               })}
             </ListGroup>
 
             <Typography.Paragraph type="body-sm" color="muted">
-              If no one accepts by then, you can choose up to{" "}
-              <Typography type="body-sm" color="muted" className="font-mono">
-                {maxOwners}
-              </Typography>{" "}
-              other owners.
+              If no one accepts by then, you can choose up to {maxOwners} other
+              makers.
             </Typography.Paragraph>
 
             <Host
@@ -295,12 +314,7 @@ export default function OrderDetailScreen() {
               style={{ width: "100%" }}
             >
               <Button variant="outlined" onPress={confirmCancel}>
-                <Text
-                  style={{ width: "100%" }}
-                  modifiers={
-                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                  }
-                >
+                <Text style={{ width: "100%" }} modifiers={fullWidth}>
                   Cancel order
                 </Text>
               </Button>
@@ -313,23 +327,11 @@ export default function OrderDetailScreen() {
         <Card>
           <Card.Body className="gap-4">
             <View className="gap-1">
-              <Card.Title>
-                No one accepted in{" "}
-                <Typography weight="medium" className="font-mono text-lg">
-                  24 h
-                </Typography>
-              </Card.Title>
+              <Card.Title>No one accepted in 24 h</Card.Title>
               <Card.Description>
-                Your request to {askedList} ended on{" "}
-                <Typography color="muted" className="font-mono">
-                  {order.expiredAt}
-                </Typography>
-                . Your cart of{" "}
-                <Typography color="muted" className="font-mono">
-                  {models}
-                </Typography>{" "}
-                {plural(models, "model")} and their options are saved. Choose
-                owners again to send it out.
+                Your request to {askedList} ended on {order.expiredAt}. Your
+                cart of {models} {plural(models, "model")} and their options are
+                saved. Choose makers again to send it out.
               </Card.Description>
             </View>
             <Host
@@ -338,13 +340,8 @@ export default function OrderDetailScreen() {
               style={{ width: "100%" }}
             >
               <Button variant="filled" onPress={chooseOwnersAgain}>
-                <Text
-                  style={{ width: "100%" }}
-                  modifiers={
-                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                  }
-                >
-                  Choose owners again
+                <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                  Choose makers again
                 </Text>
               </Button>
             </Host>
@@ -354,12 +351,7 @@ export default function OrderDetailScreen() {
               style={{ width: "100%" }}
             >
               <Button variant="outlined" onPress={confirmCancel}>
-                <Text
-                  style={{ width: "100%" }}
-                  modifiers={
-                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                  }
-                >
+                <Text style={{ width: "100%" }} modifiers={fullWidth}>
                   Cancel order
                 </Text>
               </Button>
@@ -374,28 +366,22 @@ export default function OrderDetailScreen() {
             <View className="gap-1">
               <Card.Title>{order.releasedBy} released your order</Card.Title>
               <Card.Description>
-                {order.releasedBy} couldn't finish it and released the whole
-                order on{" "}
-                <Typography color="muted" className="font-mono">
-                  {order.releasedAt}
-                </Typography>
-                . Your files and options haven't changed. Choose up to{" "}
-                <Typography color="muted" className="font-mono">
-                  {maxOwners}
-                </Typography>{" "}
-                new owners who can print {allModels} {plural(models, "model")}.
+                {order.releasedBy} couldn’t finish it and released the whole
+                order on {order.releasedAt}. Your files and options haven’t
+                changed. Choose up to {maxOwners} new makers who can print{" "}
+                {allModels} {plural(models, "model")}.
               </Card.Description>
             </View>
             {order.releaseReason ? (
               <Surface variant="secondary" className="gap-1">
                 <Typography type="body-sm" color="muted">
-                  {order.releasedBy}'s reason
+                  {order.releasedBy}’s reason
                 </Typography>
-                <Typography>"{order.releaseReason}"</Typography>
+                <Typography>“{order.releaseReason}”</Typography>
               </Surface>
             ) : null}
             <Typography.Paragraph type="body-sm" color="muted">
-              {order.releasedBy} won't be in your list for this order.
+              {order.releasedBy} won’t be in your list for this order.
             </Typography.Paragraph>
             <Host
               matchContents={{ vertical: true }}
@@ -403,13 +389,8 @@ export default function OrderDetailScreen() {
               style={{ width: "100%" }}
             >
               <Button variant="filled" onPress={chooseOwnersAgain}>
-                <Text
-                  style={{ width: "100%" }}
-                  modifiers={
-                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                  }
-                >
-                  Choose new owners
+                <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                  Choose new makers
                 </Text>
               </Button>
             </Host>
@@ -419,12 +400,7 @@ export default function OrderDetailScreen() {
               style={{ width: "100%" }}
             >
               <Button variant="outlined" onPress={confirmCancel}>
-                <Text
-                  style={{ width: "100%" }}
-                  modifiers={
-                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                  }
-                >
+                <Text style={{ width: "100%" }} modifiers={fullWidth}>
                   Cancel order
                 </Text>
               </Button>
@@ -433,26 +409,50 @@ export default function OrderDetailScreen() {
         </Card>
       ) : null}
 
+      {(order.status === "accepted" || order.status === "printing") &&
+      order.pickup ? (
+        <Card>
+          <Card.Body className="gap-3">
+            <View className="gap-1">
+              <Card.Title>
+                {order.status === "printing"
+                  ? `${ownerFirstName} is printing your order`
+                  : `${ownerFirstName} accepted your order`}
+              </Card.Title>
+              <Card.Description>
+                When it’s ready, {ownerFirstName} hands over all {pieces}{" "}
+                {plural(pieces, "piece")} together.
+              </Card.Description>
+            </View>
+            <Surface
+              variant="secondary"
+              className="flex-row items-center justify-between gap-3"
+            >
+              <Typography type="body-sm" color="muted" className="flex-1">
+                Your pickup code
+              </Typography>
+              <Typography
+                type="h2"
+                className="font-mono tracking-widest"
+                accessibilityLabel={pickupCodeLabel}
+              >
+                {order.pickup.collectionCode}
+              </Typography>
+            </Surface>
+          </Card.Body>
+        </Card>
+      ) : null}
+
       {collected && owner ? (
         <Card>
           <Card.Body className="gap-4">
             <Typography.Paragraph>
-              You picked up{" "}
-              {models === 2 ? (
-                "both"
-              ) : (
-                <>
-                  all <Typography className="font-mono">{models}</Typography>
-                </>
-              )}{" "}
-              {plural(models, "model")} (
-              <Typography className="font-mono">{pieces}</Typography>{" "}
+              You picked up {allModels} {plural(models, "model")} ({pieces}{" "}
               {plural(pieces, "piece")}) from {ownerFirstName} on{" "}
-              <Typography className="font-mono">{order.collectedAt}</Typography>
-              .
+              {order.collectedAt}.
             </Typography.Paragraph>
             <Typography.Paragraph type="body-sm" color="muted">
-              {ownerFirstName}'s postal code is hidden again.{" "}
+              {ownerFirstName}’s postal code is hidden again.{" "}
               {chatDeleted
                 ? `Your chat was deleted on ${order.chat?.deletedOn}.`
                 : `Your chat and its photos are deleted on ${order.chat?.deletesOn}.`}
@@ -464,14 +464,7 @@ export default function OrderDetailScreen() {
                 style={{ width: "100%" }}
               >
                 <Button variant="outlined" onPress={openChat}>
-                  <Text
-                    style={{ width: "100%" }}
-                    modifiers={
-                      Platform.OS === "ios"
-                        ? [frame({ maxWidth: Infinity })]
-                        : []
-                    }
-                  >
+                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
                     Open chat
                   </Text>
                 </Button>
@@ -481,142 +474,160 @@ export default function OrderDetailScreen() {
         </Card>
       ) : null}
 
-      {hasPickup && owner && order.pickup ? (
-        <View className="gap-3">
-          <Typography.Heading type="h5">Pickup details</Typography.Heading>
-          <ListGroup>
-            <ListGroup.Item>
-              <ListGroup.ItemContent>
-                <ListGroup.ItemTitle>
-                  Singapore{" "}
-                  <Typography weight="medium" className="font-mono">
-                    {owner.postalCode}
-                  </Typography>{" "}
-                  · {owner.area}
-                </ListGroup.ItemTitle>
-                <ListGroup.ItemDescription>
-                  {ownerFirstName}'s pickup postal code
-                </ListGroup.ItemDescription>
-              </ListGroup.ItemContent>
-            </ListGroup.Item>
-            <ListGroup.Item>
-              <ListGroup.ItemContent>
-                <ListGroup.ItemTitle className="font-mono">
-                  {order.pickup.window}
-                </ListGroup.ItemTitle>
-                <ListGroup.ItemDescription>
-                  {ownerFirstName} will be home in this window
-                </ListGroup.ItemDescription>
-              </ListGroup.ItemContent>
-            </ListGroup.Item>
-            <ListGroup.Item>
-              <ListGroup.ItemContent>
-                <ListGroup.ItemTitle>
-                  Meeting spot: agreed in chat
-                </ListGroup.ItemTitle>
-                <ListGroup.ItemDescription>
-                  {ownerFirstName} shares the exact spot in the chat
-                </ListGroup.ItemDescription>
-              </ListGroup.ItemContent>
-            </ListGroup.Item>
-          </ListGroup>
-
-          <Surface variant="secondary" className="items-center gap-1">
-            <Typography type="body-sm" color="muted">
-              {order.status === "ready"
-                ? "Show this code at pickup"
-                : "Your collection code for pickup"}
-            </Typography>
-            <Typography
-              type="h1"
-              className="font-mono tracking-widest"
-              accessibilityLabel={`Collection code ${order.pickup.collectionCode.split("").join(" ")}`}
-            >
-              {order.pickup.collectionCode}
-            </Typography>
-            <Typography type="body-sm" color="muted" align="center">
-              {order.status === "ready"
-                ? `${ownerFirstName} hands over all `
-                : `When it's ready, ${ownerFirstName} hands over all `}
-              <Typography type="body-sm" color="muted" className="font-mono">
-                {pieces}
-              </Typography>{" "}
-              {plural(pieces, "piece")} together
-            </Typography>
-          </Surface>
-
-          <Host
-            matchContents={{ vertical: true }}
-            seedColor={accent}
-            style={{ width: "100%" }}
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={
-              order.unread
-                ? `Chat with ${ownerFirstName}, ${order.unread} unread`
-                : `Chat with ${ownerFirstName}`
-            }
-          >
-            <Button variant="filled" onPress={openChat}>
-              <Text
-                style={{ width: "100%" }}
-                modifiers={
-                  Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+      {owner && !collected ? (
+        <ListGroup accessibilityLabel="Your maker and where to collect">
+          <ListGroup.Item>
+            <ListGroup.ItemPrefix>
+              <Avatar alt={owner.name}>
+                <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
+              </Avatar>
+            </ListGroup.ItemPrefix>
+            <ListGroup.ItemContent>
+              <ListGroup.ItemTitle>{owner.name}</ListGroup.ItemTitle>
+              <ListGroup.ItemDescription>
+                {owner.area} · {owner.printer}
+              </ListGroup.ItemDescription>
+            </ListGroup.ItemContent>
+            {hasPickup ? (
+              <Host
+                matchContents
+                seedColor={accent}
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={
+                  order.unread
+                    ? `Message ${ownerFirstName}, ${order.unread} unread`
+                    : `Message ${ownerFirstName}`
                 }
               >
-                {order.unread
-                  ? `Chat with ${ownerFirstName} · ${order.unread} new`
-                  : `Chat with ${ownerFirstName}`}
-              </Text>
-            </Button>
-          </Host>
-          <View className="flex-row gap-3">
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ flex: 1 }}
-            >
-              <Button variant="outlined" onPress={() => comingSoon("Maps")}>
-                <Text
-                  style={{ width: "100%" }}
-                  modifiers={
-                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                  }
-                >
-                  Open in Maps
-                </Text>
-              </Button>
-            </Host>
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ flex: 1 }}
-            >
-              <Button
-                variant="outlined"
-                onPress={() => comingSoon("Changing your pickup")}
+                <Button
+                  variant="outlined"
+                  label={order.unread ? `Message · ${order.unread}` : "Message"}
+                  onPress={openChat}
+                />
+              </Host>
+            ) : null}
+          </ListGroup.Item>
+
+          {hasPickup && order.pickup ? (
+            <>
+              <Separator className="mx-4" />
+              <ListGroup.Item
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${mapsQuery} in Maps`}
+                onPress={openMaps}
               >
-                <Text
-                  style={{ width: "100%" }}
-                  modifiers={
-                    Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                  }
-                >
-                  Can't make it
-                </Text>
-              </Button>
-            </Host>
-          </View>
-        </View>
+                <ListGroup.ItemPrefix>
+                  <SymbolView
+                    name="mappin.and.ellipse"
+                    size={20}
+                    tintColor={mutedColor}
+                  />
+                </ListGroup.ItemPrefix>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemDescription>
+                    Postal code
+                  </ListGroup.ItemDescription>
+                  <ListGroup.ItemTitle className="tabular-nums">
+                    {mapsQuery}
+                  </ListGroup.ItemTitle>
+                </ListGroup.ItemContent>
+                <ListGroup.ItemSuffix>
+                  <View className="flex-row items-center gap-0.5">
+                    <Typography weight="medium" className="text-link">
+                      Open in Maps
+                    </Typography>
+                    <SymbolView
+                      name="arrow.up.right"
+                      size={14}
+                      tintColor={linkColor}
+                    />
+                  </View>
+                </ListGroup.ItemSuffix>
+              </ListGroup.Item>
+              <Separator className="mx-4" />
+              <ListGroup.Item>
+                <ListGroup.ItemPrefix>
+                  <SymbolView name="clock" size={20} tintColor={mutedColor} />
+                </ListGroup.ItemPrefix>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemDescription>
+                    {ownerFirstName} will be home
+                  </ListGroup.ItemDescription>
+                  <ListGroup.ItemTitle>
+                    {order.pickup.window}
+                  </ListGroup.ItemTitle>
+                </ListGroup.ItemContent>
+              </ListGroup.Item>
+              <Separator className="mx-4" />
+              <View className="px-4 py-3">
+                <Typography.Paragraph type="body-sm" color="muted">
+                  Agree the exact spot and time in chat. {ownerFirstName} never
+                  sees your address.
+                </Typography.Paragraph>
+              </View>
+            </>
+          ) : null}
+        </ListGroup>
       ) : null}
 
+      <View className="gap-2">
+        <View className="flex-row items-baseline justify-between px-1">
+          <Typography.Heading type="h5" accessibilityRole="header">
+            {collected ? "What you collected" : "In this order"}
+          </Typography.Heading>
+          <Typography type="body-sm" color="muted">
+            {models} {plural(models, "model")} · {pieces}{" "}
+            {plural(pieces, "piece")}
+          </Typography>
+        </View>
+        <ListGroup>
+          {order.lines.map((line, index) => (
+            <Fragment key={`${line.name}-${line.material}-${line.colour}`}>
+              {index > 0 ? <Separator className="mx-4" /> : null}
+              <ListGroup.Item
+                accessible
+                accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, quantity ${line.qty}, ${line.size}`}
+              >
+                <ListGroup.ItemPrefix>
+                  <ModelTile image={line.image} hex={line.hex} size={56} />
+                </ListGroup.ItemPrefix>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle>{line.name}</ListGroup.ItemTitle>
+                  <ListGroup.ItemDescription>
+                    {line.material} · {line.colour} · ×{line.qty}
+                  </ListGroup.ItemDescription>
+                  <ListGroup.ItemDescription>
+                    {line.size}
+                  </ListGroup.ItemDescription>
+                </ListGroup.ItemContent>
+              </ListGroup.Item>
+            </Fragment>
+          ))}
+        </ListGroup>
+        <View className="flex-row justify-between px-1">
+          <Typography type="body-sm" color="muted">
+            Filament and print time
+          </Typography>
+          <Typography type="body-sm" color="muted">
+            {order.grams} g · {formatMinutes(order.minutes)}
+          </Typography>
+        </View>
+      </View>
+
       {collected ? null : (
-        <View className="gap-3">
-          <Typography.Heading type="h5">Progress</Typography.Heading>
+        <View className="gap-2">
+          <Typography.Heading
+            type="h5"
+            accessibilityRole="header"
+            className="px-1"
+          >
+            Progress
+          </Typography.Heading>
           <Timeline size="sm" density="compact">
             {order.timeline.map((item, index) => {
-              const done = index < step || order.status === "collected";
-              const current = index === step && !done;
+              const done = index < step;
+              const current = index === step;
               return (
                 <Timeline.Item
                   key={item.label}
@@ -630,9 +641,7 @@ export default function OrderDetailScreen() {
                       {item.label}
                     </Timeline.Title>
                     {item.date ? (
-                      <Timeline.Description className="font-mono">
-                        {item.date}
-                      </Timeline.Description>
+                      <Timeline.Description>{item.date}</Timeline.Description>
                     ) : null}
                   </Timeline.Content>
                 </Timeline.Item>
@@ -642,67 +651,44 @@ export default function OrderDetailScreen() {
         </View>
       )}
 
-      <View className="gap-3">
-        <View className="flex-row items-baseline justify-between">
-          <Typography.Heading type="h5">
-            {collected ? "What you collected" : "In this order"}
-          </Typography.Heading>
-          <Typography type="body-sm" color="muted">
-            <Typography type="body-sm" color="muted" className="font-mono">
-              {models}
-            </Typography>{" "}
-            {plural(models, "model")} ·{" "}
-            <Typography type="body-sm" color="muted" className="font-mono">
-              {pieces}
-            </Typography>{" "}
-            {plural(pieces, "piece")}
-          </Typography>
-        </View>
-        <ListGroup>
-          {order.lines.map((line) => (
-            <ListGroup.Item
-              key={`${line.name}-${line.material}-${line.colour}`}
+      {hasPickup ? (
+        <View className="gap-1 pt-2">
+          {ready ? (
+            <Host
+              matchContents={{ vertical: true }}
+              seedColor={accent}
+              style={{ width: "100%" }}
             >
-              <ListGroup.ItemPrefix>
-                <ModelTile hex={line.hex} size={40} />
-              </ListGroup.ItemPrefix>
-              <ListGroup.ItemContent>
-                <ListGroup.ItemTitle>{line.name}</ListGroup.ItemTitle>
-                <ListGroup.ItemDescription>
-                  {line.material} · {line.colour} ·{" "}
-                  <Typography
-                    type="body-sm"
-                    color="muted"
-                    className="font-mono"
-                  >
-                    {line.size}
-                  </Typography>
-                </ListGroup.ItemDescription>
-              </ListGroup.ItemContent>
-              <ListGroup.ItemSuffix>
-                <Typography
-                  className="font-mono"
-                  accessibilityLabel={`Quantity ${line.qty}`}
-                >
-                  ×{line.qty}
-                </Typography>
-              </ListGroup.ItemSuffix>
-            </ListGroup.Item>
-          ))}
-        </ListGroup>
-        <View className="flex-row justify-between px-1">
-          <Typography type="body-sm" color="muted">
-            Filament and print time
-          </Typography>
-          <Typography type="body-sm" className="font-mono">
-            {order.grams} g · {formatMinutes(order.minutes)}
-          </Typography>
+              <Button
+                variant="filled"
+                onPress={() => comingSoon("Marking an order as collected")}
+              >
+                <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                  I’ve collected everything
+                </Text>
+              </Button>
+            </Host>
+          ) : null}
+          <Host
+            matchContents={{ vertical: true }}
+            seedColor={linkColor}
+            style={{ width: "100%" }}
+          >
+            <Button
+              variant="text"
+              onPress={() => comingSoon("Changing your pickup")}
+            >
+              <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                Can’t make it?
+              </Text>
+            </Button>
+          </Host>
         </View>
-      </View>
+      ) : null}
 
       {collected && owner ? (
         <View className="gap-3">
-          <Typography type="body-sm" color="muted">
+          <Typography type="body-sm" color="muted" className="px-1">
             Printed by {owner.name}, {owner.area}
           </Typography>
           <Host
@@ -711,12 +697,7 @@ export default function OrderDetailScreen() {
             style={{ width: "100%" }}
           >
             <Button variant="filled" onPress={addToCartAgain}>
-              <Text
-                style={{ width: "100%" }}
-                modifiers={
-                  Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                }
-              >
+              <Text style={{ width: "100%" }} modifiers={fullWidth}>
                 Add these to cart again
               </Text>
             </Button>
@@ -727,12 +708,7 @@ export default function OrderDetailScreen() {
             style={{ width: "100%" }}
           >
             <Button variant="outlined" onPress={() => router.push("/saved")}>
-              <Text
-                style={{ width: "100%" }}
-                modifiers={
-                  Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
-                }
-              >
+              <Text style={{ width: "100%" }} modifiers={fullWidth}>
                 Go to Saved
               </Text>
             </Button>
@@ -741,7 +717,7 @@ export default function OrderDetailScreen() {
             <Typography type="body-sm" color="muted" align="center">
               Something wrong with one of the prints?
             </Typography>
-            <Host matchContents seedColor={accent}>
+            <Host matchContents seedColor={linkColor}>
               <Button
                 variant="text"
                 label="Report a problem"
@@ -750,26 +726,6 @@ export default function OrderDetailScreen() {
             </Host>
           </View>
         </View>
-      ) : owner ? (
-        <ListGroup accessibilityLabel="Printer owner">
-          <ListGroup.Item>
-            <ListGroup.ItemPrefix>
-              <Avatar alt={owner.name}>
-                <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
-              </Avatar>
-            </ListGroup.ItemPrefix>
-            <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>{owner.name}</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>
-                {owner.area} · {owner.printer} ·{" "}
-                <Typography type="body-sm" color="muted" className="font-mono">
-                  {owner.prints}
-                </Typography>{" "}
-                prints
-              </ListGroup.ItemDescription>
-            </ListGroup.ItemContent>
-          </ListGroup.Item>
-        </ListGroup>
       ) : null}
     </ScrollView>
   );
