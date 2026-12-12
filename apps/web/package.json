@@ -19,6 +19,7 @@
     "@heroui/styles": "3.2.8",
     "@iconify/react": "6.0.5",
     "@neon/config": "1.14.18",
+    "@trpc/server": "11.36.11",
     "@vercel/functions": "3.12.2",
     "better-auth": "1.7.30",
     "drizzle-orm": "1.0.0-rc.6",
@@ -29,7 +30,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-resizable-panels": "4.27.2",
-    "tailwind-merge": "3.7.3"
+    "tailwind-merge": "3.7.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.2",

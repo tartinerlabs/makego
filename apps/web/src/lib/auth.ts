@@ -14,6 +14,8 @@ export const auth = betterAuth({
       new URL(process.env.BETTER_AUTH_URL as string).host,
       "makego-web-*.vercel.app",
       "makego.localhost",
+      // portless prefixes worktree servers with the branch name
+      "*.makego.localhost",
     ],
     protocol: "https",
   },

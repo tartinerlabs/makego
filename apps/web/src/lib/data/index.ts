@@ -674,6 +674,8 @@ const DISTANCE_KM: Record<string, number> = {
 export async function createOrder(
   input: NewOrderInput,
 ): Promise<ActionResult<{ id: string }>> {
+  if (!Object.hasOwn(COLOURS, input.colourId))
+    return fail("invalid_input", "Pick one of the colours on offer.");
   const next = Math.max(...db.orders.map((o) => Number(o.id.slice(3)))) + 1;
   const at = nowIso();
   const id = `MG-${next}`;
