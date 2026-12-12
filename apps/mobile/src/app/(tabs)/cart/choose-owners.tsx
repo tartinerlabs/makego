@@ -8,8 +8,12 @@ import {
   models,
 } from "@mobile/data/mock";
 import { toOwner } from "@mobile/data/orders";
-import { useCart, useOrders } from "@mobile/data/store";
+import { useCart, useOrders, useProfile } from "@mobile/data/store";
 import type { Material } from "@mobile/data/types";
+import {
+  requestNotifications,
+  useNotificationStatus,
+} from "@mobile/lib/notifications";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useQuery } from "@tanstack/react-query";
 import { AppleMaps } from "expo-maps";
@@ -28,6 +32,7 @@ import { useState, useTransition } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -61,6 +66,8 @@ export default function ChooseOwnersScreen() {
     cancel,
   } = useOrders();
   const trpc = useTRPC();
+  const { profile } = useProfile();
+  const [notificationStatus, setNotificationStatus] = useNotificationStatus();
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
@@ -138,6 +145,19 @@ export default function ChooseOwnersScreen() {
       router.dismissAll();
       router.navigate("/orders");
     };
+    const turnOnNotifications = () =>
+      startTransition(async () => {
+        try {
+          const status = await requestNotifications();
+          setNotificationStatus(status);
+          if (status === "granted") toast.show({ label: "Notifications on" });
+        } catch {
+          // The order is sent either way; notifications can wait.
+        }
+        goToOrder();
+      });
+    const canAsk = notificationStatus === "undetermined";
+    const isDenied = notificationStatus === "denied";
 
     return (
       <View
@@ -196,25 +216,55 @@ export default function ChooseOwnersScreen() {
             </Typography>
           ) : null}
 
-          <Card accessibilityLabel="Notifications" className="mt-5 w-full">
-            <Card.Body className="flex-row items-start gap-3">
-              <View
-                accessible={false}
-                className="size-10 items-center justify-center rounded-xl bg-default"
-              >
-                <SymbolView name="bell" size={20} tintColor={foreground} />
-              </View>
-              <View className="flex-1 gap-0.5">
-                <Typography weight="semibold">
-                  Know when a maker accepts
-                </Typography>
-                <Typography type="body-sm" color="muted">
-                  We’ll only notify you about this order: accepted, ready to
-                  collect and new messages.
-                </Typography>
-              </View>
-            </Card.Body>
-          </Card>
+          {canAsk || isDenied ? (
+            <Card accessibilityLabel="Notifications" className="mt-5 w-full">
+              <Card.Body className="flex-row items-start gap-3">
+                <View
+                  accessible={false}
+                  className="size-10 items-center justify-center rounded-xl bg-default"
+                >
+                  <SymbolView name="bell" size={20} tintColor={foreground} />
+                </View>
+                <View className="flex-1 gap-0.5">
+                  <Typography weight="semibold">
+                    Know when a maker accepts
+                  </Typography>
+                  {isDenied ? (
+                    <>
+                      <Typography type="body-sm" color="muted">
+                        Turn on notifications in Settings to hear when a maker
+                        accepts.
+                      </Typography>
+                      <Host
+                        matchContents
+                        seedColor={link}
+                        accessible
+                        accessibilityRole="button"
+                        accessibilityLabel="Open Settings"
+                      >
+                        <Button
+                          variant="text"
+                          onPress={() => Linking.openSettings()}
+                        >
+                          <Text
+                            textStyle={{ color: link }}
+                            modifiers={tapTarget}
+                          >
+                            Open Settings
+                          </Text>
+                        </Button>
+                      </Host>
+                    </>
+                  ) : (
+                    <Typography type="body-sm" color="muted">
+                      We’ll only notify you about this order: accepted, ready to
+                      collect and new messages.
+                    </Typography>
+                  )}
+                </View>
+              </Card.Body>
+            </Card>
+          ) : null}
         </View>
 
         <View className="gap-1 px-4 pt-3">
@@ -223,14 +273,18 @@ export default function ChooseOwnersScreen() {
             seedColor={accent}
             style={{ width: "100%" }}
           >
-            <Button variant="filled" onPress={goToOrder}>
+            <Button
+              variant="filled"
+              disabled={isPending}
+              onPress={canAsk ? turnOnNotifications : goToOrder}
+            >
               <Text
                 style={{ width: "100%" }}
                 modifiers={
                   Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
                 }
               >
-                Turn on notifications
+                {canAsk ? "Turn on notifications" : "View order"}
               </Text>
             </Button>
           </Host>
@@ -240,7 +294,9 @@ export default function ChooseOwnersScreen() {
             style={{ width: "100%", minHeight: 44 }}
             accessible
             accessibilityRole="button"
-            accessibilityLabel="Not now, go to Orders"
+            accessibilityLabel={
+              canAsk ? "Not now, go to Orders" : "Go to Orders"
+            }
           >
             <Button variant="text" onPress={goToOrders}>
               <Text
@@ -255,7 +311,7 @@ export default function ChooseOwnersScreen() {
                     : []
                 }
               >
-                Not now, go to Orders
+                {canAsk ? "Not now, go to Orders" : "Go to Orders"}
               </Text>
             </Button>
           </Host>
@@ -408,7 +464,8 @@ export default function ChooseOwnersScreen() {
         color="muted"
         style={{ fontVariant: ["tabular-nums"] }}
       >
-        Nearest first, from {customer.postalCode} · {customer.area} ·{" "}
+        Nearest first, from {profile?.postalCode ?? customer.postalCode} ·{" "}
+        {profile?.area ?? customer.area} ·{" "}
       </Typography>
       <Host
         matchContents
@@ -417,14 +474,7 @@ export default function ChooseOwnersScreen() {
         accessibilityRole="button"
         accessibilityLabel="Change postal code"
       >
-        <Button
-          variant="text"
-          onPress={() =>
-            toast.show({
-              label: "Changing your postal code is coming soon",
-            })
-          }
-        >
+        <Button variant="text" onPress={() => router.push("/postal-code")}>
           <Text textStyle={{ color: link }} modifiers={tapTarget}>
             Change
           </Text>

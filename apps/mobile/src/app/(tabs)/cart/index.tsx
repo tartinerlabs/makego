@@ -2,7 +2,7 @@ import { Button, Host, Text } from "@expo/ui";
 import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
 import { colours, models } from "@mobile/data/mock";
-import { useCart } from "@mobile/data/store";
+import { useCart, useProfile } from "@mobile/data/store";
 import { router } from "expo-router";
 import { Card, Separator, Typography, useThemeColor } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function CartScreen() {
   const { lines, remove } = useCart();
+  const { profile, isLoaded: isProfileLoaded } = useProfile();
   const insets = useSafeAreaInsets();
   const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
 
@@ -168,7 +169,16 @@ export default function CartScreen() {
         >
           <Button
             variant="filled"
-            onPress={() => router.push("/cart/choose-owners")}
+            disabled={!isProfileLoaded}
+            onPress={() =>
+              // The first time, ask where they'll collect before listing makers.
+              profile
+                ? router.push("/cart/choose-owners")
+                : router.push({
+                    pathname: "/postal-code",
+                    params: { next: "choose" },
+                  })
+            }
           >
             <Text
               style={{ width: "100%" }}

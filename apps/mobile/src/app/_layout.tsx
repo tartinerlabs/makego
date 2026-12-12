@@ -1,7 +1,12 @@
 import "@mobile/global.css";
 
 import { GeistMono_400Regular, useFonts } from "@expo-google-fonts/geist-mono";
-import { CartProvider, OrdersProvider } from "@mobile/data/store";
+import {
+  CartProvider,
+  OrdersProvider,
+  ProfileProvider,
+  SavedProvider,
+} from "@mobile/data/store";
 import { makeTRPCClient, TRPCProvider } from "@mobile/lib/trpc";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
@@ -54,33 +59,70 @@ function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
           <HeroUINativeProvider>
-            <CartProvider>
-              <OrdersProvider>
-                <StatusBar style="dark" />
-                <Stack>
-                  <Stack.Screen
-                    name="(tabs)"
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="shared"
-                    options={{
-                      presentation: "formSheet",
-                      headerShown: false,
-                      sheetAllowedDetents: [0.6],
-                    }}
-                  />
-                  <Stack.Screen
-                    name="add-to-cart/[modelId]"
-                    options={{ presentation: "modal", title: "Add to cart" }}
-                  />
-                  <Stack.Screen
-                    name="profile"
-                    options={{ presentation: "modal", title: "Profile" }}
-                  />
-                </Stack>
-              </OrdersProvider>
-            </CartProvider>
+            <SavedProvider>
+              <ProfileProvider>
+                <CartProvider>
+                  <OrdersProvider>
+                    <StatusBar style="dark" />
+                    <Stack>
+                      <Stack.Screen
+                        name="(tabs)"
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="shared"
+                        options={{
+                          presentation: "formSheet",
+                          headerShown: false,
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="add-to-cart/[modelId]"
+                        options={{
+                          presentation: "modal",
+                          title: "Add to cart",
+                        }}
+                      />
+                      <Stack.Screen
+                        name="profile"
+                        options={{ presentation: "modal", title: "Account" }}
+                      />
+                      <Stack.Screen
+                        name="login"
+                        options={{
+                          presentation: "formSheet",
+                          headerShown: false,
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="paste-link"
+                        options={{
+                          presentation: "modal",
+                          title: "Paste a link",
+                        }}
+                      />
+                      <Stack.Screen
+                        name="how-to-share"
+                        options={{
+                          presentation: "formSheet",
+                          headerShown: false,
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="postal-code"
+                        options={{ presentation: "modal", title: "" }}
+                      />
+                    </Stack>
+                  </OrdersProvider>
+                </CartProvider>
+              </ProfileProvider>
+            </SavedProvider>
           </HeroUINativeProvider>
         </TRPCProvider>
       </QueryClientProvider>

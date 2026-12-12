@@ -1,10 +1,126 @@
-import { colours } from "@mobile/data/mock";
+import { colours, models } from "@mobile/data/mock";
 import { toAppOrder } from "@mobile/data/orders";
-import type { CartLine, Order } from "@mobile/data/types";
+import type { CartLine, Order, SavedModel } from "@mobile/data/types";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NewRequestLine as RequestLine } from "@web/lib/data/types";
-import { createContext, type ReactNode, use, useState } from "react";
+import * as SecureStore from "expo-secure-store";
+import { createContext, type ReactNode, use, useEffect, useState } from "react";
+
+/**
+ * Loads a small JSON value kept on this phone and saves every change back.
+ * `isLoaded` stays false until the first read finishes, so screens can wait
+ * instead of flashing the empty state.
+ */
+function usePersisted<T>(key: string, initial: T) {
+  const [value, setValue] = useState(initial);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    SecureStore.getItemAsync(key)
+      .then((stored) => {
+        if (active && stored) setValue(JSON.parse(stored) as T);
+      })
+      // A missing or unreadable value starts from `initial`.
+      .catch(() => {})
+      .finally(() => active && setIsLoaded(true));
+    return () => {
+      active = false;
+    };
+  }, [key]);
+
+  const update = (next: (current: T) => T) =>
+    setValue((current) => {
+      const result = next(current);
+      SecureStore.setItemAsync(key, JSON.stringify(result)).catch(() => {});
+      return result;
+    });
+
+  return [value, update, isLoaded] as const;
+}
+
+// Saved models live on this phone, so they work before logging in.
+// The model details are still the mock catalogue until the import API exists.
+
+type SavedStore = {
+  /** Newest first. */
+  models: SavedModel[];
+  /** False until the saved list has been read from this phone. */
+  isLoaded: boolean;
+  /** Adds a model to Saved. Returns false when it was already there. */
+  add: (modelId: string) => boolean;
+  remove: (modelId: string) => void;
+  has: (modelId: string) => boolean;
+};
+
+const SavedContext = createContext<SavedStore | null>(null);
+
+export function SavedProvider({ children }: { children: ReactNode }) {
+  const [ids, setIds, isLoaded] = usePersisted<string[]>("saved-models", []);
+
+  const store: SavedStore = {
+    models: ids.flatMap((id) => models.find((m) => m.id === id) ?? []),
+    isLoaded,
+    add: (modelId) => {
+      if (ids.includes(modelId)) return false;
+      setIds((current) =>
+        current.includes(modelId) ? current : [modelId, ...current],
+      );
+      return true;
+    },
+    remove: (modelId) =>
+      setIds((current) => current.filter((id) => id !== modelId)),
+    has: (modelId) => ids.includes(modelId),
+  };
+
+  return <SavedContext value={store}>{children}</SavedContext>;
+}
+
+export function useSaved() {
+  const store = use(SavedContext);
+  if (!store) throw new Error("useSaved must be used inside SavedProvider");
+  return store;
+}
+
+// The pickup postal code, asked for the first time the customer chooses makers.
+// Kept on this phone until the profile API exists.
+
+type Profile = { postalCode: string; area: string };
+
+type ProfileStore = {
+  /** Unset until the customer gives a postal code. */
+  profile?: Profile;
+  isLoaded: boolean;
+  setPostalCode: (postalCode: string, area: string) => void;
+  /** Forgets the postal code, e.g. after logging out or deleting the account. */
+  clear: () => void;
+};
+
+const ProfileContext = createContext<ProfileStore | null>(null);
+
+export function ProfileProvider({ children }: { children: ReactNode }) {
+  const [profile, setProfile, isLoaded] = usePersisted<Profile | null>(
+    "profile",
+    null,
+  );
+
+  const store: ProfileStore = {
+    profile: profile ?? undefined,
+    isLoaded,
+    setPostalCode: (postalCode, area) =>
+      setProfile(() => ({ postalCode, area })),
+    clear: () => setProfile(() => null),
+  };
+
+  return <ProfileContext value={store}>{children}</ProfileContext>;
+}
+
+export function useProfile() {
+  const store = use(ProfileContext);
+  if (!store) throw new Error("useProfile must be used inside ProfileProvider");
+  return store;
+}
 
 // In-memory cart so the mock flow is clickable. Replaced by the API later.
 
@@ -18,14 +134,9 @@ type CartStore = {
 
 const CartContext = createContext<CartStore | null>(null);
 
-const initialLines: CartLine[] = [
-  { modelId: "organiser", material: "PLA", colourId: "charcoal", qty: 1 },
-  { modelId: "shelf", material: "PLA", colourId: "sand", qty: 2 },
-  { modelId: "label", material: "PETG", colourId: "charcoal", qty: 6 },
-];
-
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [lines, setLines] = useState(initialLines);
+  // A new customer starts with an empty cart; models come in from Saved.
+  const [lines, setLines] = useState<CartLine[]>([]);
 
   const store: CartStore = {
     lines,

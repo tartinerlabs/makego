@@ -1,8 +1,10 @@
-import { Button, Host } from "@expo/ui";
+import { Button, Host, Icon, Row, Text } from "@expo/ui";
+import { frame } from "@expo/ui/swift-ui/modifiers";
 import { AccountButton } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
-import { savedModels } from "@mobile/data/mock";
-import { useCart } from "@mobile/data/store";
+import { ShareSteps } from "@mobile/components/share-steps";
+import { models } from "@mobile/data/mock";
+import { useCart, useSaved } from "@mobile/data/store";
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -12,18 +14,14 @@ import {
   useThemeColor,
   useToast,
 } from "heroui-native";
-import { EmptyState } from "heroui-native-pro";
-import { ScrollView, View } from "react-native";
+import { useState } from "react";
+import { Text as NativeText, Platform, ScrollView, View } from "react-native";
 
 export default function SavedScreen() {
   const { lines } = useCart();
+  const { models: savedModels, isLoaded } = useSaved();
   const { toast } = useToast();
-  const [accent, link, mutedColor, success] = useThemeColor([
-    "accent",
-    "link",
-    "muted",
-    "success",
-  ]);
+  const [link, success] = useThemeColor(["link", "success"]);
 
   const inCart = new Set(lines.map((line) => line.modelId));
 
@@ -33,7 +31,7 @@ export default function SavedScreen() {
     rows.push(savedModels.slice(i, i + 2));
   }
 
-  const pasteLink = () => router.push("/shared");
+  const pasteLink = () => router.push("/paste-link");
   const uploadFile = () =>
     toast.show({ label: "Uploading files is coming soon" });
 
@@ -62,28 +60,8 @@ export default function SavedScreen() {
         className="bg-background"
         contentContainerClassName="p-4 gap-4"
       >
-        {savedModels.length === 0 ? (
-          <EmptyState>
-            <EmptyState.Header>
-              <EmptyState.Media variant="icon">
-                <SymbolView name="bookmark" size={24} tintColor={mutedColor} />
-              </EmptyState.Media>
-              <EmptyState.Title>Nothing saved yet</EmptyState.Title>
-              <EmptyState.Description>
-                Models you share from Printables, MakerWorld or Thingiverse
-                (Share &gt; MakeGo) or upload show up here.
-              </EmptyState.Description>
-            </EmptyState.Header>
-            <EmptyState.Content>
-              <Host matchContents seedColor={accent}>
-                <Button
-                  variant="filled"
-                  label="Paste link"
-                  onPress={pasteLink}
-                />
-              </Host>
-            </EmptyState.Content>
-          </EmptyState>
+        {!isLoaded ? null : savedModels.length === 0 ? (
+          <SavedEmpty onPasteLink={pasteLink} onUploadFile={uploadFile} />
         ) : (
           <>
             <Typography.Paragraph type="body-sm" color="muted">
@@ -139,7 +117,7 @@ export default function SavedScreen() {
                                 color="default"
                               >
                                 <SymbolView
-                                  name="checkmark"
+                                  name={{ ios: "checkmark", android: "check" }}
                                   size={12}
                                   weight="bold"
                                   tintColor={success}
@@ -179,5 +157,137 @@ export default function SavedScreen() {
         )}
       </ScrollView>
     </>
+  );
+}
+
+const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
+
+/** Nothing saved yet: show what Saved is for and how to fill it. */
+function SavedEmpty({
+  onPasteLink,
+  onUploadFile,
+}: {
+  onPasteLink: () => void;
+  onUploadFile: () => void;
+}) {
+  const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
+  const [first, second] = models;
+  const [showSites, setShowSites] = useState(false);
+
+  return (
+    <View className="gap-5">
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        className="h-44 flex-row items-center justify-center"
+      >
+        <View style={{ transform: [{ rotate: "-7deg" }], marginTop: 16 }}>
+          <ModelTile image={first.image} hex={first.hex} size={100} />
+        </View>
+        <View
+          style={{
+            transform: [{ rotate: "4deg" }],
+            marginLeft: -14,
+            zIndex: 1,
+          }}
+        >
+          <ModelTile image={second.image} hex={second.hex} size={128} />
+        </View>
+        <View
+          className="size-[100px] items-center justify-center rounded-2xl border-2 border-dashed border-border bg-surface"
+          style={{ transform: [{ rotate: "6deg" }], marginLeft: -10 }}
+        >
+          <SymbolView
+            name={{ ios: "square.and.arrow.up", android: "share" }}
+            size={26}
+            tintColor={muted}
+          />
+        </View>
+      </View>
+
+      <View className="gap-2">
+        <Typography.Heading type="h2" accessibilityRole="header">
+          Share a model to get it{" "}
+          <NativeText className="text-link">printed</NativeText>
+        </Typography.Heading>
+        <Typography.Paragraph type="body-sm" color="muted">
+          It lands here. You don&apos;t need an account to save models.
+        </Typography.Paragraph>
+      </View>
+
+      <ShareSteps />
+
+      <View className="items-start">
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showSites }}
+          onPress={() => setShowSites((shown) => !shown)}
+          className="min-h-11 flex-row items-center gap-1.5"
+        >
+          <Typography type="body-sm" weight="semibold" className="text-link">
+            Which sites work?
+          </Typography>
+          <SymbolView
+            name={
+              showSites
+                ? { ios: "chevron.up", android: "expand_less" }
+                : { ios: "chevron.down", android: "expand_more" }
+            }
+            size={12}
+            weight="semibold"
+            tintColor={link}
+            accessible={false}
+          />
+        </PressableFeedback>
+        {showSites ? (
+          <Typography.Paragraph type="body-sm" color="muted">
+            Printables, MakerWorld and Thingiverse. For other sites, download
+            the file and use Upload a file.
+          </Typography.Paragraph>
+        ) : null}
+      </View>
+
+      <View className="flex-row items-start gap-3">
+        <View className="flex-1">
+          <Host
+            matchContents={{ vertical: true }}
+            seedColor={accent}
+            style={{ width: "100%" }}
+          >
+            <Button
+              variant="outlined"
+              onPress={onPasteLink}
+              style={{ height: 48 }}
+            >
+              <Row spacing={6} alignment="center" modifiers={fullWidth}>
+                <Icon name="link" size={16} />
+                <Text>Paste a link</Text>
+              </Row>
+            </Button>
+          </Host>
+        </View>
+        <View className="flex-1 gap-1.5">
+          <Host
+            matchContents={{ vertical: true }}
+            seedColor={accent}
+            style={{ width: "100%" }}
+          >
+            <Button
+              variant="outlined"
+              onPress={onUploadFile}
+              style={{ height: 48 }}
+            >
+              <Row spacing={6} alignment="center" modifiers={fullWidth}>
+                <Icon name="square.and.arrow.up" size={16} />
+                <Text>Upload a file</Text>
+              </Row>
+            </Button>
+          </Host>
+          <Typography type="body-xs" color="muted" align="center">
+            STL, 3MF or OBJ
+          </Typography>
+        </View>
+      </View>
+    </View>
   );
 }

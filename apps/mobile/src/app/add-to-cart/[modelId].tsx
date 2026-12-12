@@ -18,10 +18,11 @@ import {
 } from "@mobile/data/mock";
 import { useCart } from "@mobile/data/store";
 import type { Material } from "@mobile/data/types";
+import { authClient } from "@mobile/lib/auth-client";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { RadioGroup, Typography, useThemeColor } from "heroui-native";
 import { NumberStepper } from "heroui-native-pro";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,6 +30,12 @@ export default function AddToCartScreen() {
   const { modelId } = useLocalSearchParams<{ modelId: string }>();
   const insets = useSafeAreaInsets();
   const { lines, upsert } = useCart();
+  const { data, isPending: isSessionPending } = authClient.useSession();
+  // Logged in only when the session carries a user; the client can return
+  // an object without one (e.g. when the API is unreachable).
+  const session = data?.user ? data : null;
+  // True once the login sheet is open for this add.
+  const pendingAdd = useRef(false);
 
   const model = models.find((m) => m.id === modelId);
   const existing = lines.find((l) => l.modelId === modelId);
@@ -52,6 +59,27 @@ export default function AddToCartScreen() {
       "field-placeholder",
       "field-border",
     ]);
+
+  const addLine = () => {
+    if (!model) return;
+    upsert({
+      modelId: model.id,
+      material,
+      colourId,
+      qty,
+      note: note.get().trim() || undefined,
+    });
+  };
+
+  // Runs after every render, so it sees the session as soon as it changes.
+  useEffect(() => {
+    if (!pendingAdd.current || !session) return;
+    // Logged in with an add pending: add it, then show the cart.
+    pendingAdd.current = false;
+    addLine();
+    router.dismissAll();
+    router.navigate("/cart");
+  });
 
   const cancel = (
     <Stack.Toolbar placement="left">
@@ -77,14 +105,13 @@ export default function AddToCartScreen() {
   const materialHint = materials.find((m) => m.id === material)?.hint;
 
   const addToCart = () => {
-    upsert({
-      modelId: model.id,
-      material,
-      colourId,
-      qty,
-      note: note.get().trim() || undefined,
-    });
-    router.back();
+    if (session) {
+      addLine();
+      router.back();
+    } else {
+      pendingAdd.current = true;
+      router.push({ pathname: "/login", params: { reason: "cart" } });
+    }
   };
 
   const sectionLabel = "uppercase tracking-wide";
@@ -289,7 +316,13 @@ export default function AddToCartScreen() {
           seedColor={accent}
           style={{ width: "100%" }}
         >
-          <Button variant="filled" onPress={addToCart} style={{ height: 48 }}>
+          {/* Disabled until we know whether there's a session. */}
+          <Button
+            variant="filled"
+            disabled={isSessionPending}
+            onPress={addToCart}
+            style={{ height: 48 }}
+          >
             <Text
               style={{ width: "100%" }}
               modifiers={

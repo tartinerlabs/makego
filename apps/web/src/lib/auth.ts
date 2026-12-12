@@ -26,6 +26,11 @@ export const auth = betterAuth({
     schema,
     usePlural: true,
   }),
+  // The app's "Delete account". Google-only logins have no password, so the
+  // session must be fresh (logged in within the last day, freshAge).
+  user: {
+    deleteUser: { enabled: true },
+  },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID as string,

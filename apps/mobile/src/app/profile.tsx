@@ -1,115 +1,275 @@
-import { Button, FieldGroup, Host, ListItem, Text } from "@expo/ui";
-import { customer } from "@mobile/data/mock";
+import { FieldGroup, Host, ListItem, Text } from "@expo/ui";
+import { initialsOf } from "@mobile/components/account-button";
+import { ModelTile } from "@mobile/components/model-tile";
+import { models } from "@mobile/data/mock";
+import { useCart, useProfile } from "@mobile/data/store";
 import { authClient } from "@mobile/lib/auth-client";
-import { Avatar, useThemeColor, useToast } from "heroui-native";
+import {
+  requestNotifications,
+  useNotificationStatus,
+} from "@mobile/lib/notifications";
+import { useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { openBrowserAsync } from "expo-web-browser";
+import { Avatar, Typography, useThemeColor, useToast } from "heroui-native";
 import { useTransition } from "react";
+import { Alert, Linking, Platform, View } from "react-native";
 
-/** "Ru Chern Chong" → "RC". */
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("");
+/** A row's current value and, on iOS, the disclosure chevron. */
+function Detail({ value }: { value?: string }) {
+  const muted = useThemeColor("muted");
+
+  return (
+    <View className="flex-row items-center gap-1.5">
+      {value ? (
+        <Typography color="muted" style={{ fontVariant: ["tabular-nums"] }}>
+          {value}
+        </Typography>
+      ) : null}
+      {Platform.OS === "ios" ? (
+        <SymbolView
+          name={{ ios: "chevron.right", android: "chevron_right" }}
+          size={13}
+          weight="semibold"
+          tintColor={muted}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const notificationLabel = {
+  granted: "On",
+  denied: "Off",
+  undetermined: "Not set",
+} as const;
 
 export default function ProfileScreen() {
   const { toast } = useToast();
   const accent = useThemeColor("accent");
+  const link = useThemeColor("link");
   const danger = useThemeColor("danger");
-  const comingSoon = (label: string) =>
-    toast.show({ label: `${label} is coming soon` });
-  const { data: session } = authClient.useSession();
+  const { data } = authClient.useSession();
+  // Logged in only when the session carries a user; the client can return
+  // an object without one (e.g. when the API is unreachable).
+  const session = data?.user ? data : null;
+  const { profile, isLoaded, clear: clearProfile } = useProfile();
+  const { clear: clearCart } = useCart();
+  const queryClient = useQueryClient();
+  const [notifications, setNotifications] = useNotificationStatus();
   const [isPending, startTransition] = useTransition();
-  const name = session?.user.name ?? "Not logged in";
 
-  const login = () =>
-    startTransition(async () => {
-      // Network failures throw rather than return an error.
-      try {
-        const { error } = await authClient.signIn.social({
-          provider: "google",
-          callbackURL: "/profile",
-        });
-        if (error) toast.show({ label: error.message ?? "Couldn't log in" });
-      } catch {
-        toast.show({ label: "Couldn't log in" });
-      }
-    });
+  const openWeb = (path: string) =>
+    openBrowserAsync(`${process.env.EXPO_PUBLIC_API_URL}${path}`).catch(() =>
+      toast.show({ label: "Couldn't open the page" }),
+    );
+
+  /** Leaves nothing account-specific behind for the next person on this
+   * phone. Saved models are device-local by design and stay. */
+  const clearAccountData = () => {
+    clearCart();
+    clearProfile();
+    queryClient.clear();
+  };
+
+  const onNotifications = () => {
+    if (notifications === undefined) return;
+    if (notifications === "undetermined") {
+      requestNotifications()
+        .then(setNotifications)
+        .catch(() => Linking.openSettings());
+    } else {
+      Linking.openSettings();
+    }
+  };
 
   const logout = () =>
-    startTransition(async () => {
-      try {
-        const { error } = await authClient.signOut();
-        if (error) toast.show({ label: error.message ?? "Couldn't log out" });
-      } catch {
-        toast.show({ label: "Couldn't log out" });
-      }
-    });
+    Alert.alert(
+      "Log out of MakeGo?",
+      "Your orders stay in your account. Saved models stay on this phone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Log out",
+          onPress: () =>
+            startTransition(async () => {
+              // Network failures throw rather than return an error.
+              try {
+                const { error } = await authClient.signOut();
+                if (error) {
+                  toast.show({ label: error.message ?? "Couldn't log out" });
+                  return;
+                }
+                clearAccountData();
+              } catch {
+                toast.show({ label: "Couldn't log out" });
+              }
+            }),
+        },
+      ],
+    );
+
+  const deleteAccount = () =>
+    Alert.alert(
+      "Delete your account?",
+      "This deletes your cart, orders, chats and postal code. Open requests are cancelled. If you're a maker, your printer setup is deleted too. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete account",
+          style: "destructive",
+          onPress: () =>
+            startTransition(async () => {
+              try {
+                const { error } = await authClient.deleteUser();
+                if (error) {
+                  // Google logins have no password, so Better Auth asks for a
+                  // recent login (within a day) before deleting.
+                  toast.show({
+                    label:
+                      error.code === "SESSION_EXPIRED"
+                        ? "Log out and log in again, then delete your account"
+                        : (error.message ?? "Couldn't delete your account"),
+                  });
+                  return;
+                }
+                clearAccountData();
+                toast.show({ label: "Account deleted" });
+                router.back();
+              } catch {
+                toast.show({ label: "Couldn't delete your account" });
+              }
+            }),
+        },
+      ],
+    );
+
+  const tiles = models.slice(0, 2);
 
   return (
     <Host seedColor={accent} style={{ flex: 1 }}>
       <FieldGroup>
         <FieldGroup.Section>
-          <ListItem
-            leading={
-              <Avatar size="lg" alt={name}>
-                {session?.user.image ? (
-                  <Avatar.Image source={{ uri: session.user.image }} />
-                ) : null}
-                <Avatar.Fallback>
-                  {session ? initialsOf(session.user.name) : null}
-                </Avatar.Fallback>
-              </Avatar>
-            }
-            supportingText={session?.user.email}
-          >
-            <Text textStyle={{ fontSize: 20, fontWeight: "600" }}>{name}</Text>
-          </ListItem>
+          {session ? (
+            <ListItem
+              leading={
+                <Avatar size="lg" alt={session.user.name}>
+                  {session.user.image ? (
+                    <Avatar.Image source={{ uri: session.user.image }} />
+                  ) : null}
+                  <Avatar.Fallback>
+                    {initialsOf(session.user.name)}
+                  </Avatar.Fallback>
+                </Avatar>
+              }
+              supportingText={`${session.user.email}\nLogged in with Google`}
+            >
+              <Text textStyle={{ fontSize: 20, fontWeight: "600" }}>
+                {session.user.name}
+              </Text>
+            </ListItem>
+          ) : (
+            <ListItem onPress={() => router.push("/login")}>
+              <Text textStyle={{ color: link }}>Log in</Text>
+            </ListItem>
+          )}
+          {session ? null : (
+            <FieldGroup.SectionFooter>
+              <Text>
+                Log in to order prints. Saved models stay on this phone.
+              </Text>
+            </FieldGroup.SectionFooter>
+          )}
         </FieldGroup.Section>
 
         <FieldGroup.Section>
           <ListItem
-            supportingText={`${customer.postalCode} · ${customer.area}`}
+            onPress={() => router.push("/postal-code")}
             trailing={
-              <Button
-                variant="text"
-                label="Edit"
-                onPress={() => comingSoon("Editing your postal code")}
-                style={{ height: 44 }}
+              <Detail
+                value={
+                  !isLoaded
+                    ? undefined
+                    : profile
+                      ? `${profile.postalCode} · ${profile.area}`
+                      : "Add"
+                }
               />
             }
           >
-            Pickup postal code
+            Postal code
           </ListItem>
-          <FieldGroup.SectionFooter>
-            <Text>
-              Used only to find makers near you. Makers see your area until they
-              accept, then only this postal code.
-            </Text>
-          </FieldGroup.SectionFooter>
-        </FieldGroup.Section>
-
-        <FieldGroup.Section>
           <ListItem
-            supportingText="Maker tools are on the MakeGo website."
-            onPress={() => comingSoon("Becoming a maker")}
+            onPress={onNotifications}
+            trailing={
+              <Detail
+                value={notifications && notificationLabel[notifications]}
+              />
+            }
           >
-            Become a maker
+            Notifications
+          </ListItem>
+          <ListItem
+            onPress={() => router.push("/how-to-share")}
+            trailing={<Detail />}
+          >
+            How to add models
           </ListItem>
         </FieldGroup.Section>
 
-        <FieldGroup.Section>
-          {session ? (
-            <ListItem onPress={isPending ? undefined : logout}>
-              <Text textStyle={{ color: danger }}>Log out</Text>
-            </ListItem>
-          ) : (
-            <ListItem onPress={isPending ? undefined : login}>
-              <Text textStyle={{ color: accent }}>Log in with Google</Text>
-            </ListItem>
-          )}
+        <FieldGroup.Section title="Become a maker">
+          <ListItem
+            supportingText="Print for people near you. You stay a customer too."
+            trailing={
+              <View accessible={false} className="flex-row pl-2">
+                {tiles.map((model, index) => (
+                  <View
+                    key={model.id}
+                    style={{
+                      marginLeft: index > 0 ? -14 : 0,
+                      marginTop: index > 0 ? 10 : 0,
+                      transform: [{ rotate: index > 0 ? "7deg" : "-8deg" }],
+                    }}
+                  >
+                    <ModelTile image={model.image} hex={model.hex} size={44} />
+                  </View>
+                ))}
+              </View>
+            }
+          >
+            <Text textStyle={{ fontSize: 17, fontWeight: "600" }}>
+              Have a 3D printer?
+            </Text>
+          </ListItem>
+          <ListItem
+            onPress={() => openWeb("/owner/onboarding")}
+            trailing={
+              <SymbolView
+                name={{ ios: "arrow.up.right", android: "open_in_new" }}
+                size={13}
+                weight="semibold"
+                tintColor={link}
+              />
+            }
+          >
+            <Text textStyle={{ color: link }}>Set up on the web</Text>
+          </ListItem>
         </FieldGroup.Section>
+
+        {/* Terms and Privacy rows return when /terms and /privacy exist on
+            the web. */}
+
+        {session ? (
+          <FieldGroup.Section>
+            <ListItem onPress={isPending ? undefined : logout}>
+              <Text textStyle={{ color: link }}>Log out</Text>
+            </ListItem>
+            <ListItem onPress={isPending ? undefined : deleteAccount}>
+              <Text textStyle={{ color: danger }}>Delete account</Text>
+            </ListItem>
+          </FieldGroup.Section>
+        ) : null}
       </FieldGroup>
     </Host>
   );
