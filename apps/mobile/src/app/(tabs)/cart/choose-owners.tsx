@@ -53,7 +53,13 @@ const joinNames = (names: string[]) =>
 export default function ChooseOwnersScreen() {
   const { orderId } = useLocalSearchParams<{ orderId?: string }>();
   const { lines, clear } = useCart();
-  const { orders, send, resend, cancel } = useOrders();
+  const {
+    orders,
+    isPending: ordersPending,
+    send,
+    resend,
+    cancel,
+  } = useOrders();
   const trpc = useTRPC();
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -254,6 +260,14 @@ export default function ChooseOwnersScreen() {
             </Button>
           </Host>
         </View>
+      </View>
+    );
+  }
+
+  if (orderId && !order && ordersPending) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background p-4">
+        <ActivityIndicator accessibilityLabel="Loading your order" />
       </View>
     );
   }

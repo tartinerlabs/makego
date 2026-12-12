@@ -111,7 +111,9 @@ function timeline(order: ApiOrder): Order["timeline"] {
   // Expired or released: the round that ended, then choosing again.
   const expiredAt = lastEvent(order, "expired");
   const releasedAt = lastEvent(order, "released");
-  const releasedLast = !!releasedAt && (!expiredAt || releasedAt > expiredAt);
+  const releasedLast =
+    !!releasedAt &&
+    (!expiredAt || Date.parse(releasedAt) > Date.parse(expiredAt));
   const endedStep = releasedLast
     ? {
         label: `Accepted by ${firstName(order.release?.ownerName ?? "")}, then released`,
@@ -203,7 +205,9 @@ export function toAppOrder(order: ApiOrder): Order | null {
   // The owner's name for "released" copy, while the last round ended that way.
   const releasedAt = lastEvent(order, "released");
   const expiredAt = lastEvent(order, "expired");
-  const releasedLast = !!releasedAt && (!expiredAt || releasedAt > expiredAt);
+  const releasedLast =
+    !!releasedAt &&
+    (!expiredAt || Date.parse(releasedAt) > Date.parse(expiredAt));
   const releasedBy =
     order.release && releasedLast
       ? firstName(order.release.ownerName)

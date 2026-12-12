@@ -184,12 +184,21 @@ function customerChatInfo(
     return { state: "deleted", deletesOn: chat?.deletedOn };
   let state: ChatState = "open";
   let from: string | undefined;
-  if (row.status === "released" || row.status === "cancelled") {
+  // A released maker's chat stays closed, even after the order moves on.
+  if (
+    chat.closedAt ||
+    chat.ownerId !== row.ownerId ||
+    row.status === "released" ||
+    row.status === "cancelled"
+  ) {
     state = "read_only";
     from = chat.closedAt ?? row.updatedAt;
   } else if (row.handedOverAt && row.collectedAt) {
     state = "ending";
-    from = [row.handedOverAt, row.collectedAt].sort().at(-1);
+    from =
+      Date.parse(row.handedOverAt) > Date.parse(row.collectedAt)
+        ? row.handedOverAt
+        : row.collectedAt;
   }
   if (!from || chat.disputeOpen) return { state };
   const deletesOn = new Date(Date.parse(from) + CHAT_KEEP_MS).toISOString();
@@ -205,13 +214,15 @@ function customerChatSummary(row: OrderRow): OrderChatSummary | undefined {
   const chat = customerChatRow(row);
   if (!chat) return undefined;
   const { state, deletesOn } = customerChatInfo(row, chat);
+  // Only an open or ending chat can be opened from the app, and so read.
   const unread =
-    state === "deleted"
+    state === "deleted" || state === "read_only"
       ? 0
       : chat.messages.filter(
           (m) =>
             isFromOwner(m.authorId) &&
-            (!chat.customerLastReadAt || m.at > chat.customerLastReadAt),
+            (!chat.customerLastReadAt ||
+              Date.parse(m.at) > Date.parse(chat.customerLastReadAt)),
         ).length;
   return { state, unread, deletesOn };
 }
@@ -324,7 +335,8 @@ export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
   const firstUnreadId = chat.messages.find(
     (m) =>
       isFromOwner(m.authorId) &&
-      (!chat.customerLastReadAt || m.at > chat.customerLastReadAt),
+      (!chat.customerLastReadAt ||
+        Date.parse(m.at) > Date.parse(chat.customerLastReadAt)),
   )?.id;
   chat.customerLastReadAt = nowIso();
   return {

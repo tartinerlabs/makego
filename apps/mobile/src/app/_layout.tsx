@@ -4,6 +4,7 @@ import { GeistMono_400Regular, useFonts } from "@expo-google-fonts/geist-mono";
 import { CartProvider, OrdersProvider } from "@mobile/data/store";
 import { makeTRPCClient, TRPCProvider } from "@mobile/lib/trpc";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TRPCClientError } from "@trpc/client";
 import { ObserveRoot, useObserve } from "expo-observe";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -22,7 +23,22 @@ function RootLayout() {
   // Text uses the system font; Geist Mono is only for order and pickup codes.
   const [fontsLoaded] = useFonts({ GeistMono_400Regular });
   const { markInteractive } = useObserve();
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            // Logging in is the fix for UNAUTHORIZED, so show it straight away.
+            retry: (failureCount, error) =>
+              failureCount < 3 &&
+              !(
+                error instanceof TRPCClientError &&
+                error.data?.code === "UNAUTHORIZED"
+              ),
+          },
+        },
+      }),
+  );
   const [trpcClient] = useState(makeTRPCClient);
 
   useEffect(() => {
