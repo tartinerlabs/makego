@@ -117,8 +117,8 @@ export function AcceptedBanner({
                 <Users aria-hidden="true" />
                 <span>
                   {clearedOwners === 1
-                    ? "The other owner was"
-                    : `The ${clearedOwners} other owners were`}{" "}
+                    ? "The other maker was"
+                    : `The ${clearedOwners} other makers were`}{" "}
                   cleared. The request is gone from their Requests.
                 </span>
               </li>

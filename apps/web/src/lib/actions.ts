@@ -104,6 +104,10 @@ export async function setAcceptingJobsAction(on: boolean) {
   return done(data.setAcceptingJobs(on));
 }
 
+export async function setEmailAlertsAction(on: boolean) {
+  return done(data.setEmailAlerts(on));
+}
+
 export async function savePrinterAction(
   printer: string,
   buildVolumeMm: [number, number, number],

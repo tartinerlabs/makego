@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { template: "%s | MakeGo", default: "MakeGo" },
-  description: "3D prints from printer owners near you",
+  description: "3D prints from Makers near you",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

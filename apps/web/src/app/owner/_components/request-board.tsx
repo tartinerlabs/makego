@@ -29,11 +29,14 @@ export function RequestBoard({
   requests,
   acceptingJobs,
   canGoLive,
+  printer,
   declined,
   ...shared
 }: Shared & {
   requests: Request[];
   acceptingJobs: boolean;
+  /** The maker's printer model, for the empty state. */
+  printer: string;
   /** Setup is finished, so Accept new requests can be turned on. */
   canGoLive: boolean;
   /** Set when the owner just declined from the request page. */
@@ -57,7 +60,7 @@ export function RequestBoard({
         <output className="flex items-center gap-3 rounded-xl border border-border bg-surface py-1.5 pr-2 pl-4">
           <span className="grow text-sm">
             You declined {lastDeclined.title}. The customer can still get it
-            from the other owners they asked.
+            from the other makers they asked.
           </span>
           <Button variant="ghost" isPending={isPending} onPress={undo}>
             Undo
@@ -79,18 +82,30 @@ export function RequestBoard({
       ) : acceptingJobs ? (
         <BoardEmpty
           icon={<Inbox />}
-          title="No requests right now"
-          body="When a customer near you chooses you for an order, it shows up here. Keep your stock up to date so more customers can choose you."
-          action="Update stock"
-          href="/owner/profile"
+          title="No requests yet"
+          body={`When a customer picks you for a model that fits your ${printer}, it shows here. You'll have 24 hours to accept. The first one may take a while.`}
+          actions={[
+            { label: "Edit printer", href: "/owner/onboarding?step=printer" },
+            {
+              label: "Edit filament in stock",
+              href: "/owner/onboarding?step=filament",
+            },
+            {
+              label: "Edit pickup area",
+              href: "/owner/onboarding?step=pickup",
+            },
+          ]}
         />
       ) : (
         <BoardEmpty
           icon={<Pause />}
           title="You’re paused"
-          body="Customers won’t see you while Accept new requests is off. Jobs you’ve already accepted aren’t affected."
-          action={canGoLive ? "Accept new requests" : "Finish setup"}
-          href={canGoLive ? "/owner/profile" : "/owner/onboarding"}
+          body="Customers can’t pick you right now. Jobs you’ve accepted are in My jobs."
+          actions={[
+            canGoLive
+              ? { label: "Accept new requests", href: "/owner/profile" }
+              : { label: "Finish setup", href: "/owner/onboarding" },
+          ]}
         />
       )}
     </div>
@@ -170,7 +185,7 @@ function RequestCard({
               <span className="block font-medium">
                 {r.clearedBy === "customer_cancelled"
                   ? "The customer cancelled this order"
-                  : "Another owner accepted this first"}
+                  : "Another maker accepted this first"}
               </span>
               <span className="block text-[13px] text-default-soft-foreground">
                 It's no longer open. Nothing changes for you.
@@ -233,14 +248,12 @@ function BoardEmpty({
   icon,
   title,
   body,
-  action,
-  href,
+  actions,
 }: {
   icon: ReactNode;
   title: string;
   body: string;
-  action: string;
-  href: string;
+  actions: { label: string; href: string }[];
 }) {
   return (
     <Card className="p-0">
@@ -252,10 +265,18 @@ function BoardEmpty({
             {body}
           </EmptyState.Description>
         </EmptyState.Header>
-        <EmptyState.Content>
-          <Link href={href} className={buttonVariants()}>
-            {action}
-          </Link>
+        <EmptyState.Content className="flex flex-wrap justify-center gap-2">
+          {actions.map((a) => (
+            <Link
+              key={a.href}
+              href={a.href}
+              className={buttonVariants({
+                variant: actions.length > 1 ? "outline" : "primary",
+              })}
+            >
+              {a.label}
+            </Link>
+          ))}
         </EmptyState.Content>
       </EmptyState>
     </Card>

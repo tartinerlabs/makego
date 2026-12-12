@@ -1,4 +1,5 @@
 import { Card, Skeleton } from "@heroui/react";
+import { AlertSettings } from "@web/app/owner/_components/alert-settings";
 import type { Colour } from "@web/lib/data";
 import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
 import type { Metadata } from "next";
@@ -68,6 +69,9 @@ async function ProfileSections() {
           printsDone={profile.printsDone}
         />
       </div>
+      <Card id="alerts" className="scroll-mt-6">
+        <AlertSettings emailAlerts={profile.emailAlerts} />
+      </Card>
     </>
   );
 }

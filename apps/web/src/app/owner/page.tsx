@@ -1,15 +1,20 @@
-import { Chip, Link } from "@heroui/react";
+import { buttonVariants, Card, Chip, Link } from "@heroui/react";
+import type { Material, OwnerProfile } from "@web/lib/data";
 import {
   getJob,
   getOnboarding,
+  getOrderOptions,
   getOwnerProfile,
   getReadyOnOptions,
   getRequest,
   listRequests,
 } from "@web/lib/data";
+import { CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
+import NextLink from "next/link";
 import { Suspense } from "react";
 import { AcceptedBanner } from "./_components/accepted-banner";
+import { AlertsBar } from "./_components/alert-settings";
 import { RequestBoard } from "./_components/request-board";
 import { RequestsSkeleton } from "./_components/requests-skeleton";
 
@@ -28,7 +33,7 @@ export default function RequestsPage({ searchParams }: PageProps<"/owner">) {
           </Suspense>
         </div>
         <p className="mt-1 text-sm text-muted md:mt-1.5 md:text-[15px]">
-          Customers near you chose you for these. The first owner to accept gets
+          Customers near you chose you for these. The first maker to accept gets
           the job.
         </p>
       </div>
@@ -67,16 +72,25 @@ async function RequestsData({
   const params = await searchParams;
   const acceptedId = one(params.accepted);
   const declinedId = one(params.declined);
+  const justLive = one(params.live) === "1";
 
-  const [requests, profile, setup, accepted, acceptedRequest, declined] =
-    await Promise.all([
-      listRequests(),
-      getOwnerProfile(),
-      getOnboarding(),
-      acceptedId ? getJob(acceptedId) : null,
-      acceptedId ? getRequest(acceptedId) : null,
-      declinedId ? getRequest(declinedId) : null,
-    ]);
+  const [
+    requests,
+    profile,
+    setup,
+    options,
+    accepted,
+    acceptedRequest,
+    declined,
+  ] = await Promise.all([
+    listRequests(),
+    getOwnerProfile(),
+    getOnboarding(),
+    getOrderOptions(),
+    acceptedId ? getJob(acceptedId) : null,
+    acceptedId ? getRequest(acceptedId) : null,
+    declinedId ? getRequest(declinedId) : null,
+  ]);
   const open = requests.filter((r) => r.state === "open");
   const readyOn = Object.fromEntries(
     await Promise.all(
@@ -90,6 +104,10 @@ async function RequestsData({
 
   return (
     <div className="flex flex-col gap-4">
+      {justLive && profile.acceptingJobs && (
+        <LiveBanner profile={profile} materials={options.materials} />
+      )}
+      {profile.acceptingJobs && <AlertsBar emailAlerts={profile.emailAlerts} />}
       {showAccepted && (
         <AcceptedBanner
           job={accepted}
@@ -103,6 +121,7 @@ async function RequestsData({
         requests={requests}
         acceptingJobs={profile.acceptingJobs}
         canGoLive={setup.canGoLive}
+        printer={profile.printer}
         declined={
           declined?.state === "declined"
             ? { id: declined.id, title: declined.title }
@@ -114,5 +133,48 @@ async function RequestsData({
         now={Date.now()}
       />
     </div>
+  );
+}
+
+/** Shown once, right after setup turns on Accept new requests. */
+function LiveBanner({
+  profile,
+  materials: all,
+}: {
+  profile: OwnerProfile;
+  materials: Material[];
+}) {
+  const [w, d, h] = profile.buildVolumeMm;
+  const materials = new Intl.ListFormat("en-GB", {
+    type: "disjunction",
+  }).format(
+    profile.stock
+      .filter((s) => s.colours.length > 0)
+      .map((s) => all.find((m) => m.id === s.material)?.name ?? s.material),
+  );
+  return (
+    <Card role="status" className="flex-row items-start gap-4">
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground"
+      >
+        <CircleCheck className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-lg font-semibold">You're accepting requests</h2>
+        <p className="mt-1 max-w-[620px] text-default-soft-foreground">
+          Customers near {profile.area} can now pick you when every model fits{" "}
+          <span className="font-mono tabular-nums">
+            {w} × {d} × {h} mm
+          </span>{" "}
+          and uses {materials} in the colours you stock. Each request waits{" "}
+          <span className="font-mono tabular-nums">24</span> hours, and the
+          first maker to accept gets it.
+        </p>
+      </div>
+      <NextLink href="/owner" className={buttonVariants({ variant: "ghost" })}>
+        Dismiss
+      </NextLink>
+    </Card>
   );
 }

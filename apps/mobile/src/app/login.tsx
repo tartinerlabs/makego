@@ -2,9 +2,13 @@ import { Button, Host, Text } from "@expo/ui";
 import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
 import { useGoogleLogin } from "@mobile/lib/login";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import { openBrowserAsync } from "expo-web-browser";
 import { Typography, useThemeColor } from "heroui-native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const openWeb = (path: string) =>
+  openBrowserAsync(`${process.env.EXPO_PUBLIC_API_URL}${path}`).catch(() => {});
 
 export default function LoginScreen() {
   const { reason } = useLocalSearchParams<{ reason?: string }>();
@@ -59,8 +63,25 @@ export default function LoginScreen() {
         </Button>
       </Host>
 
-      {/* The Terms and Privacy Policy line returns once the web /terms and
-          /privacy pages exist. */}
+      <Typography color="muted" className="px-2 text-center text-sm">
+        By logging in you agree to the{" "}
+        <Typography
+          className="text-sm text-link"
+          accessibilityRole="link"
+          onPress={() => openWeb("/terms")}
+        >
+          Terms
+        </Typography>{" "}
+        and{" "}
+        <Typography
+          className="text-sm text-link"
+          accessibilityRole="link"
+          onPress={() => openWeb("/privacy")}
+        >
+          Privacy Policy
+        </Typography>
+        .
+      </Typography>
 
       <View className="items-center">
         <Host matchContents seedColor={link}>

@@ -3,6 +3,7 @@
 import {
   Button,
   buttonVariants,
+  ComboBox,
   Description,
   Disclosure,
   FieldError,
@@ -10,10 +11,11 @@ import {
   Form,
   Input,
   Label,
+  ListBox,
   NumberField,
-  TextField,
 } from "@heroui/react";
 import { savePrinterAction } from "@web/lib/actions";
+import type { PrinterModel } from "@web/lib/data/types";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
@@ -23,13 +25,16 @@ type Mm = [number, number, number];
 type Props = {
   printer: string;
   buildVolumeMm: Mm;
+  models: PrinterModel[];
   /** Where to go after saving. */
   next: string;
 };
 
 const DIMENSIONS = ["Width", "Depth", "Height"] as const;
+const NOT_LISTED = "not-listed";
+const NOT_LISTED_TEXT = "My printer isn't listed";
 
-export function PrinterForm({ printer, buildVolumeMm, next }: Props) {
+export function PrinterForm({ printer, buildVolumeMm, models, next }: Props) {
   const [model, setModel] = useState(printer);
   // 0 means not set yet: show an empty field.
   const [mm, setMm] = useState<Mm>(
@@ -61,19 +66,53 @@ export function PrinterForm({ printer, buildVolumeMm, next }: Props) {
 
   return (
     <Form onSubmit={submit} className="flex flex-col gap-5">
-      <TextField
+      <ComboBox
         name="printer"
-        value={model}
-        onChange={setModel}
+        allowsCustomValue
+        // "My printer isn't listed" stays at the end whatever is typed
+        defaultFilter={(text, input) =>
+          text === NOT_LISTED_TEXT ||
+          text.toLowerCase().includes(input.toLowerCase())
+        }
+        inputValue={model}
+        onInputChange={setModel}
+        onSelectionChange={(key) => {
+          if (key === NOT_LISTED) {
+            setModel("");
+            return;
+          }
+          // Fill the build volume from the printer's specs
+          const picked = models.find((m) => m.name === key);
+          if (picked) setMm(picked.buildVolumeMm);
+        }}
         isInvalid={Boolean(modelError)}
         className="max-w-[480px]"
         fullWidth
       >
         <Label>Printer model</Label>
-        <Input />
-        <Description>For example Prusa CORE One or Bambu Lab P1S.</Description>
+        <ComboBox.InputGroup>
+          <Input />
+          <ComboBox.Trigger />
+        </ComboBox.InputGroup>
+        <Description>
+          Start typing, for example Prusa CORE One or Bambu Lab P1S. Not listed?
+          Choose "My printer isn't listed" at the end.
+        </Description>
         <FieldError>{modelError}</FieldError>
-      </TextField>
+        <ComboBox.Popover>
+          <ListBox>
+            {models.map((m) => (
+              <ListBox.Item key={m.name} id={m.name} textValue={m.name}>
+                {m.name}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+            <ListBox.Item id={NOT_LISTED} textValue={NOT_LISTED_TEXT}>
+              {NOT_LISTED_TEXT}
+            </ListBox.Item>
+          </ListBox>
+        </ComboBox.Popover>
+      </ComboBox>
 
       <Fieldset>
         <Fieldset.Legend>Build volume</Fieldset.Legend>
@@ -108,8 +147,8 @@ export function PrinterForm({ printer, buildVolumeMm, next }: Props) {
           </p>
         ) : (
           <Description>
-            Use the printable area, not the outside size. Change it if your
-            printer is modified.
+            Filled in from the printer's specs. Change it if yours is modified.
+            Use the printable area, not the outside size.
           </Description>
         )}
       </Fieldset>

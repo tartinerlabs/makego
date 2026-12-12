@@ -334,11 +334,22 @@ export type StockMaterial = {
 
 export type OwnerProfile = OwnerSummary & {
   acceptingJobs: boolean;
+  /** New-request emails. Browser notifications are set per browser. */
+  emailAlerts: boolean;
+  /** The postal code on this person's customer profile, offered for pickup. */
+  savedPostalCode: string;
   /** Shown to a customer only after the owner accepts their request. */
   postalCode: string;
   /** Width × depth × height in millimetres. */
   buildVolumeMm: [number, number, number];
   stock: StockMaterial[];
+};
+
+/** A printer model offered in setup. */
+export type PrinterModel = {
+  name: string;
+  /** Width × depth × height in millimetres. */
+  buildVolumeMm: [number, number, number];
 };
 
 /** Owner setup at /owner/onboarding: printer, filament, pickup, then live. */

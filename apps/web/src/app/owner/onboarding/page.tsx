@@ -1,21 +1,19 @@
-import {
-  buttonVariants,
-  Card,
-  Link,
-  ProgressBar,
-  Skeleton,
-} from "@heroui/react";
+import { buttonVariants, Card, ProgressBar, Skeleton } from "@heroui/react";
 import type {
   Colour,
   Material,
   OwnerOnboarding,
   OwnerProfile,
 } from "@web/lib/data";
-import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
-import { Check, CircleCheck, Clock, MapPin, Package } from "lucide-react";
+import {
+  getOnboarding,
+  getOrderOptions,
+  getOwnerProfile,
+  getPrinterModels,
+} from "@web/lib/data";
+import { Check, Clock, MapPin, Package } from "lucide-react";
 import type { Metadata } from "next";
 import NextLink from "next/link";
-import { redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { FilamentForm } from "./_components/filament-form";
 import { GoLiveCard } from "./_components/go-live-card";
@@ -68,16 +66,12 @@ export default function OnboardingPage({ searchParams }: Props) {
 async function Onboarding({ searchParams }: Props) {
   const { step: raw } = await searchParams;
   const step = typeof raw === "string" ? raw : undefined;
-  const [state, profile, options] = await Promise.all([
+  const [state, profile, options, printerModels] = await Promise.all([
     getOnboarding(),
     getOwnerProfile(),
     getOrderOptions(),
+    getPrinterModels(),
   ]);
-
-  if (step === "live") {
-    if (!state.acceptingJobs) redirect("/owner/onboarding");
-    return <LiveConfirmation profile={profile} materials={options.materials} />;
-  }
 
   const active = SETUP_STEPS.find((s) => s === step);
 
@@ -99,6 +93,7 @@ async function Onboarding({ searchParams }: Props) {
       <PrinterForm
         printer={profile.printer}
         buildVolumeMm={profile.buildVolumeMm}
+        models={printerModels}
         next={nextHref("printer")}
       />
     ),
@@ -113,6 +108,7 @@ async function Onboarding({ searchParams }: Props) {
     pickup: (
       <PickupForm
         postalCode={profile.postalCode}
+        savedPostalCode={profile.savedPostalCode}
         area={state.pickup ? profile.area : ""}
         areas={options.areas}
         next={nextHref("pickup")}
@@ -202,6 +198,10 @@ async function Onboarding({ searchParams }: Props) {
         canGoLive={state.canGoLive}
         acceptingJobs={state.acceptingJobs}
         area={profile.area}
+        // How they'll hear about requests, once they're about to go live
+        emailAlerts={
+          state.canGoLive || active === "pickup" ? profile.emailAlerts : null
+        }
       />
     </>
   );
@@ -212,17 +212,17 @@ function Intro() {
     {
       icon: Package,
       title: "Only requests you can print",
-      text: "You get a request only if your printer fits every model and you have every material and colour in stock.",
+      text: "Every model fits your printer, in a material and colour you stock.",
     },
     {
       icon: Clock,
       title: "You decide",
-      text: "Each request goes to up to 3 owners and waits 24 hours. The first to accept gets it.",
+      text: "Each request goes to up to 3 makers and waits 24 hours. The first to accept gets it.",
     },
     {
       icon: MapPin,
       title: "Collected from you",
-      text: "Customers collect with a 4-digit code. They see your area until you accept, then your pickup postal code. Never your street or unit.",
+      text: "Customers collect with a 4-digit code. They see your area, then your postal code after you accept. Never your street or unit.",
     },
   ];
   return (
@@ -235,8 +235,7 @@ function Intro() {
           Print for people near you
         </h1>
         <p className="mt-2.5 text-[17px] text-default-soft-foreground">
-          Use your printer to make models for people in your area. You choose
-          which requests to accept.
+          Makers are people near you with a 3D printer. You print, they collect.
         </p>
       </div>
       <ul className="grid gap-6 md:grid-cols-3">
@@ -250,7 +249,7 @@ function Intro() {
       </ul>
       <p className="rounded-xl bg-default-soft px-4 py-3 text-sm text-default-soft-foreground">
         You stay a customer too. Your Saved, Cart and Orders in the app don't
-        change, and you're never offered as a printer for your own requests.
+        change, and you're never offered as a maker for your own requests.
       </p>
     </section>
   );
@@ -369,52 +368,6 @@ function summary(
       })
       .join(" · ");
   return `${profile.area} · ${profile.postalCode}`;
-}
-
-function LiveConfirmation({
-  profile,
-  materials: all,
-}: {
-  profile: OwnerProfile;
-  materials: Material[];
-}) {
-  const [w, d, h] = profile.buildVolumeMm;
-  const materials = new Intl.ListFormat("en-GB", {
-    type: "disjunction",
-  }).format(
-    profile.stock
-      .filter((s) => s.colours.length > 0)
-      .map((s) => all.find((m) => m.id === s.material)?.name ?? s.material),
-  );
-  return (
-    <Card className="flex-row items-start gap-4">
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground"
-      >
-        <CircleCheck className="size-[18px]" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div>
-          <h1 className="text-lg font-semibold">You're accepting requests</h1>
-          <p className="mt-1 max-w-[620px] text-default-soft-foreground">
-            Customers near {profile.area} can now pick you when every model fits{" "}
-            <span className="font-mono tabular-nums">
-              {w} × {d} × {h} mm
-            </span>{" "}
-            and uses {materials} in the colours you stock. Each request waits 24
-            hours, and the first owner to accept gets it.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <NextLink href="/owner" className={buttonVariants()}>
-            Go to Requests
-          </NextLink>
-          <Link href="/owner/profile">Edit filament in stock</Link>
-        </div>
-      </div>
-    </Card>
-  );
 }
 
 function OnboardingSkeleton() {

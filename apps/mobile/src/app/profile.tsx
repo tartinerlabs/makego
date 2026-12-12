@@ -257,8 +257,14 @@ export default function ProfileScreen() {
           </ListItem>
         </FieldGroup.Section>
 
-        {/* Terms and Privacy rows return when /terms and /privacy exist on
-            the web. */}
+        <FieldGroup.Section>
+          <ListItem onPress={() => openWeb("/terms")} trailing={<Detail />}>
+            Terms
+          </ListItem>
+          <ListItem onPress={() => openWeb("/privacy")} trailing={<Detail />}>
+            Privacy
+          </ListItem>
+        </FieldGroup.Section>
 
         {session ? (
           <FieldGroup.Section>

@@ -16,6 +16,7 @@ import type {
   MaterialId,
   OrderEvent,
   OrderStatus,
+  PrinterModel,
   TravelRange,
 } from "./types";
 
@@ -47,6 +48,22 @@ export const COLOURS: Record<string, Colour> = {
   sand: { id: "sand", name: "Sand", hex: "#d8c3a0" },
   blue: { id: "blue", name: "Deep blue", hex: "#2f4a8a" },
 };
+
+/** Printer models with their build volume (width × depth × height, mm), for setup. */
+export const PRINTER_MODELS: PrinterModel[] = [
+  { name: "Bambu Lab A1", buildVolumeMm: [256, 256, 256] },
+  { name: "Bambu Lab A1 mini", buildVolumeMm: [180, 180, 180] },
+  { name: "Bambu Lab P1P", buildVolumeMm: [256, 256, 256] },
+  { name: "Bambu Lab P1S", buildVolumeMm: [256, 256, 256] },
+  { name: "Bambu Lab X1 Carbon", buildVolumeMm: [256, 256, 256] },
+  { name: "Creality Ender-3 V3 SE", buildVolumeMm: [220, 220, 250] },
+  { name: "Creality K1", buildVolumeMm: [220, 220, 250] },
+  { name: "Creality K1 Max", buildVolumeMm: [300, 300, 300] },
+  { name: "Elegoo Neptune 4 Pro", buildVolumeMm: [225, 225, 265] },
+  { name: "Prusa CORE One", buildVolumeMm: [250, 220, 270] },
+  { name: "Prusa MK4S", buildVolumeMm: [250, 210, 220] },
+  { name: "Prusa MINI+", buildVolumeMm: [180, 180, 180] },
+];
 
 export const AREAS = [
   "Tampines",
@@ -94,6 +111,8 @@ export type OwnerRow = {
   buildVolumeMm?: [number, number, number];
   printsDone: number;
   acceptingJobs: boolean;
+  /** New-request emails. Browser notifications are per browser, not stored here. */
+  emailAlerts: boolean;
   stock: { material: MaterialId; spools: number; colourIds: string[] }[];
   /** Planning area anchor plus a fixed offset, for the customer's map. Never an address. */
   areaCenter?: { latitude: number; longitude: number };
@@ -322,6 +341,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [256, 256, 256],
     printsDone: 31,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [
       stock("pla", 3, ["white", "grey", "charcoal", "sand"]),
       stock("petg", 2, ["charcoal", "white"]),
@@ -337,6 +357,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [250, 210, 220],
     printsDone: 52,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [
       stock("pla", 4, ["white", "grey", "charcoal", "sand", "blue"]),
       stock("petg", 2, ["white", "grey", "charcoal"]),
@@ -352,6 +373,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [220, 220, 250],
     printsDone: 9,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [
       stock("pla", 2, ["white", "charcoal", "sand"]),
       stock("petg", 1, ["charcoal"]),
@@ -367,6 +389,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [220, 220, 250],
     printsDone: 14,
     acceptingJobs: false,
+    emailAlerts: true,
     stock: [stock("pla", 2, ["charcoal"]), stock("tpu", 1, ["charcoal"])],
   },
   {
@@ -378,6 +401,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [250, 210, 220],
     printsDone: 18,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [stock("pla", 3, ["white", "sand", "charcoal"])],
   },
   // More makers near Ru Chern, as in the mobile app's map
@@ -390,6 +414,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [256, 256, 256],
     printsDone: 12,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [
       stock("pla", 3, ["white", "grey", "sand", "charcoal"]),
       stock("petg", 1, ["white"]),
@@ -404,6 +429,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [180, 180, 180],
     printsDone: 7,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [stock("pla", 2, ["white", "grey", "sand", "charcoal"])],
   },
   {
@@ -415,6 +441,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [250, 210, 220],
     printsDone: 31,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [
       stock("pla", 4, ["white", "grey", "charcoal", "sand"]),
       stock("petg", 2, ["charcoal", "white"]),
@@ -430,6 +457,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [256, 256, 256],
     printsDone: 64,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [
       stock("pla", 5, ["white", "grey", "charcoal", "sand", "blue"]),
       stock("petg", 3, ["charcoal", "white", "grey"]),
@@ -445,6 +473,7 @@ const owners: OwnerRow[] = [
     buildVolumeMm: [360, 360, 360],
     printsDone: 23,
     acceptingJobs: true,
+    emailAlerts: true,
     stock: [
       stock("pla", 3, ["white", "charcoal", "blue"]),
       stock("petg", 1, ["charcoal"]),

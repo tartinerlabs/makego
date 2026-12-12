@@ -205,7 +205,7 @@ export function RequestDetail({
               <>
                 <p className="text-sm text-default-soft-foreground">
                   You can't accept part of a request. If one model doesn't suit
-                  you, decline and the customer's other owners can still take
+                  you, decline and the customer's other makers can still take
                   it.
                 </p>
                 <AcceptRequestButton
@@ -278,7 +278,7 @@ function Closed({ request: r }: { request: Request }) {
     r.state === "declined"
       ? [
           "You declined this request",
-          "The customer can still get it from the other owners they asked.",
+          "The customer can still get it from the other makers they asked.",
         ]
       : r.state === "expired"
         ? [
@@ -291,7 +291,7 @@ function Closed({ request: r }: { request: Request }) {
               "It's no longer open. Nothing changes for you.",
             ]
           : [
-              "Another owner accepted this first",
+              "Another maker accepted this first",
               "It's no longer open. Nothing changes for you.",
             ];
   return (

@@ -19,6 +19,8 @@ import { type FormEvent, useState, useTransition } from "react";
 
 type Props = {
   postalCode: string;
+  /** The postal code on their customer profile, offered as a shortcut. */
+  savedPostalCode: string;
   /** Saved area, or "" before the pickup step is done. */
   area: string;
   areas: string[];
@@ -26,7 +28,13 @@ type Props = {
   next: string;
 };
 
-export function PickupForm({ postalCode, area, areas, next }: Props) {
+export function PickupForm({
+  postalCode,
+  savedPostalCode,
+  area,
+  areas,
+  next,
+}: Props) {
   const [code, setCode] = useState(postalCode);
   // Only asked for when we can't tell the area from the postal code.
   const [pickArea, setPickArea] = useState<string | null>(null);
@@ -56,6 +64,12 @@ export function PickupForm({ postalCode, area, areas, next }: Props) {
     });
   }
 
+  function changeCode(v: string) {
+    setCode(v);
+    setAskArea(false);
+    setPickArea(null);
+  }
+
   const codeError = error && !askArea ? error : null;
   const areaError = error && askArea && !pickArea ? error : null;
 
@@ -69,11 +83,7 @@ export function PickupForm({ postalCode, area, areas, next }: Props) {
             inputMode="numeric"
             maxLength={6}
             value={code}
-            onChange={(v) => {
-              setCode(v);
-              setAskArea(false);
-              setPickArea(null);
-            }}
+            onChange={changeCode}
             isInvalid={Boolean(codeError)}
             fullWidth
           >
@@ -82,6 +92,18 @@ export function PickupForm({ postalCode, area, areas, next }: Props) {
             <Description>6 digits</Description>
             <FieldError>{codeError}</FieldError>
           </TextField>
+          {savedPostalCode && code.trim() !== savedPostalCode && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              onPress={() => changeCode(savedPostalCode)}
+            >
+              Use{" "}
+              <span className="font-mono tabular-nums">{savedPostalCode}</span>{" "}
+              (your saved postal code)
+            </Button>
+          )}
           {askArea ? (
             <Select
               fullWidth
@@ -104,7 +126,7 @@ export function PickupForm({ postalCode, area, areas, next }: Props) {
                   ))}
                 </ListBox>
               </Select.Popover>
-              <Description>Shown to customers choosing an owner</Description>
+              <Description>Shown to customers choosing a maker</Description>
               <FieldError>{areaError}</FieldError>
             </Select>
           ) : (

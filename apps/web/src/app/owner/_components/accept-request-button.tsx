@@ -186,7 +186,7 @@ export function AcceptRequestButton({
                   <Users aria-hidden="true" />
                   <span>
                     {request.otherOwners > 0
-                      ? `Sent to you and ${plural(request.otherOwners, "other owner")}. The first to accept gets it.`
+                      ? `Sent to you and ${plural(request.otherOwners, "other maker")}. The first to accept gets it.`
                       : "Sent to you only."}{" "}
                     <span className="tabular-nums">
                       {expiresIn(request.expiresAt, now).text}

@@ -47,7 +47,7 @@ export function ReleaseJob({ jobId, models, firstName }: Props) {
       const result = await releaseJobAction(jobId, message);
       if (result.ok) {
         modal.close();
-        toast.success(`Released. ${firstName} is choosing another owner.`);
+        toast.success(`Released. ${firstName} is choosing another maker.`);
       } else {
         setError(result.error);
       }
@@ -68,7 +68,7 @@ export function ReleaseJob({ jobId, models, firstName }: Props) {
               models,
             </>
           )}{" "}
-          to {firstName} to choose another owner. You can't release part of it.
+          to {firstName} to choose another maker. You can't release part of it.
         </Card.Description>
       </Card.Header>
       <Card.Content className="gap-3">

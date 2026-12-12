@@ -1,13 +1,25 @@
 "use client";
 
 import { Alert, AlertDialog, Button, Card, Switch } from "@heroui/react";
+import { AlertSettings } from "@web/app/owner/_components/alert-settings";
 import { setAcceptingJobsAction } from "@web/lib/actions";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-type Props = { canGoLive: boolean; acceptingJobs: boolean; area: string };
+type Props = {
+  canGoLive: boolean;
+  acceptingJobs: boolean;
+  area: string;
+  /** Email alerts on or off; null hides the alert settings. */
+  emailAlerts: boolean | null;
+};
 
-export function GoLiveCard({ canGoLive, acceptingJobs, area }: Props) {
+export function GoLiveCard({
+  canGoLive,
+  acceptingJobs,
+  area,
+  emailAlerts,
+}: Props) {
   const [on, setOn] = useState(acceptingJobs);
   const [error, setError] = useState<string | null>(null);
   const [confirmOff, setConfirmOff] = useState(false);
@@ -30,7 +42,7 @@ export function GoLiveCard({ canGoLive, acceptingJobs, area }: Props) {
         setError(result.error);
         return;
       }
-      if (next) router.push("/owner/onboarding?step=live");
+      if (next) router.push("/owner?live=1");
     });
   }
 
@@ -58,7 +70,7 @@ export function GoLiveCard({ canGoLive, acceptingJobs, area }: Props) {
             >
               {canGoLive
                 ? `Turn on to let customers near ${area} pick you. Turn it off any time, like when you're away or your printer is busy.`
-                : "Finish your printer, filament and pickup area to turn this on."}
+                : "Turns on after your printer, filament and pickup area are set up."}
             </p>
           </div>
           <Switch
@@ -86,6 +98,14 @@ export function GoLiveCard({ canGoLive, acceptingJobs, area }: Props) {
           </Alert>
         )}
       </section>
+      {emailAlerts !== null && (
+        <div className="mt-5 border-t border-separator pt-5">
+          <AlertSettings
+            emailAlerts={emailAlerts}
+            footnote="Turn on opens your browser's permission prompt. Change either one any time in Profile."
+          />
+        </div>
+      )}
       <AlertDialog.Backdrop isOpen={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialog.Container>
           <AlertDialog.Dialog className="sm:max-w-[400px]">

@@ -35,7 +35,7 @@ export function ProfileHeader({ initialOn, canGoLive }: Props) {
           </h1>
           <p className="mt-1 text-muted md:mt-1.5">
             {on
-              ? "Customers near you see you when they choose an owner."
+              ? "Customers near you see you when they choose a maker."
               : "Paused. Customers won’t see you while Accept new requests is off."}{" "}
             Changes save automatically.
           </p>

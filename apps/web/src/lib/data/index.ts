@@ -22,6 +22,7 @@ import {
   type OrderRow,
   type OwnerRow,
   POSTAL_SECTOR_AREA,
+  PRINTER_MODELS,
   type UserRow,
 } from "./mock-store";
 import type {
@@ -50,6 +51,7 @@ import type {
   OwnerOnboarding,
   OwnerProfile,
   OwnerSummary,
+  PrinterModel,
   ReadyOnOption,
   Request,
   TravelRange,
@@ -694,7 +696,9 @@ export async function getOwnerProfile(): Promise<OwnerProfile> {
   return {
     ...ownerSummary(o.userId),
     acceptingJobs: o.acceptingJobs,
+    emailAlerts: o.emailAlerts,
     postalCode: o.postalCode ?? "",
+    savedPostalCode: userRow(o.userId).postalCode,
     buildVolumeMm: o.buildVolumeMm ?? [0, 0, 0],
     stock: o.stock.map((s) => ({
       material: s.material,
@@ -717,6 +721,12 @@ function onboarding(o: OwnerRow): OwnerOnboarding {
     canGoLive: doneCount === 3,
     acceptingJobs: o.acceptingJobs,
   };
+}
+
+/** Printers to choose from in setup, each with its build volume. */
+export async function getPrinterModels(): Promise<PrinterModel[]> {
+  await connection();
+  return PRINTER_MODELS;
 }
 
 export async function getOnboarding(): Promise<OwnerOnboarding> {
@@ -1382,6 +1392,11 @@ export async function setAcceptingJobs(on: boolean): Promise<ActionResult> {
       "Finish your printer, filament and pickup area first.",
     );
   owner.acceptingJobs = on;
+  return ok;
+}
+
+export async function setEmailAlerts(on: boolean): Promise<ActionResult> {
+  ownerRow(CURRENT_OWNER_ID).emailAlerts = on;
   return ok;
 }
 

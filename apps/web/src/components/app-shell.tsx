@@ -125,7 +125,7 @@ function ModeToggle({ side }: { side: Side }) {
       }}
     >
       <Segment.Item id="customer">Customer</Segment.Item>
-      <Segment.Item id="owner">Owner</Segment.Item>
+      <Segment.Item id="owner">Maker</Segment.Item>
     </Segment>
   );
 }

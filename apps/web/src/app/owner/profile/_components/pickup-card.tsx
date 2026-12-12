@@ -96,7 +96,7 @@ export function PickupCard({
               ))}
             </ListBox>
           </Select.Popover>
-          <Description>Shown to customers choosing an owner</Description>
+          <Description>Shown to customers choosing a maker</Description>
         </Select>
         <TextField
           fullWidth
