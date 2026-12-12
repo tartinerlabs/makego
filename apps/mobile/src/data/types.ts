@@ -118,8 +118,6 @@ export type Order = {
   round?: number;
   /** Makers asked in earlier rounds, hidden when choosing makers again. */
   askedBefore?: Owner[];
-  /** Nearby owners who can't print every line of this order, with the reason. */
-  ineligible?: { ownerId: string; reason: string }[];
   /** Most owners the customer can choose when choosing again. */
   maxOwners?: number;
   collectedAt?: string;

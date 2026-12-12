@@ -97,6 +97,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: trpc.orders.pathKey() });
   const sendOrder = useMutation(trpc.orders.send.mutationOptions());
+  const chooseAgain = useMutation(trpc.orders.chooseAgain.mutationOptions());
   const cancelOrder = useMutation(trpc.orders.cancel.mutationOptions());
   const collectOrder = useMutation(
     trpc.orders.confirmCollected.mutationOptions(),
@@ -123,8 +124,10 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       orThrow(await collectOrder.mutateAsync({ id: orderId }));
       await refresh();
     },
-    resend: () =>
-      Promise.reject(new Error("Choosing makers again is coming soon")),
+    resend: async (orderId, ownerIds) => {
+      orThrow(await chooseAgain.mutateAsync({ id: orderId, ownerIds }));
+      await refresh();
+    },
     markRead: () => {
       refresh();
     },
