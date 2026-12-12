@@ -2,12 +2,14 @@ import "@mobile/global.css";
 
 import { GeistMono_400Regular, useFonts } from "@expo-google-fonts/geist-mono";
 import { CartProvider, OrdersProvider } from "@mobile/data/store";
+import { makeTRPCClient, TRPCProvider } from "@mobile/lib/trpc";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ObserveRoot, useObserve } from "expo-observe";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { HeroUINativeProvider } from "heroui-native";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Uniwind } from "uniwind";
 
@@ -20,6 +22,8 @@ function RootLayout() {
   // Text uses the system font; Geist Mono is only for order and pickup codes.
   const [fontsLoaded] = useFonts({ GeistMono_400Regular });
   const { markInteractive } = useObserve();
+  const [queryClient] = useState(() => new QueryClient());
+  const [trpcClient] = useState(makeTRPCClient);
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -31,32 +35,39 @@ function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <HeroUINativeProvider>
-        <CartProvider>
-          <OrdersProvider>
-            <StatusBar style="dark" />
-            <Stack>
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen
-                name="shared"
-                options={{
-                  presentation: "formSheet",
-                  headerShown: false,
-                  sheetAllowedDetents: [0.6],
-                }}
-              />
-              <Stack.Screen
-                name="add-to-cart/[modelId]"
-                options={{ presentation: "modal", title: "Add to cart" }}
-              />
-              <Stack.Screen
-                name="profile"
-                options={{ presentation: "modal", title: "Profile" }}
-              />
-            </Stack>
-          </OrdersProvider>
-        </CartProvider>
-      </HeroUINativeProvider>
+      <QueryClientProvider client={queryClient}>
+        <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+          <HeroUINativeProvider>
+            <CartProvider>
+              <OrdersProvider>
+                <StatusBar style="dark" />
+                <Stack>
+                  <Stack.Screen
+                    name="(tabs)"
+                    options={{ headerShown: false }}
+                  />
+                  <Stack.Screen
+                    name="shared"
+                    options={{
+                      presentation: "formSheet",
+                      headerShown: false,
+                      sheetAllowedDetents: [0.6],
+                    }}
+                  />
+                  <Stack.Screen
+                    name="add-to-cart/[modelId]"
+                    options={{ presentation: "modal", title: "Add to cart" }}
+                  />
+                  <Stack.Screen
+                    name="profile"
+                    options={{ presentation: "modal", title: "Profile" }}
+                  />
+                </Stack>
+              </OrdersProvider>
+            </CartProvider>
+          </HeroUINativeProvider>
+        </TRPCProvider>
+      </QueryClientProvider>
     </GestureHandlerRootView>
   );
 }
