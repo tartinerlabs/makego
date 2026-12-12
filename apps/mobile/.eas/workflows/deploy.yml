@@ -1,7 +1,7 @@
 
 # Deploy to production
 #
-# Builds and submits to the App Store (iOS only), or sends an over-the-air update when there are no native changes.
+# Builds and submits to the app stores, or sends an over-the-air update when there are no native changes.
 # Learn more: https://docs.expo.dev/eas/workflows/examples/deploy-to-production/
 #
 # Created by EAS CLI v28.2.0
@@ -17,6 +17,15 @@ jobs:
   fingerprint:
     name: Fingerprint
     type: fingerprint
+  # Android is descoped for now (no Google Play). Uncomment to deploy Android again.
+  # get_android_build:
+  #   name: Check for existing android build
+  #   needs:
+  #     - fingerprint
+  #   type: get-build
+  #   params:
+  #     fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+  #     profile: production
   get_ios_build:
     name: Check for existing ios build
     needs:
@@ -25,6 +34,15 @@ jobs:
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       profile: production
+  # build_android:
+  #   name: Build Android
+  #   needs:
+  #     - get_android_build
+  #   if: ${{ !needs.get_android_build.outputs.build_id }}
+  #   type: build
+  #   params:
+  #     platform: android
+  #     profile: production
   build_ios:
     name: Build iOS
     needs:
@@ -34,6 +52,13 @@ jobs:
     params:
       platform: ios
       profile: production
+  # submit_android_build:
+  #   name: Submit Android Build
+  #   needs:
+  #     - build_android
+  #   type: submit
+  #   params:
+  #     build_id: ${{ needs.build_android.outputs.build_id }}
   submit_ios_build:
     name: Submit iOS Build
     needs:
@@ -41,6 +66,15 @@ jobs:
     type: submit
     params:
       build_id: ${{ needs.build_ios.outputs.build_id }}
+  # publish_android_update:
+  #   name: Publish Android update
+  #   needs:
+  #     - get_android_build
+  #   if: ${{ needs.get_android_build.outputs.build_id }}
+  #   type: update
+  #   params:
+  #     branch: production
+  #     platform: android
   publish_ios_update:
     name: Publish iOS update
     needs:
