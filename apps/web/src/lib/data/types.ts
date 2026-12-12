@@ -302,6 +302,17 @@ export type ChatMessage = {
   at: string;
 };
 
+/** The customer's chat with the order's maker. */
+export type OrderChat = {
+  orderId: string;
+  state: ChatState;
+  messages: ChatMessage[];
+  /** The first maker message the customer hadn't read before opening the chat. */
+  firstUnreadId?: string;
+  /** When the chat will be (or was) deleted (ISO). */
+  deletesOn?: string;
+};
+
 export type JobChat = {
   jobId: string;
   state: ChatState;

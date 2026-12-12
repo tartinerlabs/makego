@@ -1,7 +1,13 @@
-import { linePhotos, MAX_OWNERS_AGAIN, models } from "@mobile/data/mock";
-import type { Material, Order, Owner } from "@mobile/data/types";
+import {
+  chatPhotos,
+  linePhotos,
+  MAX_OWNERS_AGAIN,
+  models,
+} from "@mobile/data/mock";
+import type { ChatMessage, Material, Order, Owner } from "@mobile/data/types";
 import type {
   Order as ApiOrder,
+  OrderChat as ApiOrderChat,
   OrderStatus as ApiStatus,
   Maker,
 } from "@web/lib/data/types";
@@ -45,7 +51,7 @@ const weekdayDayTime = (iso: string) => `${weekdayDay(iso)}, ${time(iso)}`;
 /** "9 Dec, 06:40" */
 const dayTime = (iso: string) => `${day(iso)}, ${time(iso)}`;
 /** "7 Dec 10:12", for chat messages. */
-export const messageTime = (iso: string) => `${day(iso)} ${time(iso)}`;
+const messageTime = (iso: string) => `${day(iso)} ${time(iso)}`;
 
 const isToday = (iso: string) =>
   day(iso) === day(new Date().toISOString()) &&
@@ -279,4 +285,25 @@ export function toAppOrder(order: ApiOrder): Order | null {
     unread: order.chat?.unread || undefined,
     summary: summary(order, lines, candidates?.length ?? 0, releasedBy),
   };
+}
+
+/** The chat's messages, with a divider before the first unread one. */
+export function toChatMessages(chat: ApiOrderChat): ChatMessage[] {
+  const start = chat.messages.findIndex((m) => m.id === chat.firstUnreadId);
+  const unread =
+    start < 0
+      ? 0
+      : chat.messages.slice(start).filter((m) => m.kind === "theirs").length;
+  return chat.messages.flatMap((m) => {
+    const message: ChatMessage = {
+      id: m.id,
+      kind: m.kind,
+      text: m.text,
+      time: m.kind === "system" ? undefined : messageTime(m.at),
+      photo: m.photo ? chatPhotos[m.photo] : undefined,
+    };
+    return m.id === chat.firstUnreadId
+      ? [{ id: "divider", kind: "divider", text: `${unread} new` }, message]
+      : [message];
+  });
 }

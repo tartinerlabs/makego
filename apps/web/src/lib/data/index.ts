@@ -40,6 +40,7 @@ import type {
   NewOrderInput,
   NewRequestLine,
   Order,
+  OrderChat,
   OrderChatSummary,
   OrderLine,
   OrderOptions,
@@ -309,6 +310,64 @@ export async function listMyOrders(): Promise<Order[]> {
     .filter((o) => o.customerId === CURRENT_CUSTOMER_ID)
     .sort(byUpdated)
     .map(toOrder);
+}
+
+/** The order's chat. Opening it marks the maker's messages as read. */
+export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
+  await connection();
+  const row = myOrderRow(id);
+  if (!row) return null;
+  const chat = customerChatRow(row);
+  const { state, deletesOn } = customerChatInfo(row, chat);
+  if (!chat || state === "deleted")
+    return { orderId: id, state: "deleted", messages: [], deletesOn };
+  const firstUnreadId = chat.messages.find(
+    (m) =>
+      isFromOwner(m.authorId) &&
+      (!chat.customerLastReadAt || m.at > chat.customerLastReadAt),
+  )?.id;
+  chat.customerLastReadAt = nowIso();
+  return {
+    orderId: id,
+    state,
+    deletesOn,
+    firstUnreadId,
+    messages: chat.messages.map((m) => ({
+      id: m.id,
+      kind:
+        m.authorId === "system"
+          ? "system"
+          : m.authorId === CURRENT_CUSTOMER_ID
+            ? "mine"
+            : "theirs",
+      text: m.text,
+      photo: m.photo,
+      at: m.at,
+    })),
+  };
+}
+
+/** Sends a message to the order's maker. */
+export async function sendOrderMessage(
+  id: string,
+  text: string,
+): Promise<ActionResult> {
+  const row = myOrderRow(id);
+  if (!row) return fail("not_found", "Order not found.");
+  const chat = customerChatRow(row);
+  const { state } = customerChatInfo(row, chat);
+  if (!chat || state === "read_only" || state === "deleted")
+    return fail("read_only", "Messages are closed for this order.");
+  if (!text.trim()) return fail("invalid_input", "Write a message.");
+  const at = nowIso();
+  chat.messages.push({
+    id: `m${chat.messages.length + 1}`,
+    authorId: CURRENT_CUSTOMER_ID,
+    text: text.trim(),
+    at,
+  });
+  chat.customerLastReadAt = at;
+  return ok;
 }
 
 export async function getMyOrder(id: string): Promise<Order | null> {

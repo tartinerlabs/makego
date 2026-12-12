@@ -1,6 +1,9 @@
 import { Host, TextInput, useNativeState } from "@expo/ui";
 import { statusLabel } from "@mobile/data/mock";
+import { toChatMessages } from "@mobile/data/orders";
 import { useOrders } from "@mobile/data/store";
+import { useTRPC } from "@mobile/lib/trpc";
+import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -46,23 +49,35 @@ export default function OrderChatScreen() {
   const chat = order?.chat;
   const owner = order?.owner;
 
-  // Remember where the unread messages started, so the divider stays visible
-  // after markRead drops it from the store.
-  const [divider] = useState(() => {
-    const messages = chat?.messages ?? [];
-    const index = messages.findIndex((m) => m.kind === "divider");
-    return index >= 0 && messages[index + 1]
-      ? { text: messages[index].text, beforeId: messages[index + 1].id }
-      : null;
+  // Opening the chat marks the maker's messages as read on the server.
+  const trpc = useTRPC();
+  const chatQuery = useQuery({
+    ...trpc.orders.chat.queryOptions({ id: orderId }),
+    enabled: !!chat && chat.state !== "deleted",
   });
+  const messages = chatQuery.data ? toChatMessages(chatQuery.data) : [];
 
-  const needsRead =
-    (order?.unread ?? 0) > 0 ||
-    (chat?.messages.some((m) => m.kind === "divider") ?? false);
+  // Remember where the unread messages started, so the divider stays visible
+  // after the chat is refetched as read.
+  const [divider, setDivider] = useState<
+    { text?: string; beforeId: string } | null | undefined
+  >();
+  if (divider === undefined && chatQuery.data) {
+    const index = messages.findIndex((m) => m.kind === "divider");
+    setDivider(
+      index >= 0 && messages[index + 1]
+        ? { text: messages[index].text, beforeId: messages[index + 1].id }
+        : null,
+    );
+  }
 
+  // Refresh the order list once, so its unread count clears.
+  const marked = useRef(false);
   useEffect(() => {
-    if (needsRead) markRead(orderId);
-  }, [needsRead, markRead, orderId]);
+    if (!chatQuery.isSuccess || marked.current) return;
+    marked.current = true;
+    markRead(orderId);
+  }, [chatQuery.isSuccess, markRead, orderId]);
 
   useEffect(() => {
     const show = Keyboard.addListener(
@@ -177,8 +192,11 @@ export default function OrderChatScreen() {
   const send = () => {
     const text = draft.get().trim();
     if (!text) return;
-    sendMessage(order.id, text);
     draft.set("");
+    sendMessage(order.id, text).catch((error: Error) => {
+      draft.set(text);
+      toast.show({ label: error.message });
+    });
   };
 
   return (
@@ -229,7 +247,7 @@ export default function OrderChatScreen() {
               days after pickup.
             </Typography.Paragraph>
           )}
-          {chat.messages.map((m) => {
+          {messages.map((m) => {
             const dividerRow =
               divider && divider.beforeId === m.id ? (
                 <View

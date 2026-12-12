@@ -76,6 +76,15 @@ export const appRouter = router({
       .input(orderId)
       .query(({ input }) => data.getMyOrder(input.id)),
 
+    /** The chat with the order's maker. Opening it marks their messages read. */
+    chat: protectedProcedure
+      .input(orderId)
+      .query(({ input }) => data.getMyOrderChat(input.id)),
+
+    sendMessage: protectedProcedure
+      .input(orderId.extend({ text: z.string().trim().min(1).max(2000) }))
+      .mutation(({ input }) => data.sendOrderMessage(input.id, input.text)),
+
     create: protectedProcedure
       .input(newOrder)
       .mutation(({ input }) => data.createOrder(input)),

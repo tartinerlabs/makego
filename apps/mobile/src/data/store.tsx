@@ -99,6 +99,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const sendOrder = useMutation(trpc.orders.send.mutationOptions());
   const chooseAgain = useMutation(trpc.orders.chooseAgain.mutationOptions());
   const cancelOrder = useMutation(trpc.orders.cancel.mutationOptions());
+  const postMessage = useMutation(trpc.orders.sendMessage.mutationOptions());
   const collectOrder = useMutation(
     trpc.orders.confirmCollected.mutationOptions(),
   );
@@ -131,7 +132,10 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     markRead: () => {
       refresh();
     },
-    sendMessage: () => Promise.reject(new Error("Messages are coming soon")),
+    sendMessage: async (orderId, text) => {
+      orThrow(await postMessage.mutateAsync({ id: orderId, text }));
+      await refresh();
+    },
     reorder: (orderId) => {
       const order = orders.find((o) => o.id === orderId);
       let added = 0;
