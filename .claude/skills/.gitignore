@@ -1,3 +1,8 @@
 # pnpm
+/client-setup
 /drizzle
+/links
+/react-query-setup
+/server-setup
+/superjson
 # pnpm end

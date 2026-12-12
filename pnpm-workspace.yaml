@@ -12,7 +12,18 @@ allowBuilds:
   heroui-native-pro: true
 
 permissions:
+  "@trpc/client":
+    skills: [client-setup, links, superjson]
+  "@trpc/server":
+    skills: [server-setup]
+  "@trpc/tanstack-react-query":
+    skills: [react-query-setup]
   drizzle-kit:
     skills: true
 
 savePrefix: ""
+
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
