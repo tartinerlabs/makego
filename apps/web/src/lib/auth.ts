@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { expo } from "@better-auth/expo";
 import { db } from "@web/db";
 import * as schema from "@web/db/schema/auth";
 import { betterAuth } from "better-auth";
@@ -7,8 +8,9 @@ import { oAuthProxy } from "better-auth/plugins";
 
 export const auth = betterAuth({
   // One allowlist for every host the app runs on. BETTER_AUTH_URL holds the
-  // production URL; oAuthProxy uses it so previews and local logins go
-  // through production's Google callback.
+  // production URL; oAuthProxy uses it so web previews and local logins go
+  // through production's Google callback. The Expo app skips the proxy, so
+  // it logs in against production directly.
   baseURL: {
     allowedHosts: [
       new URL(process.env.BETTER_AUTH_URL as string).host,
@@ -30,7 +32,13 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     },
   },
+  // The Expo app's scheme, so its sign-in can redirect back into the app.
+  trustedOrigins: [
+    "mobile://",
+    ...(process.env.NODE_ENV === "development" ? ["exp://", "exp://**"] : []),
+  ],
   plugins: [
+    expo(),
     oAuthProxy({
       productionURL: process.env.BETTER_AUTH_URL,
       secret: process.env.OAUTH_PROXY_SECRET,
