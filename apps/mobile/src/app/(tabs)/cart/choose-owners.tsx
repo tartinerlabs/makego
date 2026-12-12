@@ -264,7 +264,7 @@ export default function ChooseOwnersScreen() {
     ? owners.find((o) => o.name.startsWith(`${order.releasedBy} `))?.id
     : undefined;
   const hidden = new Set([
-    ...(order?.askedBefore ?? []),
+    ...(order?.askedBefore ?? []).map((asked) => asked.id),
     ...(releaserId ? [releaserId] : []),
   ]);
   const ineligible = order?.ineligible ?? [];
@@ -281,10 +281,7 @@ export default function ChooseOwnersScreen() {
     return owner && !hidden.has(owner.id) ? [{ owner, reason }] : [];
   });
   const askedNames = joinNames(
-    (order?.askedBefore ?? []).flatMap((id) => {
-      const owner = owners.find((o) => o.id === id);
-      return owner ? [firstName(owner.name)] : [];
-    }),
+    (order?.askedBefore ?? []).map((asked) => firstName(asked.name)),
   );
 
   const count = chosen.length;

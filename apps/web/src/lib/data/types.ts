@@ -55,6 +55,34 @@ export type OwnerSummary = Person & {
   printsDone: number;
 };
 
+/** An owner as a nearby customer sees them, before or while choosing them. */
+export type Maker = OwnerSummary & {
+  /** Distance between the customer and this owner. */
+  distanceKm: number;
+  /**
+   * The owner's planning area anchor plus a fixed offset, for a map circle.
+   * Never their address.
+   */
+  areaCenter: { latitude: number; longitude: number };
+};
+
+/** An owner a request went to, as the customer sees them. */
+export type Candidate = {
+  maker: Maker;
+  state: "waiting" | "declined" | "accepted" | "cleared" | "expired";
+  /** The owner's reason, when they declined. */
+  note?: string;
+};
+
+/** The customer's side of an order's chat, without the messages. */
+export type OrderChatSummary = {
+  state: ChatState;
+  /** Owner messages the customer hasn't read. */
+  unread: number;
+  /** When the chat will be (or was) deleted (ISO). */
+  deletesOn?: string;
+};
+
 /** An uploaded model file (customer /orders harness). */
 export type ModelFile = {
   name: string;
@@ -133,12 +161,27 @@ export type Order = OrderTotals & {
   expectedReadyOn?: string;
   /** From acceptance on: the owner's postal code; the window once Ready. */
   pickup?: { postalCode: string; window?: string };
-  /** Shown to the customer while Ready; the owner types it in at handover. */
+  /** Shown to the customer from acceptance on; the owner types it in at handover. */
   collectionCode?: string;
   /** When the owner confirmed handover; the customer then confirms collection. */
   handedOverAt?: string;
   /** Last time an owner released this order. */
   release?: Release;
+  /** Request round, starting at 1. Goes up each time the customer chooses again. */
+  round: number;
+  /** Owners the current round went to. */
+  candidates: Candidate[];
+  /** Owners asked or released in earlier rounds. They can't be asked again. */
+  askedBefore: Maker[];
+  sentAt?: string;
+  expiresAt?: string;
+  acceptedAt?: string;
+  printingAt?: string;
+  readyAt?: string;
+  collectedAt?: string;
+  cancelledAt?: string;
+  /** The chat with the current owner, or the last one who released it. */
+  chat?: OrderChatSummary;
 };
 
 /** A day the owner can say an order will be ready, when accepting. */

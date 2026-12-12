@@ -17,7 +17,7 @@ import {
 } from "heroui-native";
 import { Badge, EmptyState } from "heroui-native-pro";
 import { Fragment } from "react";
-import { ScrollView, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 
 /** Orders waiting on the customer: collect, or choose makers again. */
 const needsYouStatuses: Order["status"][] = ["ready", "expired", "released"];
@@ -158,10 +158,58 @@ function OrderList({ orders, label }: { orders: Order[]; label: string }) {
 }
 
 export default function OrdersScreen() {
-  const { orders } = useOrders();
+  const { orders, isPending, error, refetch } = useOrders();
   const mutedColor = useThemeColor("muted");
   const accentColor = useThemeColor("accent");
   const router = useRouter();
+
+  if (isPending) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background">
+        <ActivityIndicator accessibilityLabel="Loading orders" />
+      </View>
+    );
+  }
+
+  if (error) {
+    const loggedOut = error.code === "UNAUTHORIZED";
+    return (
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="bg-background"
+        contentContainerClassName="flex-grow justify-center p-4"
+      >
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <SymbolView
+                name={loggedOut ? "person.crop.circle" : "wifi.exclamationmark"}
+                size={26}
+                tintColor={mutedColor}
+              />
+            </EmptyState.Media>
+            <EmptyState.Title>
+              {loggedOut ? "Log in to see your orders" : "Couldn't load orders"}
+            </EmptyState.Title>
+            <EmptyState.Description>
+              {loggedOut
+                ? "Your orders and chats with makers are kept with your account."
+                : "Check your connection and try again."}
+            </EmptyState.Description>
+          </EmptyState.Header>
+          <EmptyState.Content>
+            <Host matchContents seedColor={accentColor}>
+              <Button
+                variant="filled"
+                label={loggedOut ? "Log in" : "Try again"}
+                onPress={loggedOut ? () => router.push("/profile") : refetch}
+              />
+            </Host>
+          </EmptyState.Content>
+        </EmptyState>
+      </ScrollView>
+    );
+  }
 
   if (orders.length === 0) {
     return (

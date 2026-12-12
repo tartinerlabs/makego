@@ -95,6 +95,8 @@ export type OwnerRow = {
   printsDone: number;
   acceptingJobs: boolean;
   stock: { material: MaterialId; spools: number; colourIds: string[] }[];
+  /** Planning area anchor plus a fixed offset, for the customer's map. Never an address. */
+  areaCenter?: { latitude: number; longitude: number };
 };
 
 export type LineRow = {
@@ -178,6 +180,7 @@ export type ChatRow = {
   ownerId: string;
   messages: ChatMessageRow[];
   ownerLastReadAt?: string;
+  customerLastReadAt?: string;
   /** When the chat turned read-only (release or cancel). */
   closedAt?: string;
   disputeOpen: boolean;
@@ -280,6 +283,7 @@ const stock = (
 const owners: OwnerRow[] = [
   {
     userId: "u_junhao",
+    areaCenter: { latitude: 1.358, longitude: 103.951 },
     area: "Tampines",
     postalCode: "521123",
     printer: "Bambu Lab P1S",
@@ -294,6 +298,7 @@ const owners: OwnerRow[] = [
   },
   {
     userId: "u_siti",
+    areaCenter: { latitude: 1.327, longitude: 103.934 },
     area: "Bedok",
     postalCode: "460512",
     printer: "Prusa MK4",
@@ -308,6 +313,7 @@ const owners: OwnerRow[] = [
   },
   {
     userId: "u_marcus",
+    areaCenter: { latitude: 1.368, longitude: 103.946 },
     area: "Pasir Ris",
     postalCode: "519610",
     printer: "Creality K1",
@@ -322,6 +328,7 @@ const owners: OwnerRow[] = [
   },
   {
     userId: "u_daniel",
+    areaCenter: { latitude: 1.3392, longitude: 103.96 },
     area: "Simei",
     postalCode: "529501",
     printer: "Creality K1",
@@ -332,6 +339,7 @@ const owners: OwnerRow[] = [
   },
   {
     userId: "u_priya",
+    areaCenter: { latitude: 1.3412, longitude: 103.957 },
     area: "Simei",
     postalCode: "529340",
     printer: "Prusa MK4",
@@ -1100,6 +1108,7 @@ const chats: ChatRow[] = [
     ownerId: "u_junhao",
     disputeOpen: false,
     ownerLastReadAt: "2026-12-09T09:30:00+08:00",
+    customerLastReadAt: "2026-12-09T09:30:00+08:00",
     messages: [
       sys(
         "m1",
@@ -1284,6 +1293,7 @@ const chats: ChatRow[] = [
     disputeOpen: false,
     closedAt: "2026-12-09T11:20:00+08:00",
     ownerLastReadAt: "2026-12-09T11:20:00+08:00",
+    customerLastReadAt: "2026-12-09T11:20:00+08:00",
     messages: [
       sys(
         "m1",
@@ -1316,6 +1326,126 @@ const chats: ChatRow[] = [
       ),
     ],
   },
+  // ---------- Ru Chern's chats with Siti (match the mobile app) ----------
+  {
+    orderId: "MG-1038",
+    ownerId: "u_siti",
+    disputeOpen: false,
+    ownerLastReadAt: "2026-12-08T20:33:00+08:00",
+    customerLastReadAt: "2026-12-08T09:00:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Siti accepted your request · 5 Dec",
+        "2026-12-05T12:55:00+08:00",
+      ),
+      {
+        id: "m2",
+        authorId: "u_siti",
+        text: "Hi Ru Chern, I can print all three. For the knob, is the hole round or D-shaped?",
+        at: "2026-12-05T13:02:00+08:00",
+      },
+      {
+        id: "m3",
+        authorId: "u_ruchern",
+        photo: "knob-shaft",
+        text: "D-shaped. About 6 mm across, 4.5 mm on the flat side.",
+        at: "2026-12-05T13:10:00+08:00",
+      },
+      {
+        id: "m4",
+        authorId: "u_siti",
+        text: "Thanks. I will print a test ring first to check the fit.",
+        at: "2026-12-05T13:14:00+08:00",
+      },
+      sys("m5", "Printing started · 8 Dec", "2026-12-08T09:00:00+08:00"),
+      {
+        id: "m6",
+        authorId: "u_siti",
+        photo: "test-ring",
+        text: "Done. The test ring is snug on a 6 mm shaft, so the knob should fit.",
+        at: "2026-12-08T20:31:00+08:00",
+      },
+      {
+        id: "m7",
+        authorId: "u_siti",
+        text: "The 4 cable clips and 2 caddy hooks are done too. All 7 pieces are in one bag.",
+        at: "2026-12-08T20:32:00+08:00",
+      },
+      sys(
+        "m8",
+        "Ready to collect · Tue 9 Dec, 6–9 pm",
+        "2026-12-08T20:32:30+08:00",
+      ),
+      {
+        id: "m9",
+        authorId: "u_siti",
+        text: "Meet at the lift lobby of my block? Message me when you are near and I will come down.",
+        at: "2026-12-08T20:33:00+08:00",
+      },
+    ],
+  },
+  {
+    orderId: "MG-1029",
+    ownerId: "u_siti",
+    disputeOpen: false,
+    ownerLastReadAt: "2026-12-10T19:05:00+08:00",
+    customerLastReadAt: "2026-12-10T19:05:00+08:00",
+    messages: [
+      sys(
+        "m1",
+        "Ready to collect · Tue 9 Dec, 6–9 pm",
+        "2026-12-09T10:00:00+08:00",
+      ),
+      {
+        id: "m2",
+        authorId: "u_ruchern",
+        text: "Sorry, I could not make it yesterday. Is 6:30 pm today okay?",
+        at: "2026-12-10T09:15:00+08:00",
+      },
+      {
+        id: "m3",
+        authorId: "u_siti",
+        text: "Sure. Same place, the lift lobby.",
+        at: "2026-12-10T09:40:00+08:00",
+      },
+      {
+        id: "m4",
+        authorId: "u_ruchern",
+        text: "I am at the lift lobby now.",
+        at: "2026-12-10T18:38:00+08:00",
+      },
+      sys(
+        "m5",
+        "Siti handed over all 7 pieces · 10 Dec 18:42",
+        "2026-12-10T18:42:00+08:00",
+      ),
+      sys(
+        "m6",
+        "You marked the order collected · 10 Dec 18:45",
+        "2026-12-10T18:45:00+08:00",
+      ),
+      {
+        id: "m7",
+        authorId: "u_ruchern",
+        text: "The hook fits perfectly and the planters look great. Thanks, Siti!",
+        at: "2026-12-10T19:02:00+08:00",
+      },
+      {
+        id: "m8",
+        authorId: "u_siti",
+        text: "Glad it worked. Enjoy the planters!",
+        at: "2026-12-10T19:05:00+08:00",
+      },
+    ],
+  },
+  {
+    orderId: "MG-1021",
+    ownerId: "u_siti",
+    disputeOpen: false,
+    deletedOn: "2026-12-05T17:20:00+08:00",
+    messages: [],
+  },
 ];
 
 type Store = {
@@ -1325,13 +1455,13 @@ type Store = {
   chats: ChatRow[];
 };
 
-const globalStore = globalThis as unknown as { __makegoMockV2?: Store };
+const globalStore = globalThis as unknown as { __makegoMockV3?: Store };
 
-globalStore.__makegoMockV2 ??= structuredClone({
+globalStore.__makegoMockV3 ??= structuredClone({
   users,
   owners,
   orders,
   chats,
 });
 
-export const db: Store = globalStore.__makegoMockV2;
+export const db: Store = globalStore.__makegoMockV3;

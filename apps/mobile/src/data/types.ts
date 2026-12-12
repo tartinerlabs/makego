@@ -80,8 +80,11 @@ export type ChatMessage = {
 
 export type OrderChat = {
   messages: ChatMessage[];
-  /** "ending" after collection, until the chat is deleted. */
-  state: "open" | "ending" | "deleted";
+  /**
+   * "ending" after collection, until the chat is deleted. "read_only" after a
+   * release or cancel.
+   */
+  state: "open" | "ending" | "read_only" | "deleted";
   deletesOn?: string;
   daysLeft?: number;
   deletedOn?: string;
@@ -97,23 +100,24 @@ export type Order = {
   minutes: number;
   /** Makers the request went to, while it is still a request. */
   candidates?: {
-    ownerId: string;
+    owner: Owner;
     state: "waiting" | "declined";
     note?: string;
   }[];
   sentAt?: string;
   expiresIn?: string;
   expiresAt?: string;
-  owner?: Owner & { postalCode: string };
-  pickup?: { window: string; collectionCode: string };
+  owner?: Owner & { postalCode?: string };
+  /** From acceptance: the pickup code, plus the window once it is ready. */
+  pickup?: { window?: string; collectionCode?: string };
   releasedBy?: string;
   releaseReason?: string;
   releasedAt?: string;
   expiredAt?: string;
   /** Request round, starting at 1. Goes up each time owners are chosen again. */
   round?: number;
-  /** Owner ids asked in earlier rounds, hidden when choosing owners again. */
-  askedBefore?: string[];
+  /** Makers asked in earlier rounds, hidden when choosing makers again. */
+  askedBefore?: Owner[];
   /** Nearby owners who can't print every line of this order, with the reason. */
   ineligible?: { ownerId: string; reason: string }[];
   /** Most owners the customer can choose when choosing again. */

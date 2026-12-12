@@ -1,9 +1,8 @@
-import {
-  CHOOSE_AGAIN_STEP,
-  colours,
-  orders as initialOrders,
-} from "@mobile/data/mock";
+import { colours } from "@mobile/data/mock";
+import { toAppOrder } from "@mobile/data/orders";
 import type { CartLine, Order } from "@mobile/data/types";
+import { useTRPC } from "@mobile/lib/trpc";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, use, useState } from "react";
 
 // In-memory cart so the mock flow is clickable. Replaced by the API later.
@@ -58,94 +57,68 @@ export function useCart() {
   return store;
 }
 
-// In-memory orders so chat and choosing owners again are clickable.
+// Orders come from the API (apps/web). Actions reject with a message to show.
 
 type OrdersStore = {
   orders: Order[];
-  /** Removes the order. */
-  cancel: (orderId: string) => void;
+  /** True until the first load finishes. */
+  isPending: boolean;
+  /** Set when loading failed; "UNAUTHORIZED" when no one is logged in. */
+  error?: { code?: string; message: string };
+  refetch: () => void;
+  cancel: (orderId: string) => Promise<void>;
+  /** The customer confirms they collected every piece. */
+  confirmCollected: (orderId: string) => Promise<void>;
   /** Sends an expired or released order to new makers (next round). */
-  resend: (orderId: string, ownerIds: string[]) => void;
-  /** Clears the unread count and the "new" divider in the chat. */
+  resend: (orderId: string, ownerIds: string[]) => Promise<void>;
+  /** Refreshes unread counts after the chat was opened. */
   markRead: (orderId: string) => void;
-  sendMessage: (orderId: string, text: string) => void;
+  sendMessage: (orderId: string, text: string) => Promise<void>;
   /** Adds every line that came from a saved model back to the cart. Returns how many were added. */
   reorder: (orderId: string) => number;
 };
 
 const OrdersContext = createContext<OrdersStore | null>(null);
 
-const plural = (count: number, word: string) =>
-  `${count} ${word}${count === 1 ? "" : "s"}`;
+/** Mutations return a result instead of throwing; turn failures into errors. */
+const orThrow = (result: { ok: true } | { ok: false; error: string }) => {
+  if (!result.ok) throw new Error(result.error);
+};
 
 export function OrdersProvider({ children }: { children: ReactNode }) {
-  const [orders, setOrders] = useState(initialOrders);
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const cart = useCart();
-
-  const update = (orderId: string, change: (order: Order) => Order) =>
-    setOrders((current) =>
-      current.map((order) => (order.id === orderId ? change(order) : order)),
-    );
+  const list = useQuery(trpc.orders.list.queryOptions());
+  const orders = (list.data ?? []).flatMap((o) => toAppOrder(o) ?? []);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: trpc.orders.pathKey() });
+  const cancelOrder = useMutation(trpc.orders.cancel.mutationOptions());
+  const collectOrder = useMutation(
+    trpc.orders.confirmCollected.mutationOptions(),
+  );
 
   const store: OrdersStore = {
     orders,
-    cancel: (orderId) =>
-      setOrders((current) => current.filter((order) => order.id !== orderId)),
-    resend: (orderId, ownerIds) =>
-      update(orderId, (order) => {
-        const pieces = order.lines.reduce((sum, line) => sum + line.qty, 0);
-        return {
-          ...order,
-          status: "requested",
-          round: (order.round ?? 1) + 1,
-          candidates: ownerIds.map((ownerId) => ({
-            ownerId,
-            state: "waiting",
-          })),
-          askedBefore: [...(order.askedBefore ?? []), ...ownerIds],
-          sentAt: "today at 14:10",
-          expiresIn: "24 h",
-          expiresAt: "Thu 11 Dec, 14:10",
-          summary: `${plural(order.lines.length, "model")} · ${plural(pieces, "piece")} · Sent to ${plural(ownerIds.length, "maker")} · 24 h left`,
-          timeline: order.timeline.map((step) =>
-            step.label === CHOOSE_AGAIN_STEP
-              ? { label: "Sent to new makers", date: "10 Dec, 14:10" }
-              : step,
-          ),
-        };
-      }),
-    markRead: (orderId) =>
-      update(orderId, (order) => ({
-        ...order,
-        unread: 0,
-        chat: order.chat && {
-          ...order.chat,
-          messages: order.chat.messages.filter((m) => m.kind !== "divider"),
-        },
-      })),
-    sendMessage: (orderId, text) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-      update(orderId, (order) =>
-        order.chat && order.chat.state !== "deleted"
-          ? {
-              ...order,
-              chat: {
-                ...order.chat,
-                messages: [
-                  ...order.chat.messages,
-                  {
-                    id: `m${Date.now()}`,
-                    kind: "mine",
-                    text: trimmed,
-                    time: "Now",
-                  },
-                ],
-              },
-            }
-          : order,
-      );
+    isPending: list.isPending,
+    error: list.error
+      ? { code: list.error.data?.code, message: list.error.message }
+      : undefined,
+    refetch: () => list.refetch(),
+    cancel: async (orderId) => {
+      orThrow(await cancelOrder.mutateAsync({ id: orderId }));
+      await refresh();
     },
+    confirmCollected: async (orderId) => {
+      orThrow(await collectOrder.mutateAsync({ id: orderId }));
+      await refresh();
+    },
+    resend: () =>
+      Promise.reject(new Error("Choosing makers again is coming soon")),
+    markRead: () => {
+      refresh();
+    },
+    sendMessage: () => Promise.reject(new Error("Messages are coming soon")),
     reorder: (orderId) => {
       const order = orders.find((o) => o.id === orderId);
       let added = 0;

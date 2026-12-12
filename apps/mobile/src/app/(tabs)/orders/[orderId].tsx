@@ -2,7 +2,7 @@ import { Button, Host, Text } from "@expo/ui";
 import { frame } from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
 import { StatusChip } from "@mobile/components/status-chip";
-import { formatMinutes, MAX_OWNERS_AGAIN, owners } from "@mobile/data/mock";
+import { formatMinutes, MAX_OWNERS_AGAIN } from "@mobile/data/mock";
 import { useOrders } from "@mobile/data/store";
 import type { OrderStatus } from "@mobile/data/types";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -20,7 +20,14 @@ import {
 } from "heroui-native";
 import { EmptyState, ProgressBar, Timeline } from "heroui-native-pro";
 import { Fragment } from "react";
-import { Alert, Linking, Platform, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native";
 
 const currentStep: Record<OrderStatus, number> = {
   requested: 0,
@@ -48,8 +55,17 @@ export default function OrderDetailScreen() {
   const mutedColor = useThemeColor("muted");
   const linkColor = useThemeColor("link");
   const router = useRouter();
-  const { orders, cancel, reorder } = useOrders();
+  const { orders, isPending, cancel, confirmCollected, reorder } = useOrders();
   const order = orders.find((o) => o.id === orderId);
+
+  if (!order && isPending) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background">
+        <Stack.Screen options={{ title: "Order" }} />
+        <ActivityIndicator accessibilityLabel="Loading order" />
+      </View>
+    );
+  }
 
   if (!order) {
     return (
@@ -86,11 +102,13 @@ export default function OrderDetailScreen() {
         {
           text: "Cancel order",
           style: "destructive",
-          onPress: () => {
-            cancel(order.id);
-            router.back();
-            toast.show({ label: "Order cancelled" });
-          },
+          onPress: () =>
+            cancel(order.id)
+              .then(() => {
+                router.back();
+                toast.show({ label: "Order cancelled" });
+              })
+              .catch((error: Error) => toast.show({ label: error.message })),
         },
       ],
     );
@@ -131,8 +149,8 @@ export default function OrderDetailScreen() {
   const ready = order.status === "ready";
   const hoursLeft = Number.parseInt(order.expiresIn ?? "0", 10);
   const round = order.round ?? 1;
-  const askedNames = (order.askedBefore ?? []).map(
-    (id) => owners.find((o) => o.id === id)?.name.replace(/\s+\S\.$/, "") ?? id,
+  const askedNames = (order.askedBefore ?? []).map((asked) =>
+    asked.name.replace(/\s+\S\.$/, ""),
   );
   const askedList =
     askedNames.length > 1
@@ -147,9 +165,13 @@ export default function OrderDetailScreen() {
     Linking.openURL(
       `https://maps.apple.com/?q=Singapore%20${owner?.postalCode ?? ""}`,
     ).catch(() => toast.show({ label: "Couldn't open Maps" }));
-  const pickupCodeLabel = order.pickup
+  const pickupCodeLabel = order.pickup?.collectionCode
     ? `Pickup code ${order.pickup.collectionCode.split("").join(" ")}`
     : "";
+  const collect = () =>
+    confirmCollected(order.id)
+      .then(() => toast.show({ label: "Marked as collected" }))
+      .catch((error: Error) => toast.show({ label: error.message }));
 
   return (
     <ScrollView
@@ -256,13 +278,10 @@ export default function OrderDetailScreen() {
               accessibilityLabel="Makers you asked"
             >
               {order.candidates.map((candidate, index) => {
-                const candidateOwner = owners.find(
-                  (o) => o.id === candidate.ownerId,
-                );
-                if (!candidateOwner) return null;
+                const candidateOwner = candidate.owner;
                 const declined = candidate.state === "declined";
                 return (
-                  <Fragment key={candidate.ownerId}>
+                  <Fragment key={candidateOwner.id}>
                     {index > 0 ? <Separator className="mx-4" /> : null}
                     <ListGroup.Item>
                       <ListGroup.ItemPrefix>
@@ -544,20 +563,28 @@ export default function OrderDetailScreen() {
                   </View>
                 </ListGroup.ItemSuffix>
               </ListGroup.Item>
-              <Separator className="mx-4" />
-              <ListGroup.Item>
-                <ListGroup.ItemPrefix>
-                  <SymbolView name="clock" size={20} tintColor={mutedColor} />
-                </ListGroup.ItemPrefix>
-                <ListGroup.ItemContent>
-                  <ListGroup.ItemDescription>
-                    {ownerFirstName} will be home
-                  </ListGroup.ItemDescription>
-                  <ListGroup.ItemTitle>
-                    {order.pickup.window}
-                  </ListGroup.ItemTitle>
-                </ListGroup.ItemContent>
-              </ListGroup.Item>
+              {order.pickup.window ? (
+                <>
+                  <Separator className="mx-4" />
+                  <ListGroup.Item>
+                    <ListGroup.ItemPrefix>
+                      <SymbolView
+                        name="clock"
+                        size={20}
+                        tintColor={mutedColor}
+                      />
+                    </ListGroup.ItemPrefix>
+                    <ListGroup.ItemContent>
+                      <ListGroup.ItemDescription>
+                        {ownerFirstName} will be home
+                      </ListGroup.ItemDescription>
+                      <ListGroup.ItemTitle>
+                        {order.pickup.window}
+                      </ListGroup.ItemTitle>
+                    </ListGroup.ItemContent>
+                  </ListGroup.Item>
+                </>
+              ) : null}
               <Separator className="mx-4" />
               <View className="px-4 py-3">
                 <Typography.Paragraph type="body-sm" color="muted">
@@ -658,10 +685,7 @@ export default function OrderDetailScreen() {
               seedColor={accent}
               style={{ width: "100%" }}
             >
-              <Button
-                variant="filled"
-                onPress={() => comingSoon("Marking an order as collected")}
-              >
+              <Button variant="filled" onPress={collect}>
                 <Text style={{ width: "100%" }} modifiers={fullWidth}>
                   I’ve collected everything
                 </Text>

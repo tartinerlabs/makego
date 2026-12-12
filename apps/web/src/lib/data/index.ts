@@ -34,9 +34,11 @@ import type {
   JobStatus,
   JobStep,
   LineCheck,
+  Maker,
   MaterialId,
   NewOrderInput,
   Order,
+  OrderChatSummary,
   OrderLine,
   OrderOptions,
   OrderStatus,
@@ -83,6 +85,14 @@ function ownerSummary(userId: string): OwnerSummary {
     area: o.area ?? u.area,
     printer: o.printer ?? "",
     printsDone: o.printsDone,
+  };
+}
+
+function maker(userId: string, distanceKm: number): Maker {
+  return {
+    ...ownerSummary(userId),
+    distanceKm,
+    areaCenter: ownerRow(userId).areaCenter ?? { latitude: 0, longitude: 0 },
   };
 }
 
@@ -153,7 +163,55 @@ function sweepExpired() {
   }
 }
 
-// ---------- customer view (temporary /orders harness) ----------
+// ---------- customer view ----------
+
+/** The chat with the order's owner, or with the last owner who released it. */
+function customerChatRow(row: OrderRow) {
+  const ownerId = row.ownerId ?? row.releases.at(-1)?.ownerId;
+  return ownerId
+    ? db.chats.find((c) => c.orderId === row.id && c.ownerId === ownerId)
+    : undefined;
+}
+
+function customerChatInfo(
+  row: OrderRow,
+  chat: ChatRow | undefined,
+): { state: ChatState; deletesOn?: string } {
+  if (!chat || chat.deletedOn)
+    return { state: "deleted", deletesOn: chat?.deletedOn };
+  let state: ChatState = "open";
+  let from: string | undefined;
+  if (row.status === "released" || row.status === "cancelled") {
+    state = "read_only";
+    from = chat.closedAt ?? row.updatedAt;
+  } else if (row.handedOverAt && row.collectedAt) {
+    state = "ending";
+    from = [row.handedOverAt, row.collectedAt].sort().at(-1);
+  }
+  if (!from || chat.disputeOpen) return { state };
+  const deletesOn = new Date(Date.parse(from) + CHAT_KEEP_MS).toISOString();
+  if (Date.parse(deletesOn) <= Date.now())
+    return { state: "deleted", deletesOn };
+  return { state, deletesOn };
+}
+
+const isFromOwner = (authorId: string) =>
+  authorId !== "system" && authorId !== CURRENT_CUSTOMER_ID;
+
+function customerChatSummary(row: OrderRow): OrderChatSummary | undefined {
+  const chat = customerChatRow(row);
+  if (!chat) return undefined;
+  const { state, deletesOn } = customerChatInfo(row, chat);
+  const unread =
+    state === "deleted"
+      ? 0
+      : chat.messages.filter(
+          (m) =>
+            isFromOwner(m.authorId) &&
+            (!chat.customerLastReadAt || m.at > chat.customerLastReadAt),
+        ).length;
+  return { state, unread, deletesOn };
+}
 
 function toOrder(row: OrderRow): Order {
   const first = row.lines[0];
@@ -193,13 +251,30 @@ function toOrder(row: OrderRow): Order {
           window: row.status === "ready" ? row.pickupWindow : undefined,
         }
       : undefined,
-    collectionCode: row.status === "ready" ? row.collectionCode : undefined,
+    collectionCode: withOwner ? row.collectionCode : undefined,
     handedOverAt: row.handedOverAt,
     release: release && {
       ownerName: displayName(userRow(release.ownerId)),
       reason: release.reason,
       at: release.at,
     },
+    round: row.round,
+    candidates: row.candidates
+      .map((c) => ({
+        maker: maker(c.ownerId, c.distanceKm),
+        state: c.state,
+        note: c.note,
+      }))
+      .sort((a, b) => a.maker.distanceKm - b.maker.distanceKm),
+    askedBefore: row.askedBefore.map((id) => maker(id, DISTANCE_KM[id] ?? 5)),
+    sentAt: row.sentAt,
+    expiresAt: row.expiresAt,
+    acceptedAt: row.acceptedAt,
+    printingAt: row.printingAt,
+    readyAt: row.readyAt,
+    collectedAt: row.collectedAt,
+    cancelledAt: row.cancelledAt,
+    chat: customerChatSummary(row),
   };
 }
 
@@ -733,7 +808,11 @@ export async function createOrder(
 export async function cancelOrder(id: string): Promise<ActionResult> {
   const row = myOrderRow(id);
   if (!row) return fail("not_found", "Order not found.");
-  if (!["requested", "accepted", "printing"].includes(row.status))
+  if (
+    !["requested", "expired", "released", "accepted", "printing"].includes(
+      row.status,
+    )
+  )
     return fail("invalid_state", "This order can't be cancelled now.");
   const at = nowIso();
   if (row.ownerId) {
