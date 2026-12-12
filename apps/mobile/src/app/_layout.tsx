@@ -5,6 +5,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/geist-mono";
 import { Stack } from "expo-router";
+import { ObserveRoot, useObserve } from "expo-observe";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { HeroUINativeProvider } from "heroui-native";
@@ -19,13 +20,16 @@ SplashScreen.preventAutoHideAsync();
 // The mockups define light values only, so the app stays light.
 Uniwind.setTheme("light");
 
-export default function RootLayout() {
+function RootLayout() {
   // Text uses the system font; Geist Mono is only for order and pickup codes.
   const [fontsLoaded] = useFonts({ GeistMono_400Regular });
+  const { markInteractive } = useObserve();
 
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync();
-  }, [fontsLoaded]);
+    if (!fontsLoaded) return;
+    SplashScreen.hideAsync();
+    markInteractive();
+  }, [fontsLoaded, markInteractive]);
 
   if (!fontsLoaded) return null;
 
@@ -60,3 +64,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+export default ObserveRoot.wrap(RootLayout);

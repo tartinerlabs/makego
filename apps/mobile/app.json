@@ -43,7 +43,8 @@
           "imageWidth": 76
         }
       ],
-      "expo-maps"
+      "expo-maps",
+      "expo-observe"
     ],
     "experiments": {
       "typedRoutes": true,
