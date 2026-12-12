@@ -11,4 +11,8 @@ allowBuilds:
   heroui-pro: true
   heroui-native-pro: true
 
+permissions:
+  drizzle-kit:
+    skills: true
+
 savePrefix: ""
