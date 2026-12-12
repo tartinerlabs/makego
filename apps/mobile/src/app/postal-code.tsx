@@ -1,13 +1,16 @@
 import { Button, Host, Text, TextInput, useNativeState } from "@expo/ui";
-import { frame, monospacedDigit } from "@expo/ui/swift-ui/modifiers";
-import { customer } from "@mobile/data/mock";
+import {
+  controlSize,
+  frame,
+  monospacedDigit,
+  textFieldStyle,
+} from "@expo/ui/swift-ui/modifiers";
 import { useProfile } from "@mobile/data/store";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useQuery } from "@tanstack/react-query";
-import { AppleMaps } from "expo-maps";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Card, Chip, colorKit, Typography, useThemeColor } from "heroui-native";
+import { Card, Chip, Typography, useThemeColor } from "heroui-native";
 import { useState } from "react";
 import { ActivityIndicator, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -62,23 +65,9 @@ function PostalCodeForm({
 }) {
   const trpc = useTRPC();
   const insets = useSafeAreaInsets();
-  const [
-    accent,
-    foreground,
-    danger,
-    field,
-    fieldForeground,
-    fieldPlaceholder,
-    fieldBorder,
-  ] = useThemeColor([
-    "accent",
-    "default-foreground",
-    "danger",
-    "field",
-    "field-foreground",
-    "field-placeholder",
-    "field-border",
-  ]);
+  const [accent, foreground, fieldForeground, fieldPlaceholder] = useThemeColor(
+    ["accent", "default-foreground", "field-foreground", "field-placeholder"],
+  );
 
   const [code, setCode] = useState(profile?.postalCode ?? "");
   // The field's own text, trimmed to 6 digits as the customer types. Expo UI's
@@ -140,46 +129,10 @@ function PostalCodeForm({
       },
     ];
 
-  const hasMap = Platform.OS === "ios";
-
   return (
     <>
-      {hasMap ? (
-        <View
-          pointerEvents="none"
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          className="h-40 border-b border-border"
-        >
-          <AppleMaps.View
-            style={{ flex: 1 }}
-            cameraPosition={{ coordinates: customer.location, zoom: 13.4 }}
-            uiSettings={{
-              compassEnabled: false,
-              myLocationButtonEnabled: false,
-              scaleBarEnabled: false,
-              togglePitchEnabled: false,
-            }}
-            properties={{
-              pointsOfInterest: { including: [] },
-              selectionEnabled: false,
-            }}
-            circles={[
-              {
-                id: "your-area",
-                center: customer.location,
-                radius: 550,
-                color: colorKit.setAlpha(accent, 0.16).hex(),
-                lineColor: colorKit.setAlpha(accent, 0.6).hex(),
-                lineWidth: 2,
-              },
-            ]}
-          />
-        </View>
-      ) : null}
       <ScrollView
-        contentInsetAdjustmentBehavior={hasMap ? "never" : "automatic"}
+        contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         className="bg-background"
         contentContainerClassName="p-4 gap-5"
@@ -199,22 +152,10 @@ function PostalCodeForm({
         </View>
 
         <View className="gap-2">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className="uppercase tracking-wider"
-          >
+          <Typography type="body-sm" weight="medium" color="muted">
             Postal code
           </Typography>
-          <View
-            className="min-h-16 flex-row items-center gap-2 rounded-xl px-4"
-            style={{
-              backgroundColor: field,
-              borderWidth: error ? 2 : 1,
-              borderColor: error ? danger : fieldBorder,
-            }}
-          >
+          <View className="flex-row items-center gap-2">
             <Host
               matchContents={{ vertical: true }}
               seedColor={accent}
@@ -238,14 +179,18 @@ function PostalCodeForm({
                 placeholderTextColor={fieldPlaceholder}
                 selectionColor={accent}
                 cursorColor={accent}
-                style={{ width: "100%", paddingVertical: 12 }}
+                style={{ width: "100%" }}
                 textStyle={{
                   color: fieldForeground,
                   fontSize: 28,
                   fontWeight: "600",
                   letterSpacing: 2,
                 }}
-                modifiers={Platform.OS === "ios" ? [monospacedDigit()] : []}
+                modifiers={
+                  Platform.OS === "ios"
+                    ? [textFieldStyle("roundedBorder"), monospacedDigit()]
+                    : []
+                }
               />
             </Host>
             {isComplete && lookup.isFetching ? (
@@ -317,7 +262,12 @@ function PostalCodeForm({
           seedColor={accent}
           style={{ width: "100%" }}
         >
-          <Button variant="filled" disabled={!area} onPress={save}>
+          <Button
+            variant="filled"
+            disabled={!area}
+            onPress={save}
+            modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
+          >
             <Text
               style={{ width: "100%" }}
               modifiers={

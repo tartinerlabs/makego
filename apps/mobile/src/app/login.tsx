@@ -1,5 +1,10 @@
 import { Button, Host, Text } from "@expo/ui";
-import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
+import {
+  contentShape,
+  controlSize,
+  frame,
+  shapes,
+} from "@expo/ui/swift-ui/modifiers";
 import { useGoogleLogin } from "@mobile/lib/login";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
@@ -50,7 +55,7 @@ export default function LoginScreen() {
           variant="filled"
           disabled={isPending}
           onPress={login}
-          style={{ height: 48 }}
+          modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
         >
           <Text
             style={{ width: "100%" }}

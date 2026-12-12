@@ -116,7 +116,10 @@ function RootLayout() {
                       />
                       <Stack.Screen
                         name="postal-code"
-                        options={{ presentation: "modal", title: "" }}
+                        options={{
+                          presentation: "modal",
+                          title: "Postal code",
+                        }}
                       />
                     </Stack>
                   </OrdersProvider>

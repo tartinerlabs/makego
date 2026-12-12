@@ -1,15 +1,15 @@
-import { Button, Collapsible, Host, RNHostView, Text } from "@expo/ui";
-import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
-import { ModelTile } from "@mobile/components/model-tile";
+import { Button, Host, Text } from "@expo/ui";
 import {
-  colours,
-  customer,
-  MAX_OWNERS_FIRST_ROUND,
-  models,
-} from "@mobile/data/mock";
+  contentShape,
+  controlSize,
+  frame,
+  shapes,
+} from "@expo/ui/swift-ui/modifiers";
+import { ModelTile } from "@mobile/components/model-tile";
+import { colours, MAX_OWNERS_FIRST_ROUND, models } from "@mobile/data/mock";
 import { toOwner } from "@mobile/data/orders";
 import { useCart, useOrders, useProfile } from "@mobile/data/store";
-import type { Material } from "@mobile/data/types";
+import type { Material, Owner } from "@mobile/data/types";
 import {
   requestNotifications,
   useNotificationStatus,
@@ -23,22 +23,114 @@ import {
   Avatar,
   Card,
   colorKit,
+  ListGroup,
   Separator,
   Typography,
   useThemeColor,
   useToast,
 } from "heroui-native";
-import { useState, useTransition } from "react";
+import { EmptyState } from "heroui-native-pro";
+import { Fragment, useState, useTransition } from "react";
 import {
   ActivityIndicator,
   Alert,
   Linking,
   Platform,
-  Pressable,
   ScrollView,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+/** Large native control size for the filled primary buttons. */
+const large = Platform.OS === "ios" ? [controlSize("large")] : [];
+
+/** Height of the map, in points (h-72). */
+const MAP_HEIGHT = 288;
+
+/**
+ * Centres the map on the makers' area circles and zooms to fit them all.
+ * Takes at least one point.
+ */
+const fitCamera = (
+  points: { latitude: number; longitude: number }[],
+): { coordinates: { latitude: number; longitude: number }; zoom: number } => {
+  const lats = points.map((p) => p.latitude);
+  const lngs = points.map((p) => p.longitude);
+  const [minLat, maxLat] = [Math.min(...lats), Math.max(...lats)];
+  const [minLng, maxLng] = [Math.min(...lngs), Math.max(...lngs)];
+  // Pad for the circles' 550 m radius (about 0.005°) and some breathing room.
+  const span = Math.max(maxLat - minLat, maxLng - minLng) + 0.02;
+  // A 256pt tile spans 360° at zoom 0; fit the span into the map's height.
+  const zoom = Math.min(15, Math.log2(((MAP_HEIGHT / 256) * 360) / span));
+  return {
+    coordinates: {
+      latitude: (minLat + maxLat) / 2,
+      longitude: (minLng + maxLng) / 2,
+    },
+    zoom,
+  };
+};
+
+/** One maker in the picker: avatar leading, a checkmark trailing when picked. */
+function MakerRow({
+  owner,
+  reason,
+  isSelected = false,
+  isDisabled = false,
+  hint,
+  onPress,
+}: {
+  owner: Owner;
+  /** Why this maker can't be picked; locks the row. */
+  reason?: string;
+  isSelected?: boolean;
+  isDisabled?: boolean;
+  hint?: string;
+  onPress?: () => void;
+}) {
+  const accent = useThemeColor("accent");
+  const isLocked = reason !== undefined;
+  const isOff = isLocked || isDisabled;
+  return (
+    <ListGroup.Item
+      accessibilityRole="checkbox"
+      accessibilityLabel={`${owner.name}, ${owner.area}, ${owner.distance}, ${owner.printer}${isLocked ? `. Can’t pick: ${reason}` : ""}`}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: isSelected, disabled: isOff }}
+      disabled={isOff}
+      onPress={onPress}
+      className={isOff ? "opacity-50" : undefined}
+    >
+      <ListGroup.ItemPrefix>
+        <Avatar size="md" alt={owner.name}>
+          <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
+        </Avatar>
+      </ListGroup.ItemPrefix>
+      <ListGroup.ItemContent>
+        <ListGroup.ItemTitle>{owner.name}</ListGroup.ItemTitle>
+        <ListGroup.ItemDescription>
+          {owner.area} · {owner.distance} · {owner.printer}
+        </ListGroup.ItemDescription>
+        {isLocked ? (
+          <ListGroup.ItemDescription>
+            Can’t pick: {reason}
+          </ListGroup.ItemDescription>
+        ) : null}
+      </ListGroup.ItemContent>
+      <View accessible={false} className="w-6 items-end">
+        {isSelected ? (
+          <SymbolView
+            name="checkmark"
+            size={18}
+            weight="semibold"
+            tintColor={accent}
+            accessible={false}
+          />
+        ) : null}
+      </View>
+    </ListGroup.Item>
+  );
+}
 
 /** "118 × 64 × 40 mm" -> [118, 64, 40] */
 const sizeMm = (size: string) => {
@@ -71,15 +163,12 @@ export default function ChooseOwnersScreen() {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
-  const [accent, accentForeground, muted, danger, link, foreground] =
-    useThemeColor([
-      "accent",
-      "accent-foreground",
-      "muted",
-      "danger",
-      "link",
-      "default-foreground",
-    ]);
+  const [accent, muted, link, foreground] = useThemeColor([
+    "accent",
+    "muted",
+    "link",
+    "default-foreground",
+  ]);
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
   // The cart as the API takes it: one line per model.
   const requestLines = lines.flatMap((line) => {
@@ -106,7 +195,6 @@ export default function ChooseOwnersScreen() {
       ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
       : [];
   const [chosen, setChosen] = useState<string[]>([]);
-  const [isIneligibleOpen, setIsIneligibleOpen] = useState(false);
   /** Snapshot shown after sending, so it survives the cart being cleared. */
   const [sent, setSent] = useState<{
     names: string[];
@@ -167,38 +255,34 @@ export default function ChooseOwnersScreen() {
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         <View
           accessible={false}
-          className="h-64 flex-row items-center justify-center"
+          className="h-64 flex-row items-center justify-center gap-3"
         >
           {sent.tiles.map((tile, index) => (
-            <View
+            <ModelTile
               key={`${tile.image ?? tile.hex}-${index}`}
-              style={{
-                marginLeft: index > 0 ? -12 : 0,
-                marginTop: index > 0 ? 24 : 0,
-                transform: [{ rotate: index > 0 ? "7deg" : "-8deg" }],
-              }}
-            >
-              <ModelTile image={tile.image} hex={tile.hex} size={140} />
-            </View>
-          ))}
-          <View className="absolute bottom-6 size-14 items-center justify-center rounded-full border-4 border-background bg-accent">
-            <SymbolView
-              name="checkmark"
-              size={22}
-              weight="bold"
-              tintColor={accentForeground}
+              image={tile.image}
+              hex={tile.hex}
+              size={140}
             />
-          </View>
+          ))}
         </View>
 
         <View className="flex-1 items-center gap-2 px-6 pt-4">
-          <Typography.Heading
-            type="h2"
-            align="center"
-            accessibilityRole="header"
-          >
-            Request sent
-          </Typography.Heading>
+          <View className="flex-row items-center gap-2">
+            <SymbolView
+              name="checkmark.circle.fill"
+              size={26}
+              tintColor={accent}
+              accessible={false}
+            />
+            <Typography.Heading
+              type="h2"
+              align="center"
+              accessibilityRole="header"
+            >
+              Request sent
+            </Typography.Heading>
+          </View>
           <Typography color="muted" align="center">
             {joinNames(sent.names)} {sent.names.length === 1 ? "has" : "have"}{" "}
             24 hours to accept. The first one who does prints your order.
@@ -277,6 +361,7 @@ export default function ChooseOwnersScreen() {
               variant="filled"
               disabled={isPending}
               onPress={canAsk ? turnOnNotifications : goToOrder}
+              modifiers={large}
             >
               <Text
                 style={{ width: "100%" }}
@@ -330,24 +415,71 @@ export default function ChooseOwnersScreen() {
 
   if (orderId && !order) {
     return (
-      <View className="flex-1 items-center justify-center bg-background p-4">
-        <Typography color="muted">
-          This order is no longer available.
-        </Typography>
-      </View>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="bg-background"
+        contentContainerClassName="flex-grow justify-center p-4"
+      >
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <SymbolView name="shippingbox" size={26} tintColor={muted} />
+            </EmptyState.Media>
+            <EmptyState.Title className="font-semibold">
+              Order not available
+            </EmptyState.Title>
+            <EmptyState.Description>
+              It may have been cancelled. Your other orders are still in Orders.
+            </EmptyState.Description>
+          </EmptyState.Header>
+        </EmptyState>
+      </ScrollView>
     );
   }
 
-  if (makers.isLoading || makers.error) {
+  if (makers.error) {
     return (
-      <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
-        {makers.error ? (
-          <Typography color="muted" align="center">
-            Couldn’t load makers near you. {makers.error.message}
-          </Typography>
-        ) : (
-          <ActivityIndicator accessibilityLabel="Finding makers near you" />
-        )}
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="bg-background"
+        contentContainerClassName="flex-grow justify-center p-4"
+      >
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <SymbolView
+                name="wifi.exclamationmark"
+                size={26}
+                tintColor={muted}
+              />
+            </EmptyState.Media>
+            <EmptyState.Title className="font-semibold">
+              Couldn’t find makers
+            </EmptyState.Title>
+            <EmptyState.Description>
+              Check your connection and try again.
+            </EmptyState.Description>
+          </EmptyState.Header>
+          <EmptyState.Content>
+            <Host matchContents seedColor={accent}>
+              <Button
+                variant="filled"
+                label="Try again"
+                disabled={makers.isFetching}
+                onPress={() => makers.refetch()}
+                modifiers={large}
+              />
+            </Host>
+          </EmptyState.Content>
+        </EmptyState>
+      </ScrollView>
+    );
+  }
+
+  if (makers.isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background p-4">
+        <ActivityIndicator accessibilityLabel="Finding makers near you" />
       </View>
     );
   }
@@ -427,8 +559,8 @@ export default function ChooseOwnersScreen() {
         const code = await send(requestLines, chosen);
         setSent({ names, code, tiles });
         clear();
-      } catch (error) {
-        toast.show({ label: (error as Error).message });
+      } catch {
+        toast.show({ label: "Couldn’t send your request. Try again." });
       }
     });
 
@@ -447,7 +579,9 @@ export default function ChooseOwnersScreen() {
                 router.dismissTo("/orders");
                 toast.show({ label: "Order cancelled" });
               })
-              .catch((error: Error) => toast.show({ label: error.message })),
+              .catch(() =>
+                toast.show({ label: "Couldn’t cancel this order. Try again." }),
+              ),
         },
       ],
     );
@@ -455,7 +589,11 @@ export default function ChooseOwnersScreen() {
   const allModels = items.length === 2 ? "both" : <>all {items.length}</>;
 
   const tpuLine = order?.lines.find((line) => line.material === "TPU");
-  const hasMap = Platform.OS === "ios";
+  const areaCenters = eligibleOwners.flatMap((owner) =>
+    owner.areaCenter ? [owner.areaCenter] : [],
+  );
+  const camera = areaCenters.length > 0 ? fitCamera(areaCenters) : undefined;
+  const hasMap = Platform.OS === "ios" && camera !== undefined;
 
   const postalCode = (
     <View className="flex-row flex-wrap items-center">
@@ -464,19 +602,20 @@ export default function ChooseOwnersScreen() {
         color="muted"
         style={{ fontVariant: ["tabular-nums"] }}
       >
-        Nearest first, from {profile?.postalCode ?? customer.postalCode} ·{" "}
-        {profile?.area ?? customer.area} ·{" "}
+        {profile
+          ? `Nearest first, from ${profile.postalCode} · ${profile.area} · `
+          : "Nearest first · "}
       </Typography>
       <Host
         matchContents
         seedColor={link}
         accessible
         accessibilityRole="button"
-        accessibilityLabel="Change postal code"
+        accessibilityLabel={profile ? "Change postal code" : "Add postal code"}
       >
         <Button variant="text" onPress={() => router.push("/postal-code")}>
           <Text textStyle={{ color: link }} modifiers={tapTarget}>
-            Change
+            {profile ? "Change" : "Add postal code"}
           </Text>
         </Button>
       </Host>
@@ -488,14 +627,12 @@ export default function ChooseOwnersScreen() {
       accessible
       accessibilityRole="image"
       accessibilityLabel="Map of makers near you. Circles show each maker's area, not their home. Choose makers from the list below."
-      className="h-72 border-b border-border"
+      className="border-b border-border"
+      style={{ height: MAP_HEIGHT }}
     >
       <AppleMaps.View
         style={{ flex: 1 }}
-        cameraPosition={{
-          coordinates: { latitude: 1.349, longitude: 103.943 },
-          zoom: 12.6,
-        }}
+        cameraPosition={camera}
         uiSettings={{
           compassEnabled: false,
           myLocationButtonEnabled: false,
@@ -521,30 +658,21 @@ export default function ChooseOwnersScreen() {
             },
           ];
         })}
-        markers={[
-          {
-            id: "you",
-            coordinates: customer.location,
-            systemImage: "person.fill",
-            title: "You",
-            tintColor: foreground,
-          },
-          ...eligibleOwners.flatMap((owner) =>
-            owner.areaCenter
-              ? [
-                  {
-                    id: owner.id,
-                    coordinates: owner.areaCenter,
-                    monogram: owner.initials,
-                    title: `${firstName(owner.name)}, ${owner.area}`,
-                    tintColor: chosen.includes(owner.id) ? accent : muted,
-                  },
-                ]
-              : [],
-          ),
-        ]}
+        markers={eligibleOwners.flatMap((owner) =>
+          owner.areaCenter
+            ? [
+                {
+                  id: owner.id,
+                  coordinates: owner.areaCenter,
+                  monogram: owner.initials,
+                  title: `${firstName(owner.name)}, ${owner.area}`,
+                  tintColor: chosen.includes(owner.id) ? accent : muted,
+                },
+              ]
+            : [],
+        )}
         onMarkerClick={(marker) => {
-          if (marker.id && marker.id !== "you") toggle(marker.id);
+          if (marker.id) toggle(marker.id);
         }}
         onCircleClick={(circle) => {
           if (circle.id) toggle(circle.id);
@@ -555,6 +683,23 @@ export default function ChooseOwnersScreen() {
 
   return (
     <View className="flex-1 bg-background">
+      {order ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Menu
+            icon="ellipsis"
+            tintColor={link}
+            accessibilityLabel="Order actions"
+          >
+            <Stack.Toolbar.MenuAction
+              icon="xmark.circle"
+              destructive
+              onPress={() => confirmCancel(order.id)}
+            >
+              Cancel order
+            </Stack.Toolbar.MenuAction>
+          </Stack.Toolbar.Menu>
+        </Stack.Toolbar>
+      ) : null}
       {map}
       <ScrollView
         contentInsetAdjustmentBehavior={hasMap ? "never" : "automatic"}
@@ -656,149 +801,61 @@ export default function ChooseOwnersScreen() {
             </View>
           ) : null}
 
-          <Card
+          <ListGroup
             accessibilityLabel={`Makers who can print all ${pieces} items, nearest first`}
           >
-            <Card.Body>
-              {eligibleOwners.map((owner, index) => {
-                const isSelected = chosen.includes(owner.id);
-                const isDisabled = !isSelected && isFull;
-                return (
-                  <View key={owner.id}>
-                    {index > 0 ? <Separator /> : null}
-                    <Pressable
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={`${owner.name}, ${owner.area}, ${owner.distance}, ${owner.printer}`}
-                      accessibilityHint={
-                        isDisabled
-                          ? `You can pick up to ${max}. Untick one to swap.`
-                          : undefined
-                      }
-                      accessibilityState={{
-                        checked: isSelected,
-                        disabled: isDisabled,
-                      }}
-                      disabled={isDisabled}
-                      onPress={() => toggle(owner.id)}
-                      className={`min-h-11 flex-row items-center gap-3 py-3 ${isDisabled ? "opacity-50" : ""}`}
-                    >
-                      <Avatar size="md" alt={owner.name}>
-                        <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
-                      </Avatar>
-                      <View className="flex-1">
-                        <Typography weight="semibold">{owner.name}</Typography>
-                        <Typography type="body-sm" color="muted">
-                          {owner.area} · {owner.distance} · {owner.printer}
-                        </Typography>
-                      </View>
-                      <SymbolView
-                        name={isSelected ? "checkmark.circle.fill" : "circle"}
-                        size={28}
-                        tintColor={isSelected ? accent : muted}
-                        accessible={false}
-                      />
-                    </Pressable>
-                  </View>
-                );
-              })}
-
-              {lockedOwners.map(({ owner, reason }, index) => (
-                <View key={owner.id}>
-                  {eligibleOwners.length > 0 || index > 0 ? (
-                    <Separator />
-                  ) : null}
-                  <View
-                    accessible
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={`${owner.name}, ${reason}`}
-                    accessibilityState={{ checked: false, disabled: true }}
-                    className="min-h-11 flex-row items-center gap-3 py-3 opacity-50"
-                  >
-                    <Avatar size="md" alt={owner.name}>
-                      <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
-                    </Avatar>
-                    <View className="flex-1">
-                      <Typography weight="semibold">{owner.name}</Typography>
-                      <Typography type="body-sm" color="muted">
-                        {owner.area} · {owner.distance} · {owner.printer}
-                      </Typography>
-                      <Typography type="body-sm" color="muted">
-                        Can’t pick: {reason}
-                      </Typography>
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </Card.Body>
-          </Card>
+            {eligibleOwners.map((owner, index) => {
+              const isSelected = chosen.includes(owner.id);
+              const isDisabled = !isSelected && isFull;
+              return (
+                <Fragment key={owner.id}>
+                  {index > 0 ? <Separator className="mx-4" /> : null}
+                  <MakerRow
+                    owner={owner}
+                    isSelected={isSelected}
+                    isDisabled={isDisabled}
+                    hint={
+                      isDisabled
+                        ? `You can pick up to ${max}. Untick one to swap.`
+                        : undefined
+                    }
+                    onPress={() => toggle(owner.id)}
+                  />
+                </Fragment>
+              );
+            })}
+            {lockedOwners.map(({ owner, reason }, index) => (
+              <Fragment key={owner.id}>
+                {eligibleOwners.length > 0 || index > 0 ? (
+                  <Separator className="mx-4" />
+                ) : null}
+                <MakerRow owner={owner} reason={reason} />
+              </Fragment>
+            ))}
+          </ListGroup>
 
           {order ? (
-            <>
-              <Typography type="body-xs" color="muted">
-                Only makers who can print {allModels} models
-                {tpuLine
-                  ? `, including the TPU ${tpuLine.name.split(" ").at(-1)?.toLowerCase()},`
-                  : ""}{" "}
-                can be chosen.
-              </Typography>
-              <Host
-                matchContents={{ vertical: true }}
-                seedColor={danger}
-                style={{ width: "100%" }}
-              >
-                <Button
-                  variant="outlined"
-                  onPress={() => confirmCancel(order.id)}
-                >
-                  <Text
-                    style={{ width: "100%" }}
-                    modifiers={
-                      Platform.OS === "ios"
-                        ? [frame({ maxWidth: Infinity })]
-                        : []
-                    }
-                  >
-                    Cancel order
-                  </Text>
-                </Button>
-              </Host>
-            </>
+            <Typography type="body-xs" color="muted">
+              Only makers who can print {allModels} models
+              {tpuLine
+                ? `, including the TPU ${tpuLine.name.split(" ").at(-1)?.toLowerCase()},`
+                : ""}{" "}
+              can be chosen.
+            </Typography>
           ) : ineligibleOwners.length > 0 ? (
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ width: "100%" }}
-            >
-              <Collapsible
-                isOpen={isIneligibleOpen}
-                onOpenChange={setIsIneligibleOpen}
-                label={`${ineligibleOwners.length} more nearby can't print everything`}
-                labelStyle={{ color: muted }}
-              >
-                <RNHostView matchContents={{ vertical: true }}>
-                  <View className="gap-3 py-2">
-                    {ineligibleOwners.map(({ owner: other, reason }) => (
-                      <View
-                        key={other.name}
-                        className="flex-row items-center gap-3"
-                      >
-                        <Avatar size="sm" alt={other.name}>
-                          <Avatar.Fallback>{other.initials}</Avatar.Fallback>
-                        </Avatar>
-                        <View className="flex-1">
-                          <Typography type="body-sm" weight="medium">
-                            {other.name}
-                          </Typography>
-                          <Typography type="body-xs" color="muted">
-                            {other.area} · {other.distance} · {reason}
-                          </Typography>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                </RNHostView>
-              </Collapsible>
-            </Host>
+            <View className="gap-2">
+              <Typography type="body-sm" color="muted">
+                {ineligibleOwners.length} more nearby can’t print everything
+              </Typography>
+              <ListGroup accessibilityLabel="Makers nearby who can't print everything">
+                {ineligibleOwners.map(({ owner, reason }, index) => (
+                  <Fragment key={owner.id}>
+                    {index > 0 ? <Separator className="mx-4" /> : null}
+                    <MakerRow owner={owner} reason={reason} />
+                  </Fragment>
+                ))}
+              </ListGroup>
+            </View>
           ) : null}
         </View>
       </ScrollView>
@@ -816,6 +873,7 @@ export default function ChooseOwnersScreen() {
             variant="filled"
             disabled={count === 0 || isPending}
             onPress={sendRequest}
+            modifiers={large}
           >
             <Text
               style={{ width: "100%" }}

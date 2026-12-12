@@ -1,5 +1,5 @@
 import { Button, Host, Text } from "@expo/ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
 import { models } from "@mobile/data/mock";
 import { useSaved } from "@mobile/data/store";
@@ -12,6 +12,7 @@ import { Text as NativeText, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
+const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
 
 export default function SharedScreen() {
   const { modelId } = useLocalSearchParams<{ modelId?: string }>();
@@ -21,11 +22,7 @@ export default function SharedScreen() {
   // Logged in only when the session carries a user; the client can return
   // an object without one (e.g. when the API is unreachable).
   const session = data?.user ? data : null;
-  const [accent, accentForeground, link] = useThemeColor([
-    "accent",
-    "accent-foreground",
-    "link",
-  ]);
+  const [accent, link, success] = useThemeColor(["accent", "link", "success"]);
 
   const model =
     models.find((m) => m.id === modelId) ??
@@ -45,17 +42,7 @@ export default function SharedScreen() {
           importantForAccessibility="no-hide-descendants"
           className="pb-2"
         >
-          <View style={{ transform: [{ rotate: "-3deg" }] }}>
-            <ModelTile image={model.image} hex={model.hex} size={144} />
-          </View>
-          <View className="absolute -bottom-2 -right-4 size-14 items-center justify-center rounded-full border-4 border-background bg-accent">
-            <SymbolView
-              name={{ ios: "checkmark", android: "check" }}
-              size={22}
-              weight="bold"
-              tintColor={accentForeground}
-            />
-          </View>
+          <ModelTile image={model.image} hex={model.hex} size={200} />
         </View>
 
         <View className="items-center gap-1.5 px-2">
@@ -64,6 +51,12 @@ export default function SharedScreen() {
             align="center"
             accessibilityRole="header"
           >
+            <SymbolView
+              name={{ ios: "checkmark.circle.fill", android: "check_circle" }}
+              size={22}
+              tintColor={success}
+              accessible={false}
+            />{" "}
             Saved to <NativeText className="text-link">MakeGo</NativeText>
           </Typography.Heading>
           <Typography.Paragraph type="body-sm" color="muted" align="center">
@@ -100,7 +93,7 @@ export default function SharedScreen() {
                 params: { modelId: model.id },
               })
             }
-            style={{ height: 48 }}
+            modifiers={largeButton}
           >
             <Text style={{ width: "100%" }} modifiers={fullWidth}>
               Add to cart
@@ -115,7 +108,7 @@ export default function SharedScreen() {
           <Button
             variant="text"
             onPress={() => router.back()}
-            style={{ height: 44 }}
+            modifiers={largeButton}
           >
             <Text
               textStyle={{ color: link }}

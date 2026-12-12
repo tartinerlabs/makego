@@ -25,7 +25,7 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-/** How to send a model to MakeGo from a model site's share sheet. */
+/** How to bring a model into MakeGo: copy its link, then paste it in Saved. */
 export function ShareSteps() {
   const foreground = useThemeColor("foreground");
 
@@ -44,11 +44,17 @@ export function ShareSteps() {
           tintColor={foreground}
           accessible={false}
         />
+        <Typography>then Copy Link.</Typography>
       </Step>
       <Step n={3}>
-        <Typography className="flex-1">
-          Choose MakeGo. Not there? Tap More and turn it on.
-        </Typography>
+        <Typography>In Saved, tap</Typography>
+        <SymbolView
+          name={{ ios: "plus", android: "add" }}
+          size={16}
+          tintColor={foreground}
+          accessible={false}
+        />
+        <Typography>and paste it.</Typography>
       </Step>
     </View>
   );

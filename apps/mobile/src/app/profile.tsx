@@ -98,7 +98,7 @@ export default function ProfileScreen() {
               try {
                 const { error } = await authClient.signOut();
                 if (error) {
-                  toast.show({ label: error.message ?? "Couldn't log out" });
+                  toast.show({ label: "Couldn't log out. Try again." });
                   return;
                 }
                 clearAccountData();
@@ -130,7 +130,7 @@ export default function ProfileScreen() {
                     label:
                       error.code === "SESSION_EXPIRED"
                         ? "Log out and log in again, then delete your account"
-                        : (error.message ?? "Couldn't delete your account"),
+                        : "Couldn't delete your account. Try again.",
                   });
                   return;
                 }
@@ -222,18 +222,14 @@ export default function ProfileScreen() {
           <ListItem
             supportingText="Print for people near you. You stay a customer too."
             trailing={
-              <View accessible={false} className="flex-row pl-2">
-                {tiles.map((model, index) => (
-                  <View
+              <View accessible={false} className="flex-row gap-1.5 pl-2">
+                {tiles.map((model) => (
+                  <ModelTile
                     key={model.id}
-                    style={{
-                      marginLeft: index > 0 ? -14 : 0,
-                      marginTop: index > 0 ? 10 : 0,
-                      transform: [{ rotate: index > 0 ? "7deg" : "-8deg" }],
-                    }}
-                  >
-                    <ModelTile image={model.image} hex={model.hex} size={44} />
-                  </View>
+                    image={model.image}
+                    hex={model.hex}
+                    size={44}
+                  />
                 ))}
               </View>
             }

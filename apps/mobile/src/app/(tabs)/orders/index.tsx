@@ -1,4 +1,6 @@
 import { Button, Host } from "@expo/ui";
+import { controlSize } from "@expo/ui/swift-ui/modifiers";
+import { AccountToolbar } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
 import { StatusChip } from "@mobile/components/status-chip";
 import { statusLabel } from "@mobile/data/mock";
@@ -17,7 +19,9 @@ import {
 } from "heroui-native";
 import { Badge, EmptyState } from "heroui-native-pro";
 import { Fragment } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ActivityIndicator, Platform, ScrollView, View } from "react-native";
+
+const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
 
 /** Orders waiting on the customer: collect, or choose makers again. */
 const needsYouStatuses: Order["status"][] = ["ready", "expired", "released"];
@@ -166,6 +170,7 @@ export default function OrdersScreen() {
   if (isPending) {
     return (
       <View className="flex-1 items-center justify-center bg-background">
+        <AccountToolbar showLogIn={false} />
         <ActivityIndicator accessibilityLabel="Loading orders" />
       </View>
     );
@@ -177,8 +182,10 @@ export default function OrdersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="p-4 pt-8"
       >
+        {/* The page itself asks to log in, so the header doesn't. */}
+        <AccountToolbar showLogIn={!loggedOut} />
         <EmptyState>
           <EmptyState.Header>
             <EmptyState.Media variant="icon">
@@ -188,7 +195,7 @@ export default function OrdersScreen() {
                 tintColor={mutedColor}
               />
             </EmptyState.Media>
-            <EmptyState.Title>
+            <EmptyState.Title className="font-semibold">
               {loggedOut ? "Log in to see your orders" : "Couldn't load orders"}
             </EmptyState.Title>
             <EmptyState.Description>
@@ -202,7 +209,8 @@ export default function OrdersScreen() {
               <Button
                 variant="filled"
                 label={loggedOut ? "Log in" : "Try again"}
-                onPress={loggedOut ? () => router.push("/profile") : refetch}
+                modifiers={largeButton}
+                onPress={loggedOut ? () => router.push("/login") : refetch}
               />
             </Host>
           </EmptyState.Content>
@@ -216,14 +224,17 @@ export default function OrdersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="p-4 pt-8"
       >
+        <AccountToolbar />
         <EmptyState>
           <EmptyState.Header>
             <EmptyState.Media variant="icon">
               <SymbolView name="shippingbox" size={26} tintColor={mutedColor} />
             </EmptyState.Media>
-            <EmptyState.Title>No orders yet</EmptyState.Title>
+            <EmptyState.Title className="font-semibold">
+              No orders yet
+            </EmptyState.Title>
             <EmptyState.Description>
               Share a 3D model from Printables, and a maker near you prints it.
               Your orders show up here.
@@ -234,6 +245,7 @@ export default function OrdersScreen() {
               <Button
                 variant="filled"
                 label="Start an order"
+                modifiers={largeButton}
                 onPress={() => router.push("/saved")}
               />
             </Host>
@@ -255,6 +267,7 @@ export default function OrdersScreen() {
       className="bg-background"
       contentContainerClassName="p-4 gap-3"
     >
+      <AccountToolbar />
       {needsYou.length > 0 ? (
         <>
           <Typography.Heading

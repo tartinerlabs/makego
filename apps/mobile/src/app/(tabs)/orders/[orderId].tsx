@@ -1,5 +1,5 @@
 import { Button, Host, Text } from "@expo/ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
 import { StatusChip } from "@mobile/components/status-chip";
 import { formatMinutes, MAX_OWNERS_AGAIN } from "@mobile/data/mock";
@@ -46,16 +46,28 @@ const plural = (count: number, word: string) =>
   `${word}${count === 1 ? "" : "s"}`;
 
 const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
+/** Every filled primary button uses the large system size. */
+const large = Platform.OS === "ios" ? [controlSize("large")] : [];
+
+/** Statuses where the customer can still cancel the order. */
+const cancellable: OrderStatus[] = ["requested", "expired", "released"];
 
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const { toast } = useToast();
   const accent = useThemeColor("accent");
-  const danger = useThemeColor("danger");
   const mutedColor = useThemeColor("muted");
   const linkColor = useThemeColor("link");
   const router = useRouter();
-  const { orders, isPending, cancel, confirmCollected, reorder } = useOrders();
+  const {
+    orders,
+    isPending,
+    error,
+    refetch,
+    cancel,
+    confirmCollected,
+    reorder,
+  } = useOrders();
   const order = orders.find((o) => o.id === orderId);
 
   if (!order && isPending) {
@@ -72,26 +84,43 @@ export default function OrderDetailScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4"
+        contentContainerClassName="flex-grow justify-center p-4"
       >
         <Stack.Screen options={{ title: "Order" }} />
         <EmptyState>
           <EmptyState.Header>
             <EmptyState.Media variant="icon">
-              <SymbolView name="shippingbox" size={24} tintColor={mutedColor} />
+              <SymbolView
+                name={error ? "wifi.exclamationmark" : "shippingbox"}
+                size={24}
+                tintColor={mutedColor}
+              />
             </EmptyState.Media>
-            <EmptyState.Title>Order not found</EmptyState.Title>
+            <EmptyState.Title className="font-semibold">
+              {error ? "Couldn't load this order" : "Order not found"}
+            </EmptyState.Title>
             <EmptyState.Description>
-              This order was cancelled or is no longer available.
+              {error
+                ? "Check your connection and try again."
+                : "This order was cancelled or is no longer available."}
             </EmptyState.Description>
           </EmptyState.Header>
+          {error ? (
+            <EmptyState.Content>
+              <Host matchContents seedColor={accent}>
+                <Button
+                  variant="filled"
+                  label="Try again"
+                  onPress={refetch}
+                  modifiers={large}
+                />
+              </Host>
+            </EmptyState.Content>
+          ) : null}
         </EmptyState>
       </ScrollView>
     );
   }
-
-  const comingSoon = (label: string) =>
-    toast.show({ label: `${label} is coming soon` });
 
   const confirmCancel = () =>
     Alert.alert(
@@ -108,7 +137,9 @@ export default function OrderDetailScreen() {
                 router.back();
                 toast.show({ label: "Order cancelled" });
               })
-              .catch((error: Error) => toast.show({ label: error.message })),
+              .catch(() =>
+                toast.show({ label: "Couldn't cancel the order. Try again." }),
+              ),
         },
       ],
     );
@@ -171,7 +202,11 @@ export default function OrderDetailScreen() {
   const collect = () =>
     confirmCollected(order.id)
       .then(() => toast.show({ label: "Marked as collected" }))
-      .catch((error: Error) => toast.show({ label: error.message }));
+      .catch(() =>
+        toast.show({
+          label: "Couldn't mark the order as collected. Try again.",
+        }),
+      );
 
   return (
     <ScrollView
@@ -179,56 +214,56 @@ export default function OrderDetailScreen() {
       className="bg-background"
       contentContainerClassName="p-4 gap-4"
     >
-      <Stack.Screen
-        options={{
-          title: order.code,
-          headerTitleStyle: { fontFamily: "GeistMono_400Regular" },
-        }}
-      />
+      <Stack.Screen options={{ title: order.title }} />
+      {cancellable.includes(order.status) ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
+            <Stack.Toolbar.MenuAction
+              icon="xmark.circle"
+              destructive
+              onPress={confirmCancel}
+            >
+              Cancel order
+            </Stack.Toolbar.MenuAction>
+          </Stack.Toolbar.Menu>
+        </Stack.Toolbar>
+      ) : null}
+
+      <View className="items-start gap-2">
+        <StatusChip status={order.status} />
+        <Typography.Heading type="h3" accessibilityRole="header">
+          {order.title}
+        </Typography.Heading>
+        <Typography.Paragraph color="muted">
+          {models} {plural(models, "model")} · {pieces}{" "}
+          {plural(pieces, "piece")} · {materials}
+        </Typography.Paragraph>
+      </View>
 
       {ready && owner && order.pickup ? (
-        <View className="gap-1 rounded-3xl bg-success-soft p-5">
-          <View className="flex-row items-center gap-1.5">
-            <View className="size-2 rounded-full bg-success" />
-            <Typography
-              type="body-sm"
-              weight="semibold"
-              className="text-success"
+        <Card>
+          <Card.Body className="gap-3">
+            <Card.Title>
+              Your prints are waiting with {ownerFirstName}
+            </Card.Title>
+            <Surface
+              variant="secondary"
+              className="flex-row items-center justify-between gap-3"
             >
-              Ready to collect
-            </Typography>
-          </View>
-          <Typography.Heading type="h3" accessibilityRole="header">
-            Your prints are waiting with {ownerFirstName}
-          </Typography.Heading>
-          <Typography type="body-sm" className="text-success-soft-foreground">
-            Pickup window: {order.pickup.window}
-          </Typography>
-          <View className="mt-3 flex-row items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5">
-            <Typography type="body-sm" color="muted" className="flex-1">
-              Show this pickup code
-            </Typography>
-            <Typography
-              type="h2"
-              className="font-mono tracking-widest"
-              accessibilityLabel={pickupCodeLabel}
-            >
-              {order.pickup.collectionCode}
-            </Typography>
-          </View>
-        </View>
-      ) : (
-        <View className="items-start gap-2">
-          <StatusChip status={order.status} />
-          <Typography.Heading type="h3" accessibilityRole="header">
-            {order.title}
-          </Typography.Heading>
-          <Typography.Paragraph color="muted">
-            {models} {plural(models, "model")} · {pieces}{" "}
-            {plural(pieces, "piece")} · {materials}
-          </Typography.Paragraph>
-        </View>
-      )}
+              <Typography type="body-sm" color="muted" className="flex-1">
+                Show this pickup code
+              </Typography>
+              <Typography
+                type="h2"
+                className="font-mono tracking-widest"
+                accessibilityLabel={pickupCodeLabel}
+              >
+                {order.pickup.collectionCode}
+              </Typography>
+            </Surface>
+          </Card.Body>
+        </Card>
+      ) : null}
 
       {order.status === "requested" && order.candidates ? (
         <Card>
@@ -325,18 +360,6 @@ export default function OrderDetailScreen() {
               If no one accepts by then, you can choose up to {maxOwners} other
               makers.
             </Typography.Paragraph>
-
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={danger}
-              style={{ width: "100%" }}
-            >
-              <Button variant="outlined" onPress={confirmCancel}>
-                <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                  Cancel order
-                </Text>
-              </Button>
-            </Host>
           </Card.Body>
         </Card>
       ) : null}
@@ -357,20 +380,13 @@ export default function OrderDetailScreen() {
               seedColor={accent}
               style={{ width: "100%" }}
             >
-              <Button variant="filled" onPress={chooseOwnersAgain}>
+              <Button
+                variant="filled"
+                onPress={chooseOwnersAgain}
+                modifiers={large}
+              >
                 <Text style={{ width: "100%" }} modifiers={fullWidth}>
                   Choose makers again
-                </Text>
-              </Button>
-            </Host>
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={danger}
-              style={{ width: "100%" }}
-            >
-              <Button variant="outlined" onPress={confirmCancel}>
-                <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                  Cancel order
                 </Text>
               </Button>
             </Host>
@@ -406,20 +422,13 @@ export default function OrderDetailScreen() {
               seedColor={accent}
               style={{ width: "100%" }}
             >
-              <Button variant="filled" onPress={chooseOwnersAgain}>
+              <Button
+                variant="filled"
+                onPress={chooseOwnersAgain}
+                modifiers={large}
+              >
                 <Text style={{ width: "100%" }} modifiers={fullWidth}>
                   Choose new makers
-                </Text>
-              </Button>
-            </Host>
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={danger}
-              style={{ width: "100%" }}
-            >
-              <Button variant="outlined" onPress={confirmCancel}>
-                <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                  Cancel order
                 </Text>
               </Button>
             </Host>
@@ -677,32 +686,16 @@ export default function OrderDetailScreen() {
         </View>
       )}
 
-      {hasPickup ? (
-        <View className="gap-1 pt-2">
-          {ready ? (
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ width: "100%" }}
-            >
-              <Button variant="filled" onPress={collect}>
-                <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                  I’ve collected everything
-                </Text>
-              </Button>
-            </Host>
-          ) : null}
+      {hasPickup && ready ? (
+        <View className="pt-2">
           <Host
             matchContents={{ vertical: true }}
-            seedColor={linkColor}
+            seedColor={accent}
             style={{ width: "100%" }}
           >
-            <Button
-              variant="text"
-              onPress={() => comingSoon("Changing your pickup")}
-            >
+            <Button variant="filled" onPress={collect} modifiers={large}>
               <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                Can’t make it?
+                I’ve collected everything
               </Text>
             </Button>
           </Host>
@@ -719,35 +712,12 @@ export default function OrderDetailScreen() {
             seedColor={accent}
             style={{ width: "100%" }}
           >
-            <Button variant="filled" onPress={addToCartAgain}>
+            <Button variant="filled" onPress={addToCartAgain} modifiers={large}>
               <Text style={{ width: "100%" }} modifiers={fullWidth}>
                 Add these to cart again
               </Text>
             </Button>
           </Host>
-          <Host
-            matchContents={{ vertical: true }}
-            seedColor={accent}
-            style={{ width: "100%" }}
-          >
-            <Button variant="outlined" onPress={() => router.push("/saved")}>
-              <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                Go to Saved
-              </Text>
-            </Button>
-          </Host>
-          <View className="items-center">
-            <Typography type="body-sm" color="muted" align="center">
-              Something wrong with one of the prints?
-            </Typography>
-            <Host matchContents seedColor={linkColor}>
-              <Button
-                variant="text"
-                label="Report a problem"
-                onPress={() => comingSoon("Reporting a problem")}
-              />
-            </Host>
-          </View>
         </View>
       ) : null}
     </ScrollView>

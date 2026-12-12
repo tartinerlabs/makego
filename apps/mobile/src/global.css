@@ -14,6 +14,28 @@
  * (SF on iOS); Geist Mono is kept for order numbers and pickup codes only.
  * Light only for now: the mockups define no dark values.
  */
+/*
+ * Text sizes follow the iOS Dynamic Type defaults (Caption 1, Subheadline,
+ * Body, Title 3, Title 2, Title 1, Large Title) instead of Tailwind's web
+ * ramp, so HeroUI text matches the native controls next to it.
+ */
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 15px;
+  --text-sm--line-height: 20px;
+  --text-base: 17px;
+  --text-base--line-height: 22px;
+  --text-lg: 20px;
+  --text-lg--line-height: 25px;
+  --text-xl: 22px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 34px;
+  --text-3xl: 34px;
+  --text-3xl--line-height: 41px;
+}
+
 @layer theme {
   :root {
     @variant light {

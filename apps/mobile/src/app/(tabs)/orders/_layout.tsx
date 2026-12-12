@@ -1,22 +1,18 @@
-import { AccountButton } from "@mobile/components/account-button";
 import { Stack } from "expo-router";
 
 export const unstable_settings = { anchor: "index" };
 
+// Each tab root puts its own header items (account) in a Stack.Toolbar.
 export default function OrdersLayout() {
   return (
     <Stack>
       <Stack.Screen
         name="index"
-        options={{
-          title: "Orders",
-          headerLargeTitle: true,
-          headerRight: () => <AccountButton />,
-        }}
+        options={{ title: "Orders", headerLargeTitle: true }}
       />
-      <Stack.Screen name="[orderId]" options={{ title: "" }} />
-      <Stack.Screen name="choose-owners" options={{ title: "" }} />
-      <Stack.Screen name="chat/[orderId]" options={{ title: "" }} />
+      <Stack.Screen name="[orderId]" options={{ title: "Order" }} />
+      <Stack.Screen name="choose-owners" options={{ title: "Choose makers" }} />
+      <Stack.Screen name="chat/[orderId]" options={{ title: "Chat" }} />
     </Stack>
   );
 }

@@ -1,9 +1,16 @@
 import { Button, Host, Text } from "@expo/ui";
-import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
+import {
+  contentShape,
+  controlSize,
+  frame,
+  shapes,
+} from "@expo/ui/swift-ui/modifiers";
+import { AccountToolbar } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
 import { colours, models } from "@mobile/data/mock";
 import { useCart, useProfile } from "@mobile/data/store";
 import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { Card, Separator, Typography, useThemeColor } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
 import { Platform, ScrollView, View } from "react-native";
@@ -14,6 +21,7 @@ export default function CartScreen() {
   const { profile, isLoaded: isProfileLoaded } = useProfile();
   const insets = useSafeAreaInsets();
   const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
+  const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
 
   const items = lines.flatMap((line) => {
     const model = models.find((m) => m.id === line.modelId);
@@ -33,34 +41,40 @@ export default function CartScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4 gap-4"
+        contentContainerClassName="p-4 pt-8"
       >
-        <Card>
-          <EmptyState>
-            <EmptyState.Header>
-              <EmptyState.Title>Your cart is empty</EmptyState.Title>
-              <EmptyState.Description>
-                Models you add from Saved show up here. One maker prints
-                everything in your cart as one request: one pickup, one chat.
-              </EmptyState.Description>
-            </EmptyState.Header>
-            <EmptyState.Content>
-              <Host matchContents seedColor={accent}>
-                <Button
-                  variant="filled"
-                  label="Go to Saved"
-                  onPress={() => router.push("/saved")}
-                />
-              </Host>
-            </EmptyState.Content>
-          </EmptyState>
-        </Card>
+        <AccountToolbar />
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <SymbolView name="cart" size={26} tintColor={muted} />
+            </EmptyState.Media>
+            <EmptyState.Title className="font-semibold">
+              Your cart is empty
+            </EmptyState.Title>
+            <EmptyState.Description>
+              Models you add from Saved show up here. One maker prints
+              everything in your cart as one request: one pickup, one chat.
+            </EmptyState.Description>
+          </EmptyState.Header>
+          <EmptyState.Content>
+            <Host matchContents seedColor={accent}>
+              <Button
+                variant="filled"
+                label="Go to Saved"
+                modifiers={largeButton}
+                onPress={() => router.push("/saved")}
+              />
+            </Host>
+          </EmptyState.Content>
+        </EmptyState>
       </ScrollView>
     );
   }
 
   return (
     <View className="flex-1 bg-background">
+      <AccountToolbar />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
@@ -169,6 +183,7 @@ export default function CartScreen() {
         >
           <Button
             variant="filled"
+            modifiers={largeButton}
             disabled={!isProfileLoaded}
             onPress={() =>
               // The first time, ask where they'll collect before listing makers.

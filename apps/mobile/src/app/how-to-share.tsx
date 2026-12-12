@@ -1,5 +1,5 @@
 import { Button, Host, Text } from "@expo/ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { ShareSteps } from "@mobile/components/share-steps";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -39,9 +39,6 @@ export default function HowToShareScreen() {
             <Typography>{site}</Typography>
           </View>
         ))}
-        <Typography.Paragraph type="body-sm" color="muted">
-          Other sites: download the file and use Upload a file.
-        </Typography.Paragraph>
       </View>
 
       <Host
@@ -52,7 +49,7 @@ export default function HowToShareScreen() {
         <Button
           variant="filled"
           onPress={() => router.back()}
-          style={{ height: 48 }}
+          modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
         >
           <Text
             style={{ width: "100%" }}

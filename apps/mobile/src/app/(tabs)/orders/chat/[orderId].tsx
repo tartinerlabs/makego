@@ -1,4 +1,10 @@
-import { Host, TextInput, useNativeState } from "@expo/ui";
+import { Button, Host, Icon, TextInput, useNativeState } from "@expo/ui";
+import {
+  accessibilityLabel,
+  buttonBorderShape,
+  controlSize,
+  textFieldStyle,
+} from "@expo/ui/swift-ui/modifiers";
 import { statusLabel } from "@mobile/data/mock";
 import { toChatMessages } from "@mobile/data/orders";
 import { useOrders } from "@mobile/data/store";
@@ -8,9 +14,7 @@ import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
-  Avatar,
   Chip,
-  PressableFeedback,
   Separator,
   Typography,
   useThemeColor,
@@ -35,11 +39,10 @@ export default function OrderChatScreen() {
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
   const accent = useThemeColor("accent");
-  const accentForeground = useThemeColor("accent-foreground");
   const muted = useThemeColor("muted");
-  const border = useThemeColor("border");
-  const background = useThemeColor("background");
   const draft = useNativeState("");
+  // The native draft state doesn't re-render, so track emptiness for Send.
+  const [hasDraft, setHasDraft] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const rootRef = useRef<ViewInstance>(null);
   const [topOffset, setTopOffset] = useState(0);
@@ -114,7 +117,9 @@ export default function OrderChatScreen() {
                 tintColor={muted}
               />
             </EmptyState.Media>
-            <EmptyState.Title>No chat for this order</EmptyState.Title>
+            <EmptyState.Title className="font-semibold">
+              No chat for this order
+            </EmptyState.Title>
             <EmptyState.Description>
               The chat opens when a maker accepts your request.
             </EmptyState.Description>
@@ -127,42 +132,7 @@ export default function OrderChatScreen() {
   const ownerFirstName = owner.name.replace(/\s+\S\.$/, "");
   const status = statusLabel[order.status];
 
-  const header = (
-    <Stack.Screen
-      options={{
-        title: owner.name,
-        // The ScrollView sits inside KeyboardAvoidingView, so iOS can't find it
-        // for the scroll edge effect. A solid header keeps messages from
-        // showing through the title.
-        headerTransparent: false,
-        headerShadowVisible: true,
-        headerStyle: { backgroundColor: background },
-        headerTitle: () => (
-          <View
-            className="flex-row items-center gap-2"
-            accessible
-            accessibilityRole="header"
-            accessibilityLabel={`${owner.name}, order ${order.code}, ${status}`}
-          >
-            <Avatar size="sm" alt={owner.name}>
-              <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
-            </Avatar>
-            <View className="shrink">
-              <Typography weight="medium" numberOfLines={1}>
-                {owner.name}
-              </Typography>
-              <Typography type="body-xs" color="muted" numberOfLines={1}>
-                <Typography type="body-xs" color="muted" className="font-mono">
-                  {order.code}
-                </Typography>
-                {` · ${status}`}
-              </Typography>
-            </View>
-          </View>
-        ),
-      }}
-    />
-  );
+  const header = <Stack.Screen options={{ title: owner.name }} />;
 
   if (chat.state === "deleted") {
     return (
@@ -177,7 +147,7 @@ export default function OrderChatScreen() {
             <EmptyState.Media variant="icon">
               <SymbolView name="trash" size={26} tintColor={muted} />
             </EmptyState.Media>
-            <EmptyState.Title>
+            <EmptyState.Title className="font-semibold">
               This chat was deleted on {chat.deletedOn}.
             </EmptyState.Title>
             <EmptyState.Description>
@@ -189,13 +159,53 @@ export default function OrderChatScreen() {
     );
   }
 
+  if (chatQuery.isError && !chatQuery.data) {
+    return (
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="bg-background"
+        contentContainerClassName="flex-grow justify-center p-4"
+      >
+        {header}
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <SymbolView
+                name="exclamationmark.bubble"
+                size={26}
+                tintColor={muted}
+              />
+            </EmptyState.Media>
+            <EmptyState.Title className="font-semibold">
+              Couldn’t load this chat
+            </EmptyState.Title>
+            <EmptyState.Description>
+              Check your connection and try again.
+            </EmptyState.Description>
+          </EmptyState.Header>
+          <EmptyState.Content>
+            <Host matchContents seedColor={accent}>
+              <Button
+                variant="filled"
+                label="Try again"
+                onPress={() => chatQuery.refetch()}
+              />
+            </Host>
+          </EmptyState.Content>
+        </EmptyState>
+      </ScrollView>
+    );
+  }
+
   const send = () => {
     const text = draft.get().trim();
     if (!text) return;
     draft.set("");
-    sendMessage(order.id, text).catch((error: Error) => {
+    setHasDraft(false);
+    sendMessage(order.id, text).catch(() => {
       draft.set(text);
-      toast.show({ label: error.message });
+      setHasDraft(true);
+      toast.show({ label: "Couldn’t send your message. Try again." });
     });
   };
 
@@ -223,6 +233,17 @@ export default function OrderChatScreen() {
             scrollRef.current?.scrollToEnd({ animated: false })
           }
         >
+          <Typography.Paragraph
+            type="body-sm"
+            color="muted"
+            align="center"
+            accessibilityLabel={`Order ${order.code}, ${status}`}
+          >
+            <Typography type="body-sm" color="muted" className="font-mono">
+              {order.code}
+            </Typography>
+            {` · ${status}`}
+          </Typography.Paragraph>
           {chat.state === "ending" ? (
             <View className="flex-row items-center gap-3 rounded-2xl bg-surface-secondary p-3">
               <Typography.Paragraph type="body-sm" className="flex-1">
@@ -310,7 +331,7 @@ export default function OrderChatScreen() {
                   accessibilityLabel={bubbleLabel}
                 >
                   {m.photo ? (
-                    <View className="h-40 w-56 overflow-hidden rounded-[18px] bg-surface-secondary">
+                    <View className="h-40 w-56 overflow-hidden rounded-3xl bg-surface-secondary">
                       <Image
                         source={m.photo}
                         contentFit="cover"
@@ -322,7 +343,7 @@ export default function OrderChatScreen() {
                   ) : null}
                   {m.text ? (
                     <View
-                      className={`rounded-[20px] px-3.5 py-2.5 ${mine ? "rounded-br-md bg-accent" : "rounded-bl-md border border-border bg-surface"}`}
+                      className={`rounded-3xl px-3.5 py-2.5 ${mine ? "bg-accent" : "border border-border bg-surface"}`}
                     >
                       <Typography.Paragraph
                         className={mine ? "text-accent-foreground" : undefined}
@@ -346,20 +367,6 @@ export default function OrderChatScreen() {
           className="flex-row items-center gap-2 border-t border-border bg-surface px-3 pt-2"
           style={{ paddingBottom: (keyboardShown ? 0 : insets.bottom) + 8 }}
         >
-          <PressableFeedback
-            accessibilityRole="button"
-            accessibilityLabel="Send a photo"
-            className="size-11 items-center justify-center rounded-full bg-default"
-            onPress={() =>
-              toast.show({ label: "Sending photos is coming soon" })
-            }
-          >
-            <SymbolView
-              name={{ ios: "camera", android: "photo_camera" }}
-              size={20}
-              tintColor={muted}
-            />
-          </PressableFeedback>
           <Host
             matchContents={{ vertical: true }}
             seedColor={accent}
@@ -370,29 +377,37 @@ export default function OrderChatScreen() {
               placeholder="Message"
               accessibilityLabel={`Message ${ownerFirstName}`}
               returnKeyType="send"
+              onChangeText={(text) => setHasDraft(text.trim().length > 0)}
               onSubmitEditing={send}
-              style={{
-                width: "100%",
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                borderRadius: 20,
-                borderWidth: 1,
-                borderColor: border,
-              }}
+              style={{ width: "100%" }}
+              modifiers={
+                Platform.OS === "ios" ? [textFieldStyle("roundedBorder")] : []
+              }
             />
           </Host>
-          <PressableFeedback
-            accessibilityRole="button"
-            accessibilityLabel="Send message"
-            className="size-11 items-center justify-center rounded-full bg-accent"
-            onPress={send}
-          >
-            <SymbolView
-              name={{ ios: "arrow.up", android: "arrow_upward" }}
-              size={20}
-              tintColor={accentForeground}
-            />
-          </PressableFeedback>
+          <Host matchContents seedColor={accent}>
+            {Platform.OS === "ios" ? (
+              <Button
+                variant="filled"
+                disabled={!hasDraft}
+                onPress={send}
+                modifiers={[
+                  controlSize("large"),
+                  buttonBorderShape("circle"),
+                  accessibilityLabel("Send message"),
+                ]}
+              >
+                <Icon name="arrow.up" />
+              </Button>
+            ) : (
+              <Button
+                variant="filled"
+                label="Send"
+                disabled={!hasDraft}
+                onPress={send}
+              />
+            )}
+          </Host>
         </View>
       </KeyboardAvoidingView>
     </View>

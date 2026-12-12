@@ -7,7 +7,13 @@ import {
   useNativeState,
 } from "@expo/ui";
 import { Picker as SwiftPicker, Text as SwiftText } from "@expo/ui/swift-ui";
-import { frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import {
+  controlSize,
+  frame,
+  pickerStyle,
+  tag,
+  textFieldStyle,
+} from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
 import {
   colours,
@@ -50,15 +56,12 @@ export default function AddToCartScreen() {
   );
   const [qty, setQty] = useState(existing?.qty ?? 1);
   const note = useNativeState(existing?.note ?? "");
-  const [accent, link, field, fieldForeground, fieldPlaceholder, fieldBorder] =
-    useThemeColor([
-      "accent",
-      "link",
-      "field",
-      "field-foreground",
-      "field-placeholder",
-      "field-border",
-    ]);
+  const [accent, link, fieldForeground, fieldPlaceholder] = useThemeColor([
+    "accent",
+    "link",
+    "field-foreground",
+    "field-placeholder",
+  ]);
 
   const addLine = () => {
     if (!model) return;
@@ -114,8 +117,6 @@ export default function AddToCartScreen() {
     }
   };
 
-  const sectionLabel = "uppercase tracking-wide";
-
   return (
     <View className="flex-1 bg-background">
       {cancel}
@@ -147,12 +148,7 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className={sectionLabel}
-          >
+          <Typography type="body-sm" weight="medium" color="muted">
             Material
           </Typography>
           {Platform.OS === "ios" ? (
@@ -194,12 +190,7 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-3">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className={sectionLabel}
-          >
+          <Typography type="body-sm" weight="medium" color="muted">
             Colour · {colour.name}
           </Typography>
           <RadioGroup
@@ -234,8 +225,10 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <View className="flex-row items-center justify-between rounded-2xl border border-border bg-surface px-4 py-2">
-            <Typography weight="medium">Quantity</Typography>
+          <View className="flex-row items-center justify-between">
+            <Typography type="body-sm" weight="medium" color="muted">
+              Quantity
+            </Typography>
             <NumberStepper
               value={qty}
               onValueChange={setQty}
@@ -262,13 +255,8 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className={sectionLabel}
-          >
-            Note for the maker · optional
+          <Typography type="body-sm" weight="medium" color="muted">
+            Note for the maker (optional)
           </Typography>
           <Host
             matchContents={{ vertical: true }}
@@ -284,14 +272,10 @@ export default function AddToCartScreen() {
               placeholderTextColor={fieldPlaceholder}
               selectionColor={accent}
               cursorColor={accent}
-              style={{
-                width: "100%",
-                padding: 12,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: fieldBorder,
-                backgroundColor: field,
-              }}
+              style={{ width: "100%" }}
+              modifiers={
+                Platform.OS === "ios" ? [textFieldStyle("roundedBorder")] : []
+              }
               textStyle={{ color: fieldForeground }}
             />
           </Host>
@@ -304,7 +288,7 @@ export default function AddToCartScreen() {
       </ScrollView>
 
       <View
-        className="gap-2 border-t border-border bg-background px-4 pt-3"
+        className="gap-2 bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
         <Typography type="body-xs" color="muted" align="center">
@@ -321,7 +305,7 @@ export default function AddToCartScreen() {
             variant="filled"
             disabled={isSessionPending}
             onPress={addToCart}
-            style={{ height: 48 }}
+            modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
           >
             <Text
               style={{ width: "100%" }}

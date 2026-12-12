@@ -1,5 +1,9 @@
 import { Button, Host, Text, TextInput } from "@expo/ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import {
+  controlSize,
+  frame,
+  textFieldStyle,
+} from "@expo/ui/swift-ui/modifiers";
 import { savedModels } from "@mobile/data/mock";
 import { useSaved } from "@mobile/data/store";
 import { router, Stack } from "expo-router";
@@ -15,22 +19,11 @@ export default function PasteLinkScreen() {
   const saved = useSaved();
   const [link, setLink] = useState("");
   const [error, setError] = useState<string>();
-  const [
-    accent,
-    linkColor,
-    danger,
-    field,
-    fieldForeground,
-    fieldPlaceholder,
-    fieldBorder,
-  ] = useThemeColor([
+  const [accent, linkColor, fieldForeground, fieldPlaceholder] = useThemeColor([
     "accent",
     "link",
-    "danger",
-    "field",
     "field-foreground",
     "field-placeholder",
-    "field-border",
   ]);
 
   const save = () => {
@@ -40,9 +33,7 @@ export default function PasteLinkScreen() {
       return;
     }
     if (!supportedLink.test(url)) {
-      setError(
-        "We can't read models from this site yet. Download the file and use Upload a file.",
-      );
+      setError("Use a link from Printables, MakerWorld or Thingiverse.");
       return;
     }
     // There is no import API yet: save the next mock model instead.
@@ -93,14 +84,10 @@ export default function PasteLinkScreen() {
               placeholderTextColor={fieldPlaceholder}
               selectionColor={accent}
               cursorColor={accent}
-              style={{
-                width: "100%",
-                padding: 12,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: error ? danger : fieldBorder,
-                backgroundColor: field,
-              }}
+              style={{ width: "100%" }}
+              modifiers={
+                Platform.OS === "ios" ? [textFieldStyle("roundedBorder")] : []
+              }
               textStyle={{ color: fieldForeground }}
             />
           </Host>
@@ -120,7 +107,11 @@ export default function PasteLinkScreen() {
           seedColor={accent}
           style={{ width: "100%" }}
         >
-          <Button variant="filled" onPress={save} style={{ height: 48 }}>
+          <Button
+            variant="filled"
+            onPress={save}
+            modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
+          >
             <Text
               style={{ width: "100%" }}
               modifiers={

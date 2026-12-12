@@ -1,7 +1,7 @@
-import { customer } from "@mobile/data/mock";
 import { authClient } from "@mobile/lib/auth-client";
-import { Link } from "expo-router";
-import { Avatar, PressableFeedback, Typography } from "heroui-native";
+import { Link, router, Stack } from "expo-router";
+import { Avatar, PressableFeedback, useThemeColor } from "heroui-native";
+import type { ReactElement } from "react";
 
 /** "Ru Chern Chong" → "RC". */
 export const initialsOf = (name: string) =>
@@ -12,46 +12,56 @@ export const initialsOf = (name: string) =>
     .map((part) => part[0].toUpperCase())
     .join("");
 
-export function AccountButton() {
+/**
+ * The right side of a tab's header: any screen items first, then the account.
+ * Logged out it is a native "Log in" bar button; logged in, the avatar opens
+ * the account. Each item gets its own glass background.
+ * Pass `showLogIn={false}` when the screen itself already asks to log in.
+ */
+export function AccountToolbar({
+  children,
+  showLogIn = true,
+}: {
+  children?: ReactElement;
+  showLogIn?: boolean;
+}) {
   const { data, isPending } = authClient.useSession();
+  const link = useThemeColor("link");
   // Logged in only when the session carries a user; the client can return
   // an object without one (e.g. when the API is unreachable).
-  const session = data?.user ? data : null;
+  const user = data?.user ?? null;
 
-  if (!session && !isPending) {
-    return (
-      <Link href="/login" asChild>
+  const account = user ? (
+    <Stack.Toolbar.View key="account" separateBackground>
+      <Link href="/profile" asChild>
         <PressableFeedback
           accessibilityRole="button"
-          accessibilityLabel="Log in"
-          className="min-h-11 min-w-11 items-center justify-center px-1"
+          accessibilityLabel="Account"
+          // The 40pt avatar gets a 48pt touch target.
+          hitSlop={4}
         >
-          <Typography weight="medium" className="text-link">
-            Log in
-          </Typography>
+          <Avatar size="sm" alt={user.name}>
+            {user.image ? <Avatar.Image source={{ uri: user.image }} /> : null}
+            <Avatar.Fallback>{initialsOf(user.name)}</Avatar.Fallback>
+          </Avatar>
         </PressableFeedback>
       </Link>
-    );
-  }
-
-  const name = session?.user.name || customer.name;
+    </Stack.Toolbar.View>
+  ) : !isPending && showLogIn ? (
+    <Stack.Toolbar.Button
+      key="log-in"
+      separateBackground
+      tintColor={link}
+      onPress={() => router.push("/login")}
+    >
+      Log in
+    </Stack.Toolbar.Button>
+  ) : null;
 
   return (
-    <Link href="/profile" asChild>
-      <PressableFeedback
-        accessibilityRole="button"
-        accessibilityLabel="Account"
-        // The 40pt avatar gets a 48pt touch target.
-        hitSlop={4}
-      >
-        <Avatar size="sm" alt={name}>
-          {session?.user.image ? (
-            <Avatar.Image source={{ uri: session.user.image }} />
-          ) : null}
-          {/* No initials while the session loads. */}
-          <Avatar.Fallback>{session ? initialsOf(name) : null}</Avatar.Fallback>
-        </Avatar>
-      </PressableFeedback>
-    </Link>
+    <Stack.Toolbar placement="right">
+      {children}
+      {account}
+    </Stack.Toolbar>
   );
 }
