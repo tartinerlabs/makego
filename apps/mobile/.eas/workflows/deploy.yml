@@ -7,6 +7,12 @@
 # Created by EAS CLI v28.2.0
 
 name: Deploy to production
+
+on:
+  push:
+    branches: ['main']
+    paths: ['apps/mobile/**']
+
 jobs:
   fingerprint:
     name: Fingerprint
