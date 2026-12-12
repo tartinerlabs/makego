@@ -272,6 +272,38 @@ const users: UserRow[] = [
     area: "Tampines",
     postalCode: "521870",
   },
+  {
+    id: "u_hannah",
+    firstName: "Hannah",
+    lastInitial: "O",
+    initials: "HO",
+    area: "Bedok",
+    postalCode: "460210",
+  },
+  {
+    id: "u_hafiz",
+    firstName: "Hafiz",
+    lastInitial: "M",
+    initials: "HM",
+    area: "Bedok North",
+    postalCode: "470630",
+  },
+  {
+    id: "u_farid",
+    firstName: "Farid",
+    lastInitial: "A",
+    initials: "FA",
+    area: "Pasir Ris",
+    postalCode: "510425",
+  },
+  {
+    id: "u_grace",
+    firstName: "Grace",
+    lastInitial: "L",
+    initials: "GL",
+    area: "Paya Lebar",
+    postalCode: "400310",
+  },
 ];
 
 const stock = (
@@ -347,6 +379,76 @@ const owners: OwnerRow[] = [
     printsDone: 18,
     acceptingJobs: true,
     stock: [stock("pla", 3, ["white", "sand", "charcoal"])],
+  },
+  // More makers near Ru Chern, as in the mobile app's map
+  {
+    userId: "u_weiming",
+    areaCenter: { latitude: 1.348, longitude: 103.938 },
+    area: "Tampines",
+    postalCode: "521870",
+    printer: "Bambu Lab A1",
+    buildVolumeMm: [256, 256, 256],
+    printsDone: 12,
+    acceptingJobs: true,
+    stock: [
+      stock("pla", 3, ["white", "grey", "sand", "charcoal"]),
+      stock("petg", 1, ["white"]),
+    ],
+  },
+  {
+    userId: "u_hannah",
+    areaCenter: { latitude: 1.322, longitude: 103.926 },
+    area: "Bedok",
+    postalCode: "460210",
+    printer: "Bambu Lab A1 mini",
+    buildVolumeMm: [180, 180, 180],
+    printsDone: 7,
+    acceptingJobs: true,
+    stock: [stock("pla", 2, ["white", "grey", "sand", "charcoal"])],
+  },
+  {
+    userId: "u_hafiz",
+    areaCenter: { latitude: 1.335, longitude: 103.924 },
+    area: "Bedok North",
+    postalCode: "470630",
+    printer: "Prusa MK4",
+    buildVolumeMm: [250, 210, 220],
+    printsDone: 31,
+    acceptingJobs: true,
+    stock: [
+      stock("pla", 4, ["white", "grey", "charcoal", "sand"]),
+      stock("petg", 2, ["charcoal", "white"]),
+      stock("tpu", 1, ["charcoal"]),
+    ],
+  },
+  {
+    userId: "u_farid",
+    areaCenter: { latitude: 1.377, longitude: 103.955 },
+    area: "Pasir Ris",
+    postalCode: "510425",
+    printer: "Bambu Lab X1C",
+    buildVolumeMm: [256, 256, 256],
+    printsDone: 64,
+    acceptingJobs: true,
+    stock: [
+      stock("pla", 5, ["white", "grey", "charcoal", "sand", "blue"]),
+      stock("petg", 3, ["charcoal", "white", "grey"]),
+      stock("tpu", 1, ["charcoal"]),
+    ],
+  },
+  {
+    userId: "u_grace",
+    areaCenter: { latitude: 1.321, longitude: 103.897 },
+    area: "Paya Lebar",
+    postalCode: "400310",
+    printer: "Prusa XL",
+    buildVolumeMm: [360, 360, 360],
+    printsDone: 23,
+    acceptingJobs: true,
+    stock: [
+      stock("pla", 3, ["white", "charcoal", "blue"]),
+      stock("petg", 1, ["charcoal"]),
+    ],
   },
 ];
 
@@ -1455,13 +1557,13 @@ type Store = {
   chats: ChatRow[];
 };
 
-const globalStore = globalThis as unknown as { __makegoMockV3?: Store };
+const globalStore = globalThis as unknown as { __makegoMockV4?: Store };
 
-globalStore.__makegoMockV3 ??= structuredClone({
+globalStore.__makegoMockV4 ??= structuredClone({
   users,
   owners,
   orders,
   chats,
 });
 
-export const db: Store = globalStore.__makegoMockV3;
+export const db: Store = globalStore.__makegoMockV4;

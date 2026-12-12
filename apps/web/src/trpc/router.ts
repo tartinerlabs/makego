@@ -1,5 +1,5 @@
 import * as data from "@web/lib/data";
-import type { NewOrderInput } from "@web/lib/data/types";
+import type { NewOrderInput, NewRequestLine } from "@web/lib/data/types";
 import * as z from "zod";
 import { protectedProcedure, publicProcedure, router } from "./init";
 
@@ -32,12 +32,42 @@ const newOrder = z.object({
   travel,
 }) satisfies z.ZodType<NewOrderInput>;
 
+const requestLine = z.object({
+  name: z.string().trim().min(1),
+  material,
+  colourId: z.string().min(1),
+  quantity: z.number().int().positive().max(20),
+  sizeMm: z.tuple([
+    z.number().positive(),
+    z.number().positive(),
+    z.number().positive(),
+  ]),
+  gramsEach: z.number().nonnegative(),
+  minutesEach: z.number().nonnegative(),
+  fileCount: z.number().int().nonnegative(),
+  note: z.string().optional(),
+}) satisfies z.ZodType<NewRequestLine>;
+
+const ownerIds = z.array(z.string().min(1)).min(1);
+
 export const appRouter = router({
   options: publicProcedure.query(() => data.getOrderOptions()),
 
   areaForPostalCode: publicProcedure
     .input(z.object({ postalCode: z.string() }))
     .query(({ input }) => data.getAreaForPostalCode(input.postalCode)),
+
+  makers: router({
+    /** Owners who can print a cart, or an expired or released order. */
+    nearby: protectedProcedure
+      .input(
+        z.union([
+          z.object({ orderId: z.string().min(1) }),
+          z.object({ lines: z.array(requestLine).min(1) }),
+        ]),
+      )
+      .query(({ input }) => data.listNearbyMakers(input)),
+  }),
 
   orders: router({
     list: protectedProcedure.query(() => data.listMyOrders()),
@@ -49,6 +79,18 @@ export const appRouter = router({
     create: protectedProcedure
       .input(newOrder)
       .mutation(({ input }) => data.createOrder(input)),
+
+    /** Sends the cart as one request to the chosen owners. */
+    send: protectedProcedure
+      .input(z.object({ lines: z.array(requestLine).min(1), ownerIds }))
+      .mutation(({ input }) => data.sendRequest(input)),
+
+    /** Sends an expired or released order to new owners. */
+    chooseAgain: protectedProcedure
+      .input(orderId.extend({ ownerIds }))
+      .mutation(({ input }) =>
+        data.chooseMakersAgain(input.id, input.ownerIds),
+      ),
 
     cancel: protectedProcedure
       .input(orderId)

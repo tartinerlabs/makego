@@ -171,7 +171,10 @@ export type Order = OrderTotals & {
   round: number;
   /** Owners the current round went to. */
   candidates: Candidate[];
-  /** Owners asked or released in earlier rounds. They can't be asked again. */
+  /**
+   * Owners asked or released in earlier rounds, including a round that just
+   * ended. They can't be asked again.
+   */
   askedBefore: Maker[];
   sentAt?: string;
   expiresAt?: string;
@@ -365,6 +368,27 @@ export type NewOrderInput = {
   notes?: string;
   pickupArea: string;
   travel: TravelRange;
+};
+
+/** One model in a request sent from the app's cart. */
+export type NewRequestLine = {
+  name: string;
+  material: MaterialId;
+  colourId: string;
+  quantity: number;
+  /** Width × depth × height in millimetres. */
+  sizeMm: [number, number, number];
+  gramsEach: number;
+  minutesEach: number;
+  fileCount: number;
+  note?: string;
+};
+
+/** Owners near the customer, split by whether they can print every line. */
+export type NearbyMakers = {
+  /** Nearest first. */
+  eligible: Maker[];
+  ineligible: { maker: Maker; reason: string }[];
 };
 
 /** Machine-readable reasons a mutation failed, for UI that reacts to a specific case. */

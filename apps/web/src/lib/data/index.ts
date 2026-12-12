@@ -36,7 +36,9 @@ import type {
   LineCheck,
   Maker,
   MaterialId,
+  NearbyMakers,
   NewOrderInput,
+  NewRequestLine,
   Order,
   OrderChatSummary,
   OrderLine,
@@ -266,7 +268,11 @@ function toOrder(row: OrderRow): Order {
         note: c.note,
       }))
       .sort((a, b) => a.maker.distanceKm - b.maker.distanceKm),
-    askedBefore: row.askedBefore.map((id) => maker(id, DISTANCE_KM[id] ?? 5)),
+    // Once a round has ended, its owners count as asked before too.
+    askedBefore: (row.status === "expired" || row.status === "released"
+      ? alreadyAsked(row)
+      : row.askedBefore
+    ).map((id) => maker(id, DISTANCE_KM[id] ?? 5)),
     sentAt: row.sentAt,
     expiresAt: row.expiresAt,
     acceptedAt: row.acceptedAt,
@@ -740,20 +746,203 @@ const myOrderRow = (id: string) =>
 /** Mock distances from the signed-in customer to each owner. */
 const DISTANCE_KM: Record<string, number> = {
   u_junhao: 0.8,
+  u_weiming: 1.1,
   u_priya: 2.1,
   u_daniel: 2.6,
+  u_hafiz: 3.2,
   u_siti: 3.4,
+  u_farid: 3.4,
+  u_hannah: 4.2,
   u_marcus: 4.6,
+  u_grace: 6.1,
 };
+
+/** Most owners a customer can choose for a new request, and when choosing again. */
+const MAX_MAKERS_FIRST = 3;
+const MAX_MAKERS_AGAIN = 5;
+
+const nextOrderId = () =>
+  `MG-${Math.max(...db.orders.map((o) => Number(o.id.slice(3)))) + 1}`;
+
+/** Why this owner can't print every line, in the customer's words. */
+function customerReason(lines: LineRow[], owner: OwnerRow) {
+  for (const line of lines) {
+    const check = lineCheck(line, owner);
+    const material =
+      MATERIALS.find((m) => m.id === line.material)?.name ?? line.material;
+    if (!check.fits) return `${line.name} too big for printer`;
+    if (!check.inStock) {
+      const hasMaterial = owner.stock.some(
+        (s) => s.material === line.material && s.colourIds.length > 0,
+      );
+      return hasMaterial
+        ? `No ${material} ${COLOURS[line.colourId]?.name ?? line.colourId}`
+        : `No ${material}`;
+    }
+  }
+  return undefined;
+}
+
+/** Owners taking requests, nearest first, never the customer themself. */
+function nearbyMakers(lines: LineRow[], exclude: string[]): NearbyMakers {
+  const nearby = db.owners
+    .filter(
+      (o) =>
+        o.acceptingJobs &&
+        o.printer &&
+        o.userId !== CURRENT_CUSTOMER_ID &&
+        !exclude.includes(o.userId),
+    )
+    .map((o) => ({
+      reason: customerReason(lines, o),
+      maker: maker(o.userId, DISTANCE_KM[o.userId] ?? 5),
+    }))
+    .sort((a, b) => a.maker.distanceKm - b.maker.distanceKm);
+  return {
+    eligible: nearby.filter((n) => !n.reason).map((n) => n.maker),
+    ineligible: nearby.flatMap(({ maker, reason }) =>
+      reason ? [{ maker, reason }] : [],
+    ),
+  };
+}
+
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+function toLineRow(line: NewRequestLine, index: number): LineRow {
+  return {
+    id: `l${index + 1}`,
+    name: line.name,
+    material: line.material,
+    colourId: line.colourId,
+    quantity: line.quantity,
+    sizeMm: line.sizeMm,
+    gramsEach: line.gramsEach,
+    minutesEach: line.minutesEach,
+    files: Array.from({ length: Math.max(1, line.fileCount) }, (_, n) => ({
+      name: `${slug(line.name)}-${n + 1}.stl`,
+      sizeBytes: 0,
+    })),
+    note: line.note,
+  };
+}
+
+/** Owners asked before, in this round, or who released it: never asked again. */
+const alreadyAsked = (row: OrderRow) => [
+  ...new Set([
+    ...row.askedBefore,
+    ...row.candidates.map((c) => c.ownerId),
+    ...row.releases.map((r) => r.ownerId),
+  ]),
+];
+
+/** Owners who can print a cart, or an expired or released order. */
+export async function listNearbyMakers(
+  input: { orderId: string } | { lines: NewRequestLine[] },
+): Promise<NearbyMakers | null> {
+  await connection();
+  sweepExpired();
+  if ("orderId" in input) {
+    const row = myOrderRow(input.orderId);
+    return row ? nearbyMakers(row.lines, alreadyAsked(row)) : null;
+  }
+  return nearbyMakers(input.lines.map(toLineRow), []);
+}
+
+/** Sends the whole cart as one request to up to 3 owners. */
+export async function sendRequest(input: {
+  lines: NewRequestLine[];
+  ownerIds: string[];
+}): Promise<ActionResult<{ id: string }>> {
+  if (input.lines.length === 0)
+    return fail("invalid_input", "Your cart is empty.");
+  if (input.lines.some((l) => !Object.hasOwn(COLOURS, l.colourId)))
+    return fail("invalid_input", "Pick one of the colours on offer.");
+  const ownerIds = [...new Set(input.ownerIds)];
+  if (ownerIds.length === 0 || ownerIds.length > MAX_MAKERS_FIRST)
+    return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_FIRST} makers.`);
+  const lines = input.lines.map(toLineRow);
+  const { eligible } = nearbyMakers(lines, []);
+  if (ownerIds.some((id) => !eligible.some((m) => m.id === id)))
+    return fail(
+      "invalid_input",
+      "One of those makers can't print this order. Choose again.",
+    );
+  const at = nowIso();
+  const id = nextOrderId();
+  db.orders.push({
+    id,
+    customerId: CURRENT_CUSTOMER_ID,
+    title:
+      lines.length > 1
+        ? `${lines[0].name} and ${lines.length - 1} more`
+        : lines[0].name,
+    lines,
+    pickupArea: userRow(CURRENT_CUSTOMER_ID).area,
+    travel: "km5",
+    status: "requested",
+    createdAt: at,
+    updatedAt: at,
+    events: [{ status: "requested", at }],
+    round: 1,
+    candidates: ownerIds.map((ownerId) => ({
+      ownerId,
+      state: "waiting",
+      distanceKm: DISTANCE_KM[ownerId] ?? 5,
+    })),
+    askedBefore: [],
+    sentAt: at,
+    expiresAt: new Date(Date.parse(at) + DAY_MS).toISOString(),
+    printedLineIds: [],
+    releases: [],
+  });
+  return { ok: true, data: { id } };
+}
+
+/** Sends an expired or released order to up to 5 new owners. */
+export async function chooseMakersAgain(
+  id: string,
+  ownerIds: string[],
+): Promise<ActionResult> {
+  sweepExpired();
+  const row = myOrderRow(id);
+  if (!row) return fail("not_found", "Order not found.");
+  if (row.status !== "expired" && row.status !== "released")
+    return fail("invalid_state", "This order is already with a maker.");
+  const chosen = [...new Set(ownerIds)];
+  if (chosen.length === 0 || chosen.length > MAX_MAKERS_AGAIN)
+    return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_AGAIN} makers.`);
+  const asked = alreadyAsked(row);
+  const { eligible } = nearbyMakers(row.lines, asked);
+  if (chosen.some((ownerId) => !eligible.some((m) => m.id === ownerId)))
+    return fail(
+      "invalid_input",
+      "One of those makers can't print this order. Choose again.",
+    );
+  const at = nowIso();
+  row.askedBefore = asked;
+  row.round += 1;
+  row.candidates = chosen.map((ownerId) => ({
+    ownerId,
+    state: "waiting",
+    distanceKm: DISTANCE_KM[ownerId] ?? 5,
+  }));
+  row.sentAt = at;
+  row.expiresAt = new Date(Date.parse(at) + DAY_MS).toISOString();
+  setStatus(row, "requested", at);
+  return ok;
+}
 
 export async function createOrder(
   input: NewOrderInput,
 ): Promise<ActionResult<{ id: string }>> {
   if (!Object.hasOwn(COLOURS, input.colourId))
     return fail("invalid_input", "Pick one of the colours on offer.");
-  const next = Math.max(...db.orders.map((o) => Number(o.id.slice(3)))) + 1;
   const at = nowIso();
-  const id = `MG-${next}`;
+  const id = nextOrderId();
   const row: OrderRow = {
     id,
     customerId: CURRENT_CUSTOMER_ID,

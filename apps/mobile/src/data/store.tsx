@@ -3,6 +3,7 @@ import { toAppOrder } from "@mobile/data/orders";
 import type { CartLine, Order } from "@mobile/data/types";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { NewRequestLine as RequestLine } from "@web/lib/data/types";
 import { createContext, type ReactNode, use, useState } from "react";
 
 // In-memory cart so the mock flow is clickable. Replaced by the API later.
@@ -66,6 +67,8 @@ type OrdersStore = {
   /** Set when loading failed; "UNAUTHORIZED" when no one is logged in. */
   error?: { code?: string; message: string };
   refetch: () => void;
+  /** Sends the cart as one request to the chosen makers. Returns the new order's id. */
+  send: (lines: RequestLine[], ownerIds: string[]) => Promise<string>;
   cancel: (orderId: string) => Promise<void>;
   /** The customer confirms they collected every piece. */
   confirmCollected: (orderId: string) => Promise<void>;
@@ -93,6 +96,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const orders = (list.data ?? []).flatMap((o) => toAppOrder(o) ?? []);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: trpc.orders.pathKey() });
+  const sendOrder = useMutation(trpc.orders.send.mutationOptions());
   const cancelOrder = useMutation(trpc.orders.cancel.mutationOptions());
   const collectOrder = useMutation(
     trpc.orders.confirmCollected.mutationOptions(),
@@ -105,6 +109,12 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       ? { code: list.error.data?.code, message: list.error.message }
       : undefined,
     refetch: () => list.refetch(),
+    send: async (lines, ownerIds) => {
+      const result = await sendOrder.mutateAsync({ lines, ownerIds });
+      if (!result.ok) throw new Error(result.error);
+      await refresh();
+      return result.data.id;
+    },
     cancel: async (orderId) => {
       orThrow(await cancelOrder.mutateAsync({ id: orderId }));
       await refresh();

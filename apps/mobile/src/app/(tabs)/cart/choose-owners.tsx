@@ -2,15 +2,16 @@ import { Button, Collapsible, Host, RNHostView, Text } from "@expo/ui";
 import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
 import {
-  cartOwners,
   colours,
   customer,
-  ineligibleOwners,
   MAX_OWNERS_FIRST_ROUND,
   models,
-  owners,
 } from "@mobile/data/mock";
+import { toOwner } from "@mobile/data/orders";
 import { useCart, useOrders } from "@mobile/data/store";
+import type { Material } from "@mobile/data/types";
+import { useTRPC } from "@mobile/lib/trpc";
+import { useQuery } from "@tanstack/react-query";
 import { AppleMaps } from "expo-maps";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -23,12 +24,25 @@ import {
   useThemeColor,
   useToast,
 } from "heroui-native";
-import { useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
+import { useState, useTransition } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/** Whole km from "about 3 km", for sorting makers nearest first. */
-const km = (distance: string) => Number(distance.match(/\d+/)?.[0] ?? 0);
+/** "118 × 64 × 40 mm" -> [118, 64, 40] */
+const sizeMm = (size: string) => {
+  const [w = 1, d = 1, h = 1] = size.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+  return [w, d, h] as [number, number, number];
+};
+
+const materialId = (material: Material) =>
+  material.toLowerCase() as "pla" | "petg" | "tpu";
 
 /** "Jun Hao T." -> "Jun Hao": first names only in copy. */
 const firstName = (name: string) => name.replace(/ \S+\.$/, "");
@@ -39,7 +53,9 @@ const joinNames = (names: string[]) =>
 export default function ChooseOwnersScreen() {
   const { orderId } = useLocalSearchParams<{ orderId?: string }>();
   const { lines, clear } = useCart();
-  const { orders, resend, cancel } = useOrders();
+  const { orders, send, resend, cancel } = useOrders();
+  const trpc = useTRPC();
+  const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
   const [accent, accentForeground, muted, danger, link, foreground] =
@@ -52,12 +68,31 @@ export default function ChooseOwnersScreen() {
       "default-foreground",
     ]);
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
+  // The cart as the API takes it: one line per model.
+  const requestLines = lines.flatMap((line) => {
+    const model = models.find((m) => m.id === line.modelId);
+    return model
+      ? [
+          {
+            name: model.name,
+            material: materialId(line.material),
+            colourId: line.colourId,
+            quantity: line.qty,
+            sizeMm: sizeMm(model.size),
+            gramsEach: model.grams,
+            minutesEach: model.minutes,
+            fileCount: model.parts,
+            note: line.note,
+          },
+        ]
+      : [];
+  });
   /** Gives the small text buttons a 44pt tap target. */
   const tapTarget =
     Platform.OS === "ios"
       ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
       : [];
-  const [chosen, setChosen] = useState(orderId ? [] : ["junhao", "siti"]);
+  const [chosen, setChosen] = useState<string[]>([]);
   const [isIneligibleOpen, setIsIneligibleOpen] = useState(false);
   /** Snapshot shown after sending, so it survives the cart being cleared. */
   const [sent, setSent] = useState<{
@@ -65,6 +100,13 @@ export default function ChooseOwnersScreen() {
     code?: string;
     tiles: { image?: string; hex: string }[];
   }>();
+
+  const makers = useQuery({
+    ...trpc.makers.nearby.queryOptions(
+      order ? { orderId: order.id } : { lines: requestLines },
+    ),
+    enabled: !sent && (order ? true : !orderId && requestLines.length > 0),
+  });
 
   if (sent) {
     const goToOrder = () => {
@@ -77,8 +119,8 @@ export default function ChooseOwnersScreen() {
       }
       router.dismissAll();
       router.navigate(
-        orders.some((o) => o.id === "mg-1052")
-          ? { pathname: "/orders/[orderId]", params: { orderId: "mg-1052" } }
+        sent.code
+          ? { pathname: "/orders/[orderId]", params: { orderId: sent.code } }
           : "/orders",
       );
     };
@@ -226,6 +268,20 @@ export default function ChooseOwnersScreen() {
     );
   }
 
+  if (makers.isLoading || makers.error) {
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
+        {makers.error ? (
+          <Typography color="muted" align="center">
+            Couldn’t load makers near you. {makers.error.message}
+          </Typography>
+        ) : (
+          <ActivityIndicator accessibilityLabel="Finding makers near you" />
+        )}
+      </View>
+    );
+  }
+
   const max = order?.maxOwners ?? MAX_OWNERS_FIRST_ROUND;
 
   const items = order
@@ -260,26 +316,15 @@ export default function ChooseOwnersScreen() {
     ...items.map((item) => Number.parseInt(item.size, 10) || 0),
   );
 
-  const releaserId = order?.releasedBy
-    ? owners.find((o) => o.name.startsWith(`${order.releasedBy} `))?.id
-    : undefined;
-  const hidden = new Set([
-    ...(order?.askedBefore ?? []).map((asked) => asked.id),
-    ...(releaserId ? [releaserId] : []),
-  ]);
-  const ineligible = order?.ineligible ?? [];
-  const eligibleOwners = [
-    ...(order
-      ? owners.filter(
-          (o) =>
-            !hidden.has(o.id) && !ineligible.some((i) => i.ownerId === o.id),
-        )
-      : cartOwners),
-  ].sort((a, b) => km(a.distance) - km(b.distance));
-  const lockedOwners = ineligible.flatMap(({ ownerId, reason }) => {
-    const owner = owners.find((o) => o.id === ownerId);
-    return owner && !hidden.has(owner.id) ? [{ owner, reason }] : [];
-  });
+  // The API leaves out makers asked before or who released this order.
+  const eligibleOwners = (makers.data?.eligible ?? []).map(toOwner);
+  const ineligible = (makers.data?.ineligible ?? []).map(
+    ({ maker, reason }) => ({ owner: toOwner(maker), reason }),
+  );
+  // Choosing again lists them inline; a new cart folds them away.
+  const lockedOwners = order ? ineligible : [];
+  const hiddenCount = order?.askedBefore?.length ?? 0;
+  const ineligibleOwners = order ? [] : ineligible;
   const askedNames = joinNames(
     (order?.askedBefore ?? []).map((asked) => firstName(asked.name)),
   );
@@ -296,22 +341,26 @@ export default function ChooseOwnersScreen() {
           : current,
     );
 
-  const sendRequest = () => {
-    const names = chosen.flatMap((id) => {
-      const owner = owners.find((o) => o.id === id);
-      return owner ? [firstName(owner.name)] : [];
+  const sendRequest = () =>
+    startTransition(async () => {
+      const names = chosen.flatMap((id) => {
+        const owner = eligibleOwners.find((o) => o.id === id);
+        return owner ? [firstName(owner.name)] : [];
+      });
+      const tiles = items.slice(0, 2).map(({ image, hex }) => ({ image, hex }));
+      try {
+        if (order) {
+          await resend(order.id, chosen);
+          setSent({ names, code: order.code, tiles });
+          return;
+        }
+        const code = await send(requestLines, chosen);
+        setSent({ names, code, tiles });
+        clear();
+      } catch (error) {
+        toast.show({ label: (error as Error).message });
+      }
     });
-    const tiles = items.slice(0, 2).map(({ image, hex }) => ({ image, hex }));
-    if (order) {
-      resend(order.id, chosen);
-      setSent({ names, code: order.code, tiles });
-      return;
-    }
-    // The mock flow lands on MG-1052, the open request in the sample orders.
-    const code = orders.find((o) => o.id === "mg-1052")?.code;
-    setSent({ names, code, tiles });
-    clear();
-  };
 
   const confirmCancel = (orderId: string) =>
     Alert.alert(
@@ -322,11 +371,13 @@ export default function ChooseOwnersScreen() {
         {
           text: "Cancel order",
           style: "destructive",
-          onPress: () => {
-            cancel(orderId);
-            router.dismissTo("/orders");
-            toast.show({ label: "Order cancelled" });
-          },
+          onPress: () =>
+            cancel(orderId)
+              .then(() => {
+                router.dismissTo("/orders");
+                toast.show({ label: "Order cancelled" });
+              })
+              .catch((error: Error) => toast.show({ label: error.message })),
         },
       ],
     );
@@ -524,7 +575,7 @@ export default function ChooseOwnersScreen() {
                 Choose up to {max} makers
               </Typography.Heading>
               {postalCode}
-              {hidden.size > 0 ? (
+              {hiddenCount > 0 ? (
                 <View className="flex-row items-center gap-1">
                   <SymbolView
                     name="eye.slash"
@@ -533,8 +584,8 @@ export default function ChooseOwnersScreen() {
                     accessible={false}
                   />
                   <Typography type="body-sm" color="muted">
-                    {hidden.size} {hidden.size === 1 ? "maker" : "makers"} you
-                    asked before {hidden.size === 1 ? "is" : "are"} hidden
+                    {hiddenCount} {hiddenCount === 1 ? "maker" : "makers"} you
+                    asked before {hiddenCount === 1 ? "is" : "are"} hidden
                   </Typography>
                 </View>
               ) : null}
@@ -648,7 +699,7 @@ export default function ChooseOwnersScreen() {
                 </Button>
               </Host>
             </>
-          ) : (
+          ) : ineligibleOwners.length > 0 ? (
             <Host
               matchContents={{ vertical: true }}
               seedColor={accent}
@@ -662,7 +713,7 @@ export default function ChooseOwnersScreen() {
               >
                 <RNHostView matchContents={{ vertical: true }}>
                   <View className="gap-3 py-2">
-                    {ineligibleOwners.map((other) => (
+                    {ineligibleOwners.map(({ owner: other, reason }) => (
                       <View
                         key={other.name}
                         className="flex-row items-center gap-3"
@@ -675,7 +726,7 @@ export default function ChooseOwnersScreen() {
                             {other.name}
                           </Typography>
                           <Typography type="body-xs" color="muted">
-                            {other.area} · {other.distance} · {other.reason}
+                            {other.area} · {other.distance} · {reason}
                           </Typography>
                         </View>
                       </View>
@@ -684,7 +735,7 @@ export default function ChooseOwnersScreen() {
                 </RNHostView>
               </Collapsible>
             </Host>
-          )}
+          ) : null}
         </View>
       </ScrollView>
 
@@ -697,7 +748,11 @@ export default function ChooseOwnersScreen() {
           seedColor={accent}
           style={{ width: "100%" }}
         >
-          <Button variant="filled" disabled={count === 0} onPress={sendRequest}>
+          <Button
+            variant="filled"
+            disabled={count === 0 || isPending}
+            onPress={sendRequest}
+          >
             <Text
               style={{ width: "100%" }}
               modifiers={
