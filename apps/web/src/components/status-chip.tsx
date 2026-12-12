@@ -1,6 +1,6 @@
 import { Chip } from "@heroui/react";
-import type { OrderStatus } from "@/lib/data/types";
-import { STATUS_LABEL } from "@/lib/format";
+import type { OrderStatus } from "@web/lib/data/types";
+import { STATUS_LABEL } from "@web/lib/format";
 
 const COLOR = {
   requested: "default",

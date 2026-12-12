@@ -5,18 +5,18 @@ import {
   ProgressBar,
   Skeleton,
 } from "@heroui/react";
-import { Check, CircleCheck, Clock, MapPin, Package } from "lucide-react";
-import type { Metadata } from "next";
-import NextLink from "next/link";
-import { redirect } from "next/navigation";
-import { type ReactNode, Suspense } from "react";
 import type {
   Colour,
   Material,
   OwnerOnboarding,
   OwnerProfile,
-} from "@/lib/data";
-import { getOnboarding, getOrderOptions, getOwnerProfile } from "@/lib/data";
+} from "@web/lib/data";
+import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
+import { Check, CircleCheck, Clock, MapPin, Package } from "lucide-react";
+import type { Metadata } from "next";
+import NextLink from "next/link";
+import { redirect } from "next/navigation";
+import { type ReactNode, Suspense } from "react";
 import { FilamentForm } from "./_components/filament-form";
 import { GoLiveCard } from "./_components/go-live-card";
 import { PickupForm } from "./_components/pickup-form";

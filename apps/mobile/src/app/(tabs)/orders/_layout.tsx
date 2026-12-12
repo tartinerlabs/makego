@@ -1,6 +1,5 @@
+import { AccountButton } from "@mobile/components/account-button";
 import { Stack } from "expo-router";
-
-import { AccountButton } from "@/components/account-button";
 
 export const unstable_settings = { anchor: "index" };
 

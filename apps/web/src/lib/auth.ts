@@ -1,9 +1,9 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { db } from "@web/db";
+import * as schema from "@web/db/schema/auth";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { oAuthProxy } from "better-auth/plugins";
-import { db } from "@/db";
-import * as schema from "@/db/schema/auth";
 
 export const auth = betterAuth({
   // One allowlist for every host the app runs on. BETTER_AUTH_URL holds the

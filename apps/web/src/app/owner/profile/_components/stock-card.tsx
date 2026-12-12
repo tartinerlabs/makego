@@ -9,14 +9,14 @@ import {
   Label,
   Switch,
 } from "@heroui/react";
-import { useState } from "react";
-import { setMaterialStockAction } from "@/lib/actions";
+import { setMaterialStockAction } from "@web/lib/actions";
 import type {
   Colour,
   Material,
   MaterialId,
   StockMaterial,
-} from "@/lib/data/types";
+} from "@web/lib/data/types";
+import { useState } from "react";
 import { SaveError, SaveStatus, useAutosave } from "./autosave";
 
 type Props = {

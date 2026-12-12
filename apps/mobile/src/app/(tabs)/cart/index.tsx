@@ -1,14 +1,13 @@
 import { Button, Host, Text } from "@expo/ui";
 import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
+import { ModelTile } from "@mobile/components/model-tile";
+import { colours, models } from "@mobile/data/mock";
+import { useCart } from "@mobile/data/store";
 import { router } from "expo-router";
 import { Card, Separator, Typography, useThemeColor } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-import { ModelTile } from "@/components/model-tile";
-import { colours, models } from "@/data/mock";
-import { useCart } from "@/data/store";
 
 export default function CartScreen() {
   const { lines, remove } = useCart();

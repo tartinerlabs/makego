@@ -1,9 +1,9 @@
 "use client";
 
 import { Alert, Button, Card, Chip, toast } from "@heroui/react";
+import { changeTravelAction } from "@web/lib/actions";
 import { ChevronRight, Clock, RefreshCw } from "lucide-react";
 import { type ReactNode, useState, useTransition } from "react";
-import { changeTravelAction } from "@/lib/actions";
 import { CancelOrderButton } from "./cancel-order-button";
 
 function NoticeHeader({

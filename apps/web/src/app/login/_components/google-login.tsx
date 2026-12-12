@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@heroui/react";
+import { authClient } from "@web/lib/auth-client";
 import { useTransition } from "react";
-import { authClient } from "@/lib/auth-client";
 
 export function GoogleLogin() {
   const [isPending, startTransition] = useTransition();

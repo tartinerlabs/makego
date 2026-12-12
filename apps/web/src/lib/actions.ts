@@ -6,14 +6,14 @@
  * (Better Auth session, owner capability) also belong here.
  */
 
-import { refresh, revalidatePath } from "next/cache";
-import * as data from "@/lib/data";
+import * as data from "@web/lib/data";
 import type {
   ActionResult,
   MaterialId,
   NewOrderInput,
   TravelRange,
-} from "@/lib/data/types";
+} from "@web/lib/data/types";
+import { refresh, revalidatePath } from "next/cache";
 
 /**
  * Refresh after every action, including failures: a failure usually means the

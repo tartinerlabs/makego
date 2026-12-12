@@ -10,20 +10,23 @@ import {
   Table,
   toast,
 } from "@heroui/react";
-import { Check, Clock, FileText, MapPin, Users } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { AcceptRequestButton } from "@/app/owner/_components/accept-request-button";
+import { AcceptRequestButton } from "@web/app/owner/_components/accept-request-button";
 import {
   expiresIn,
   MATERIAL_NAME,
   plural,
   sentTo,
-} from "@/app/owner/_components/request-format";
-import { declineRequestAction, undoDeclineRequestAction } from "@/lib/actions";
-import type { LineCheck, ReadyOnOption, Request } from "@/lib/data/types";
-import { formatDimensions, formatKm, formatMinutes } from "@/lib/format";
+} from "@web/app/owner/_components/request-format";
+import {
+  declineRequestAction,
+  undoDeclineRequestAction,
+} from "@web/lib/actions";
+import type { LineCheck, ReadyOnOption, Request } from "@web/lib/data/types";
+import { formatDimensions, formatKm, formatMinutes } from "@web/lib/format";
+import { Check, Clock, FileText, MapPin, Users } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 
 /** One request with all its models, before accepting: no name, no files. */
 export function RequestDetail({

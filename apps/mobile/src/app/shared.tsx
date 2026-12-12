@@ -1,12 +1,11 @@
 import { Button, Host, Text } from "@expo/ui";
 import { frame } from "@expo/ui/swift-ui/modifiers";
+import { ModelTile } from "@mobile/components/model-tile";
+import { savedModels } from "@mobile/data/mock";
 import { router } from "expo-router";
 import { Chip, Typography, useThemeColor } from "heroui-native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-import { ModelTile } from "@/components/model-tile";
-import { savedModels } from "@/data/mock";
 
 export default function SharedScreen() {
   const insets = useSafeAreaInsets();

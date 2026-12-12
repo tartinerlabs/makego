@@ -10,8 +10,8 @@ import {
   Spinner,
   toast,
 } from "@heroui/react";
+import { markReadyAction } from "@web/lib/actions";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { markReadyAction } from "@/lib/actions";
 
 type Props = {
   jobId: string;

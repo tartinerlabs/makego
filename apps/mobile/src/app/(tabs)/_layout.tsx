@@ -1,7 +1,6 @@
+import { useCart } from "@mobile/data/store";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useThemeColor } from "heroui-native";
-
-import { useCart } from "@/data/store";
 
 export default function TabsLayout() {
   const { lines } = useCart();

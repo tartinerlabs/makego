@@ -7,9 +7,9 @@ import {
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@heroui-pro/react";
+import { listMyOrders, type Order } from "@web/lib/data";
 import { Box } from "lucide-react";
 import Link from "next/link";
-import { listMyOrders, type Order } from "@/lib/data";
 import { type OrderRow, OrdersTable } from "./orders-table";
 
 const SG = "Asia/Singapore";

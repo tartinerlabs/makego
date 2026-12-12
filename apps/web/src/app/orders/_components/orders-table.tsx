@@ -9,12 +9,12 @@ import {
   useMediaQuery,
 } from "@heroui/react";
 import { Segment } from "@heroui-pro/react";
+import { StatusChip } from "@web/components/status-chip";
+import type { Colour, OrderStatus } from "@web/lib/data/types";
+import { isActive } from "@web/lib/format";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type Key, useState } from "react";
-import { StatusChip } from "@/components/status-chip";
-import type { Colour, OrderStatus } from "@/lib/data/types";
-import { isActive } from "@/lib/format";
 
 export type OrderRow = {
   id: string;

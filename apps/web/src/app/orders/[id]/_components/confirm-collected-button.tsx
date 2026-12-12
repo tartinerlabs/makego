@@ -1,8 +1,8 @@
 "use client";
 
 import { Button, toast } from "@heroui/react";
+import { confirmCollectedAction } from "@web/lib/actions";
 import { useTransition } from "react";
-import { confirmCollectedAction } from "@/lib/actions";
 
 /** After the owner hands over: the customer confirms they have every piece. */
 export function ConfirmCollectedButton({ orderId }: { orderId: string }) {

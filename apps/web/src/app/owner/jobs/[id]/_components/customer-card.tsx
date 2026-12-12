@@ -1,9 +1,9 @@
 import { Avatar, Card, Chip } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
+import type { Job } from "@web/lib/data/types";
+import { formatKm } from "@web/lib/format";
 import { MessageSquare } from "lucide-react";
 import NextLink from "next/link";
-import type { Job } from "@/lib/data/types";
-import { formatKm } from "@/lib/format";
 
 /** Who the order is for, and the way into the order chat. */
 export function CustomerCard({ job }: { job: Job }) {

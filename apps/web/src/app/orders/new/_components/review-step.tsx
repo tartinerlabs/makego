@@ -11,15 +11,15 @@ import {
   Select,
 } from "@heroui/react";
 import { Segment } from "@heroui-pro/react";
-import { Box, CircleCheck, TriangleAlert } from "lucide-react";
-import type { ReactNode } from "react";
 import type {
   Colour,
   Material,
   ModelFile,
   TravelRange,
-} from "@/lib/data/types";
-import { formatDimensions, formatMinutes, TRAVEL_LABEL } from "@/lib/format";
+} from "@web/lib/data/types";
+import { formatDimensions, formatMinutes, TRAVEL_LABEL } from "@web/lib/format";
+import { Box, CircleCheck, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import { GRAMS_EACH, MINUTES_EACH } from "./model";
 
 const RANGES: TravelRange[] = ["area", "km5", "km10"];

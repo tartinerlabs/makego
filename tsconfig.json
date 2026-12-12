@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@mobile/*": ["./apps/mobile/src/*"],
+      "@web/*": ["./apps/web/src/*"]
+    }
+  },
+  "files": []
+}

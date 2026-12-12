@@ -12,10 +12,10 @@ import {
   Select,
   TextField,
 } from "@heroui/react";
+import { updatePickupLocationAction } from "@web/lib/actions";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
-import { updatePickupLocationAction } from "@/lib/actions";
 
 type Props = {
   postalCode: string;

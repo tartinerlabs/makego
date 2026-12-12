@@ -1,7 +1,6 @@
+import { statusLabel } from "@mobile/data/mock";
+import type { OrderStatus } from "@mobile/data/types";
 import { Chip } from "heroui-native";
-
-import { statusLabel } from "@/data/mock";
-import type { OrderStatus } from "@/data/types";
 
 const colorFor = {
   requested: "default",

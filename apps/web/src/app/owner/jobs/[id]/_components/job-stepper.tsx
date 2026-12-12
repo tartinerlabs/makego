@@ -1,8 +1,8 @@
 "use client";
 
 import { Stepper } from "@heroui-pro/react";
-import type { JobStep } from "@/lib/data/types";
-import { formatDateTime } from "@/lib/format";
+import type { JobStep } from "@web/lib/data/types";
+import { formatDateTime } from "@web/lib/format";
 
 /** Accepted → Printing → Ready → Handed over, with the current step marked. */
 export function JobStepper({

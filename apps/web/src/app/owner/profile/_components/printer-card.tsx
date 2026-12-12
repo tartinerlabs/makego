@@ -1,9 +1,9 @@
 "use client";
 
 import { Card, FieldError, Input, Label, Link, TextField } from "@heroui/react";
+import { savePrinterAction } from "@web/lib/actions";
+import type { OwnerProfile } from "@web/lib/data/types";
 import { useState } from "react";
-import { savePrinterAction } from "@/lib/actions";
-import type { OwnerProfile } from "@/lib/data/types";
 import { SaveStatus, useAutosave } from "./autosave";
 
 type Props = Pick<OwnerProfile, "printer" | "buildVolumeMm" | "printsDone">;

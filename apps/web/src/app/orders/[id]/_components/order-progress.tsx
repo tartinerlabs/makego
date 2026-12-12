@@ -7,10 +7,10 @@ import {
   TimelineMarker,
   TimelineRoot,
 } from "@heroui-pro/react";
+import type { Order, OrderStatus } from "@web/lib/data";
+import { formatDateTime, formatDay } from "@web/lib/format";
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Order, OrderStatus } from "@/lib/data";
-import { formatDateTime, formatDay } from "@/lib/format";
 
 type StepState = "done" | "current" | "upcoming" | "stopped";
 

@@ -2,6 +2,7 @@
 
 import { Avatar, Dropdown, Label } from "@heroui/react";
 import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
+import { authClient } from "@web/lib/auth-client";
 import {
   ChevronDown,
   CirclePlus,
@@ -15,7 +16,6 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
-import { authClient } from "@/lib/auth-client";
 
 type Side = "customer" | "owner";
 

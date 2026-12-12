@@ -1,7 +1,6 @@
 import { Button, FieldGroup, Host, ListItem, Text } from "@expo/ui";
+import { customer } from "@mobile/data/mock";
 import { Avatar, useThemeColor, useToast } from "heroui-native";
-
-import { customer } from "@/data/mock";
 
 export default function ProfileScreen() {
   const { toast } = useToast();

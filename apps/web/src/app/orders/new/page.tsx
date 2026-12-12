@@ -1,6 +1,6 @@
+import { getOrderOptions } from "@web/lib/data";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { getOrderOptions } from "@/lib/data";
 import { NewOrderFlow } from "./_components/new-order-flow";
 import { NewOrderSkeleton } from "./_components/new-order-skeleton";
 

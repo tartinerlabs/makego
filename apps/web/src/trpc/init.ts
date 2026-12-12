@@ -1,6 +1,6 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
-import { auth } from "@/lib/auth";
+import { auth } from "@web/lib/auth";
 
 /**
  * Reads the Better Auth session from the request. The web app sends its session

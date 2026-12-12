@@ -10,11 +10,11 @@ import {
   PromptInput,
   useChatConversation,
 } from "@heroui-pro/react";
+import { sendChatMessageAction } from "@web/lib/actions";
+import type { ChatMessage as Message } from "@web/lib/data/types";
+import { formatDateTime } from "@web/lib/format";
 import { ArrowUp, ImageIcon, ImagePlus } from "lucide-react";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
-import { sendChatMessageAction } from "@/lib/actions";
-import type { ChatMessage as Message } from "@/lib/data/types";
-import { formatDateTime } from "@/lib/format";
 
 /** Mock photo keys from the data layer, described for screen readers. */
 const PHOTO_ALT: Record<string, string> = {

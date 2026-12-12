@@ -1,10 +1,10 @@
 import { buttonVariants, Card } from "@heroui/react";
+import { StatusChip } from "@web/components/status-chip";
+import { getMyOrder, getOrderOptions } from "@web/lib/data";
 import { Check, Clock, MapPin, User } from "lucide-react";
 import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { StatusChip } from "@/components/status-chip";
-import { getMyOrder, getOrderOptions } from "@/lib/data";
 
 function NextItem({
   icon,

@@ -1,4 +1,4 @@
-import type { ModelFile } from "@/lib/data/types";
+import type { ModelFile } from "@web/lib/data/types";
 
 /**
  * Client-side stand-ins for what the API will do when a model is uploaded:

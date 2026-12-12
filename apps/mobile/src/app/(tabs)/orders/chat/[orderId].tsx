@@ -1,4 +1,6 @@
 import { Host, TextInput, useNativeState } from "@expo/ui";
+import { statusLabel } from "@mobile/data/mock";
+import { useOrders } from "@mobile/data/store";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -23,9 +25,6 @@ import {
   type ViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-import { statusLabel } from "@/data/mock";
-import { useOrders } from "@/data/store";
 
 export default function OrderChatScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();

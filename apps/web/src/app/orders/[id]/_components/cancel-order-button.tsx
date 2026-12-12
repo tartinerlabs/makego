@@ -1,8 +1,8 @@
 "use client";
 
 import { AlertDialog, Button, toast } from "@heroui/react";
+import { cancelOrderAction } from "@web/lib/actions";
 import { useState, useTransition } from "react";
-import { cancelOrderAction } from "@/lib/actions";
 
 /** "Cancel order…" with a confirm dialog. Only waiting orders can be cancelled. */
 export function CancelOrderButton({

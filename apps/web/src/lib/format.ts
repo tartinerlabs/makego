@@ -1,4 +1,4 @@
-import type { Order, OrderStatus, TravelRange } from "@/lib/data/types";
+import type { Order, OrderStatus, TravelRange } from "@web/lib/data/types";
 
 const SG = "Asia/Singapore";
 

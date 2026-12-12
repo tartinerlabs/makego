@@ -15,8 +15,8 @@ import {
   toast,
   useOverlayState,
 } from "@heroui/react";
+import { releaseJobAction } from "@web/lib/actions";
 import { useState, useTransition } from "react";
-import { releaseJobAction } from "@/lib/actions";
 
 const REASONS = [
   "Printer problem",

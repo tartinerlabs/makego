@@ -10,8 +10,8 @@ import {
   Select,
   TextField,
 } from "@heroui/react";
+import { updatePickupLocationAction } from "@web/lib/actions";
 import { useState } from "react";
-import { updatePickupLocationAction } from "@/lib/actions";
 import { SaveError, SaveStatus, useAutosave } from "./autosave";
 
 type Props = { area: string; postalCode: string; areas: string[] };

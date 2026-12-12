@@ -1,4 +1,8 @@
 import { Button, Host } from "@expo/ui";
+import { AccountButton } from "@mobile/components/account-button";
+import { ModelTile } from "@mobile/components/model-tile";
+import { savedModels } from "@mobile/data/mock";
+import { useCart } from "@mobile/data/store";
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -10,11 +14,6 @@ import {
 } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
 import { ScrollView, View } from "react-native";
-
-import { AccountButton } from "@/components/account-button";
-import { ModelTile } from "@/components/model-tile";
-import { savedModels } from "@/data/mock";
-import { useCart } from "@/data/store";
 
 export default function SavedScreen() {
   const { lines } = useCart();
@@ -67,11 +66,7 @@ export default function SavedScreen() {
           <EmptyState>
             <EmptyState.Header>
               <EmptyState.Media variant="icon">
-                <SymbolView
-                  name="bookmark"
-                  size={24}
-                  tintColor={mutedColor}
-                />
+                <SymbolView name="bookmark" size={24} tintColor={mutedColor} />
               </EmptyState.Media>
               <EmptyState.Title>Nothing saved yet</EmptyState.Title>
               <EmptyState.Description>

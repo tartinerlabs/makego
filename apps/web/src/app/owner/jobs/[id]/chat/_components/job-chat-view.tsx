@@ -1,11 +1,11 @@
 import { Alert, Avatar, Breadcrumbs, Card, Chip, Link } from "@heroui/react";
+import { StatusChip } from "@web/components/status-chip";
+import { getJob, getJobChat, type Job, type JobChat } from "@web/lib/data";
+import { formatDateTime, formatDay, formatMinutes } from "@web/lib/format";
 import { Check, Clock, Lock } from "lucide-react";
 import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { StatusChip } from "@/components/status-chip";
-import { getJob, getJobChat, type Job, type JobChat } from "@/lib/data";
-import { formatDateTime, formatDay, formatMinutes } from "@/lib/format";
 import { HandoverCard } from "../../_components/handover-card";
 import { JobStepper } from "../../_components/job-stepper";
 import { ChatThread } from "./chat-thread";

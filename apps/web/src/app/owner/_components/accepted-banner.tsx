@@ -1,8 +1,8 @@
 import { buttonVariants, Card, Chip } from "@heroui/react";
+import type { Job } from "@web/lib/data/types";
+import { formatDay, formatKm } from "@web/lib/format";
 import { Check, FileText, User, Users, X } from "lucide-react";
 import Link from "next/link";
-import type { Job } from "@/lib/data/types";
-import { formatDay, formatKm } from "@/lib/format";
 import { MATERIAL_NAME, plural } from "./request-format";
 
 /** "Accepted and cleared": shown on the inbox right after accepting a request. */

@@ -1,12 +1,12 @@
 import { Card, Chip } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import { EmptyState } from "@heroui-pro/react";
+import { StatusChip } from "@web/components/status-chip";
+import { type Job, listMyJobs } from "@web/lib/data";
+import { formatDateTime, formatDay } from "@web/lib/format";
 import { ClipboardList } from "lucide-react";
 import NextLink from "next/link";
 import type { ReactNode } from "react";
-import { StatusChip } from "@/components/status-chip";
-import { type Job, listMyJobs } from "@/lib/data";
-import { formatDateTime, formatDay } from "@/lib/format";
 
 const nums = (text: string) => (
   <span className="whitespace-nowrap font-mono tabular-nums">{text}</span>

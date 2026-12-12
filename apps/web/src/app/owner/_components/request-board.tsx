@@ -2,16 +2,16 @@
 
 import { Button, buttonVariants, Card, toast } from "@heroui/react";
 import { EmptyState } from "@heroui-pro/react";
-import { Clock, Inbox, MapPin, Pause, Users } from "lucide-react";
-import Link from "next/link";
-import { type ReactNode, useState, useTransition } from "react";
 import {
   declineRequestAction,
   dismissRequestAction,
   undoDeclineRequestAction,
-} from "@/lib/actions";
-import type { ReadyOnOption, Request } from "@/lib/data/types";
-import { formatKm, formatMinutes } from "@/lib/format";
+} from "@web/lib/actions";
+import type { ReadyOnOption, Request } from "@web/lib/data/types";
+import { formatKm, formatMinutes } from "@web/lib/format";
+import { Clock, Inbox, MapPin, Pause, Users } from "lucide-react";
+import Link from "next/link";
+import { type ReactNode, useState, useTransition } from "react";
 import { AcceptRequestButton } from "./accept-request-button";
 import { expiresIn, requestSize, requestSpec, sentTo } from "./request-format";
 

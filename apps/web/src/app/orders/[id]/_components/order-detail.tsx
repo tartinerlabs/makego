@@ -11,13 +11,13 @@ import {
   Card,
   Chip,
 } from "@heroui/react";
+import { StatusChip } from "@web/components/status-chip";
+import { getMyOrder, getOrderOptions, type Order } from "@web/lib/data";
+import { formatDateTime, formatDimensions } from "@web/lib/format";
 import { Check, Clock, Lock, MapPin } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { StatusChip } from "@/components/status-chip";
-import { getMyOrder, getOrderOptions, type Order } from "@/lib/data";
-import { formatDateTime, formatDimensions } from "@/lib/format";
 import { CancelOrderButton } from "./cancel-order-button";
 import { ConfirmCollectedButton } from "./confirm-collected-button";
 import { OrderBreadcrumbs } from "./order-breadcrumbs";

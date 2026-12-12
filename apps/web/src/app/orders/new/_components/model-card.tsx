@@ -17,10 +17,10 @@ import {
   TextField,
 } from "@heroui/react";
 import { DropZone, useDropZonePickerContext } from "@heroui-pro/react";
+import type { ModelFile } from "@web/lib/data/types";
+import { formatBytes, formatDimensions } from "@web/lib/format";
 import { Box, Upload } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import type { ModelFile } from "@/lib/data/types";
-import { formatBytes, formatDimensions } from "@/lib/format";
 import {
   ACCEPT_ATTR,
   extensionOf,

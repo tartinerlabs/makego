@@ -1,6 +1,6 @@
+import { AppShell } from "@web/components/app-shell";
+import { getOwnerNavCounts } from "@web/lib/data";
 import { Suspense } from "react";
-import { AppShell } from "@/components/app-shell";
-import { getOwnerNavCounts } from "@/lib/data";
 
 export default function OwnerLayout({ children }: LayoutProps<"/owner">) {
   return (

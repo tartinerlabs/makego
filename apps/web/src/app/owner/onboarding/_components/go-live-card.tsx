@@ -1,9 +1,9 @@
 "use client";
 
 import { Alert, AlertDialog, Button, Card, Switch } from "@heroui/react";
+import { setAcceptingJobsAction } from "@web/lib/actions";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { setAcceptingJobsAction } from "@/lib/actions";
 
 type Props = { canGoLive: boolean; acceptingJobs: boolean; area: string };
 

@@ -1,5 +1,10 @@
 import { Button, Host, Text } from "@expo/ui";
 import { frame } from "@expo/ui/swift-ui/modifiers";
+import { ModelTile } from "@mobile/components/model-tile";
+import { StatusChip } from "@mobile/components/status-chip";
+import { formatMinutes, MAX_OWNERS_AGAIN, owners } from "@mobile/data/mock";
+import { useOrders } from "@mobile/data/store";
+import type { OrderStatus } from "@mobile/data/types";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -16,12 +21,6 @@ import {
 import { EmptyState, ProgressBar, Timeline } from "heroui-native-pro";
 import { Fragment } from "react";
 import { Alert, Linking, Platform, ScrollView, View } from "react-native";
-
-import { ModelTile } from "@/components/model-tile";
-import { StatusChip } from "@/components/status-chip";
-import { formatMinutes, MAX_OWNERS_AGAIN, owners } from "@/data/mock";
-import { useOrders } from "@/data/store";
-import type { OrderStatus } from "@/data/types";
 
 const currentStep: Record<OrderStatus, number> = {
   requested: 0,

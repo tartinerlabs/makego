@@ -1,8 +1,8 @@
 "use client";
 
 import { Alert } from "@heroui/react";
+import type { ActionResult } from "@web/lib/data/types";
 import { useState, useTransition } from "react";
-import type { ActionResult } from "@/lib/data/types";
 
 const FALLBACK_ERROR = "Couldn't save. Check your connection and try again.";
 

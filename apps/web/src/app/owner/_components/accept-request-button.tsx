@@ -9,12 +9,12 @@ import {
   useOverlayState,
 } from "@heroui/react";
 import { RadioButtonGroup } from "@heroui-pro/react";
+import { acceptRequestAction } from "@web/lib/actions";
+import type { ReadyOnOption, Request } from "@web/lib/data/types";
+import { formatDay, formatKm, formatMinutes } from "@web/lib/format";
 import { MapPin, RotateCcw, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { acceptRequestAction } from "@/lib/actions";
-import type { ReadyOnOption, Request } from "@/lib/data/types";
-import { formatDay, formatKm, formatMinutes } from "@/lib/format";
 import { expiresIn, MATERIAL_NAME, plural, weekday } from "./request-format";
 
 /** Outcomes the page shows by itself once it refreshes (the request turns into a cleared card). */

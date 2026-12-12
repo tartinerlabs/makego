@@ -1,5 +1,16 @@
 import { Button, Collapsible, Host, RNHostView, Text } from "@expo/ui";
 import { contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
+import { ModelTile } from "@mobile/components/model-tile";
+import {
+  cartOwners,
+  colours,
+  customer,
+  ineligibleOwners,
+  MAX_OWNERS_FIRST_ROUND,
+  models,
+  owners,
+} from "@mobile/data/mock";
+import { useCart, useOrders } from "@mobile/data/store";
 import { AppleMaps } from "expo-maps";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -15,18 +26,6 @@ import {
 import { useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-import { ModelTile } from "@/components/model-tile";
-import {
-  cartOwners,
-  colours,
-  customer,
-  ineligibleOwners,
-  MAX_OWNERS_FIRST_ROUND,
-  models,
-  owners,
-} from "@/data/mock";
-import { useCart, useOrders } from "@/data/store";
 
 /** Whole km from "about 3 km", for sorting makers nearest first. */
 const km = (distance: string) => Number(distance.match(/\d+/)?.[0] ?? 0);

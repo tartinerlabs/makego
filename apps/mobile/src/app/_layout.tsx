@@ -1,19 +1,15 @@
-import "@/global.css";
+import "@mobile/global.css";
 
-import {
-  GeistMono_400Regular,
-  useFonts,
-} from "@expo-google-fonts/geist-mono";
-import { Stack } from "expo-router";
+import { GeistMono_400Regular, useFonts } from "@expo-google-fonts/geist-mono";
+import { CartProvider, OrdersProvider } from "@mobile/data/store";
 import { ObserveRoot, useObserve } from "expo-observe";
+import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { HeroUINativeProvider } from "heroui-native";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Uniwind } from "uniwind";
-
-import { CartProvider, OrdersProvider } from "@/data/store";
 
 SplashScreen.preventAutoHideAsync();
 

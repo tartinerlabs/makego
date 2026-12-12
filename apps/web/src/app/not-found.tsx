@@ -7,10 +7,10 @@ import {
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@heroui-pro/react";
+import { AppShell } from "@web/components/app-shell";
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AppShell } from "@/components/app-shell";
 
 export const metadata: Metadata = { title: "Page not found" };
 

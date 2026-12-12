@@ -1,7 +1,7 @@
 import { Button, Card } from "@heroui/react";
+import type { JobFile } from "@web/lib/data/types";
+import { formatBytes } from "@web/lib/format";
 import { Download, File as FileIcon } from "lucide-react";
-import type { JobFile } from "@/lib/data/types";
-import { formatBytes } from "@/lib/format";
 
 /** The print files, unlocked once the owner accepted. Downloads have no backend yet. */
 export function FilesCard({ files }: { files: JobFile[] }) {

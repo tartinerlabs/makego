@@ -1,9 +1,9 @@
 import { Alert, Breadcrumbs, Card } from "@heroui/react";
+import { StatusChip } from "@web/components/status-chip";
+import { getJob, getOwnerProfile, getPickupWindowOptions } from "@web/lib/data";
+import type { Job } from "@web/lib/data/types";
+import { formatDateTime, formatDay } from "@web/lib/format";
 import { notFound } from "next/navigation";
-import { StatusChip } from "@/components/status-chip";
-import { getJob, getOwnerProfile, getPickupWindowOptions } from "@/lib/data";
-import type { Job } from "@/lib/data/types";
-import { formatDateTime, formatDay } from "@/lib/format";
 import { CustomerCard } from "./customer-card";
 import { FilesCard } from "./files-card";
 import { HandoverCard } from "./handover-card";

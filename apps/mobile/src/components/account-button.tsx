@@ -1,7 +1,6 @@
+import { customer } from "@mobile/data/mock";
 import { Link } from "expo-router";
 import { Avatar, PressableFeedback } from "heroui-native";
-
-import { customer } from "@/data/mock";
 
 export function AccountButton() {
   return (

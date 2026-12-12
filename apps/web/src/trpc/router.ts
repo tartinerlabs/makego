@@ -1,6 +1,6 @@
+import * as data from "@web/lib/data";
+import type { NewOrderInput } from "@web/lib/data/types";
 import * as z from "zod";
-import * as data from "@/lib/data";
-import type { NewOrderInput } from "@/lib/data/types";
 import { protectedProcedure, publicProcedure, router } from "./init";
 
 /*

@@ -1,6 +1,4 @@
 import { Chip, Link } from "@heroui/react";
-import type { Metadata } from "next";
-import { Suspense } from "react";
 import {
   getJob,
   getOnboarding,
@@ -8,7 +6,9 @@ import {
   getReadyOnOptions,
   getRequest,
   listRequests,
-} from "@/lib/data";
+} from "@web/lib/data";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AcceptedBanner } from "./_components/accepted-banner";
 import { RequestBoard } from "./_components/request-board";
 import { RequestsSkeleton } from "./_components/requests-skeleton";

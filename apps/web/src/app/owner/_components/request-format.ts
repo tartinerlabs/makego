@@ -1,5 +1,5 @@
-import type { MaterialId, Request } from "@/lib/data/types";
-import { formatDimensions } from "@/lib/format";
+import type { MaterialId, Request } from "@web/lib/data/types";
+import { formatDimensions } from "@web/lib/format";
 
 export const MATERIAL_NAME: Record<MaterialId, string> = {
   pla: "PLA",

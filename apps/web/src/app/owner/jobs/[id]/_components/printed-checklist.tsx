@@ -1,9 +1,9 @@
 "use client";
 
 import { Alert, Checkbox } from "@heroui/react";
+import { setLinePrintedAction } from "@web/lib/actions";
+import type { OrderLine } from "@web/lib/data/types";
 import { useOptimistic, useState, useTransition } from "react";
-import { setLinePrintedAction } from "@/lib/actions";
-import type { OrderLine } from "@/lib/data/types";
 
 type Props = {
   jobId: string;

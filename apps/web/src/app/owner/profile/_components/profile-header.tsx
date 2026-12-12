@@ -1,8 +1,8 @@
 "use client";
 
 import { Alert, AlertDialog, Button, Label, Link, Switch } from "@heroui/react";
+import { setAcceptingJobsAction } from "@web/lib/actions";
 import { useState } from "react";
-import { setAcceptingJobsAction } from "@/lib/actions";
 import { SaveError, SaveStatus, useAutosave } from "./autosave";
 
 type Props = { initialOn: boolean; canGoLive: boolean };

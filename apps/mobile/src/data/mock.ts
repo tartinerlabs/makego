@@ -5,7 +5,7 @@ import type {
   Order,
   Owner,
   SavedModel,
-} from "@/data/types";
+} from "@mobile/data/types";
 
 // Sample data copied from the approved design canvas. Replace with API calls later.
 

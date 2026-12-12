@@ -8,17 +8,22 @@ import {
 } from "@expo/ui";
 import { Picker as SwiftPicker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { ModelTile } from "@mobile/components/model-tile";
+import {
+  colours,
+  formatMinutes,
+  materials,
+  models,
+  stock,
+} from "@mobile/data/mock";
+import { useCart } from "@mobile/data/store";
+import type { Material } from "@mobile/data/types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { RadioGroup, Typography, useThemeColor } from "heroui-native";
 import { NumberStepper } from "heroui-native-pro";
 import { useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-import { ModelTile } from "@/components/model-tile";
-import { colours, formatMinutes, materials, models, stock } from "@/data/mock";
-import { useCart } from "@/data/store";
-import type { Material } from "@/data/types";
 
 export default function AddToCartScreen() {
   const { modelId } = useLocalSearchParams<{ modelId: string }>();

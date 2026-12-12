@@ -1,8 +1,8 @@
 import { Card, Skeleton } from "@heroui/react";
+import type { Colour } from "@web/lib/data";
+import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import type { Colour } from "@/lib/data";
-import { getOnboarding, getOrderOptions, getOwnerProfile } from "@/lib/data";
 import { PickupCard } from "./_components/pickup-card";
 import { PrinterCard } from "./_components/printer-card";
 import { ProfileHeader } from "./_components/profile-header";

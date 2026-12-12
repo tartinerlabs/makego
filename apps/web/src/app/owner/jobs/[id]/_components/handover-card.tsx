@@ -11,8 +11,8 @@ import {
   Spinner,
   toast,
 } from "@heroui/react";
+import { confirmHandoverAction } from "@web/lib/actions";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { confirmHandoverAction } from "@/lib/actions";
 
 type Props = {
   jobId: string;

@@ -1,11 +1,10 @@
-import { createContext, type ReactNode, use, useState } from "react";
-
 import {
   CHOOSE_AGAIN_STEP,
   colours,
   orders as initialOrders,
-} from "@/data/mock";
-import type { CartLine, Order } from "@/data/types";
+} from "@mobile/data/mock";
+import type { CartLine, Order } from "@mobile/data/types";
+import { createContext, type ReactNode, use, useState } from "react";
 
 // In-memory cart so the mock flow is clickable. Replaced by the API later.
 

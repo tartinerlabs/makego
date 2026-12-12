@@ -1,6 +1,6 @@
 import { Card, Table } from "@heroui/react";
-import type { Job } from "@/lib/data/types";
-import { formatDimensions, formatMinutes } from "@/lib/format";
+import type { Job } from "@web/lib/data/types";
+import { formatDimensions, formatMinutes } from "@web/lib/format";
 
 const num = "font-mono tabular-nums whitespace-nowrap";
 

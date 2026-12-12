@@ -1,4 +1,9 @@
 import { Button, Host } from "@expo/ui";
+import { ModelTile } from "@mobile/components/model-tile";
+import { StatusChip } from "@mobile/components/status-chip";
+import { statusLabel } from "@mobile/data/mock";
+import { useOrders } from "@mobile/data/store";
+import type { Order } from "@mobile/data/types";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -13,12 +18,6 @@ import {
 import { Badge, EmptyState } from "heroui-native-pro";
 import { Fragment } from "react";
 import { ScrollView, View } from "react-native";
-
-import { ModelTile } from "@/components/model-tile";
-import { StatusChip } from "@/components/status-chip";
-import { statusLabel } from "@/data/mock";
-import { useOrders } from "@/data/store";
-import type { Order } from "@/data/types";
 
 /** Orders waiting on the customer: collect, or choose makers again. */
 const needsYouStatuses: Order["status"][] = ["ready", "expired", "released"];

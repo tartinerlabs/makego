@@ -1,8 +1,8 @@
 "use client";
 
 import { Alert, Button, Spinner, toast } from "@heroui/react";
+import { startPrintingAction } from "@web/lib/actions";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { startPrintingAction } from "@/lib/actions";
 
 export function StartPrintingButton({ jobId }: { jobId: string }) {
   const [error, setError] = useState<string>();

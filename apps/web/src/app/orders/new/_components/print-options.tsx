@@ -13,8 +13,8 @@ import {
   TextField,
 } from "@heroui/react";
 import { RadioButtonGroup } from "@heroui-pro/react";
-import type { Colour, Material, MaterialId } from "@/lib/data/types";
-import { formatMinutes } from "@/lib/format";
+import type { Colour, Material, MaterialId } from "@web/lib/data/types";
+import { formatMinutes } from "@web/lib/format";
 import { GRAMS_EACH, MINUTES_EACH } from "./model";
 
 /** Matches no swatch, so the picker shows nothing selected yet. */

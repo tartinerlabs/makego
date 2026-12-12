@@ -13,10 +13,10 @@ import {
   NumberField,
   TextField,
 } from "@heroui/react";
+import { savePrinterAction } from "@web/lib/actions";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
-import { savePrinterAction } from "@/lib/actions";
 
 type Mm = [number, number, number];
 
