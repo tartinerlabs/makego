@@ -129,6 +129,10 @@ function RootLayout() {
                         }}
                       />
                       <Stack.Screen
+                        name="incoming-share"
+                        options={{ headerShown: false, animation: "none" }}
+                      />
+                      <Stack.Screen
                         name="dev"
                         options={{
                           presentation: "modal",

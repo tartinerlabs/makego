@@ -37,8 +37,13 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     },
   },
-  // The Expo app's scheme, so its sign-in can redirect back into the app.
+  // The Expo app's schemes (App Store, preview and dev builds), so its sign-in
+  // can redirect back into the app. "mobile://" is the old scheme, kept for
+  // builds installed before the change.
   trustedOrigins: [
+    "makego://",
+    "makego-preview://",
+    "makego-dev://",
     "mobile://",
     ...(process.env.NODE_ENV === "development" ? ["exp://", "exp://**"] : []),
   ],

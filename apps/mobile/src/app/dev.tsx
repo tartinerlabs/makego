@@ -15,7 +15,10 @@ import { Platform } from "react-native";
 
 /** One link per site, named the way a customer might name them. */
 const sampleLinks = [
-  ["https://www.printables.com/model/1908319-kogi-desk-tidy", "Kogi desk tidy"],
+  [
+    "https://www.printables.com/model/1908319-cute-articulated-orca",
+    "Cute articulated orca",
+  ],
   [
     "https://makerworld.com/en/models/3758988-spiral-hammer-fidget",
     "Spiral hammer fidget",

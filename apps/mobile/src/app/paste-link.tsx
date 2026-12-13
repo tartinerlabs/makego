@@ -17,7 +17,7 @@ import {
   type ModelLink,
   parseModelLink,
 } from "@mobile/lib/model-link";
-import { router, Stack } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography, useThemeColor } from "heroui-native";
 import { useRef, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
@@ -28,15 +28,23 @@ const MAX_NAME = 80;
 // names the model, starting from the name in the link when it has one.
 export default function PasteLinkScreen() {
   const saved = useSaved();
+  // Text shared from another app that couldn't be saved straight away: a
+  // link with no name in it, or one that isn't a model link.
+  const { text: shared = "" } = useLocalSearchParams<{ text?: string }>();
+  const [sharedLink] = useState(() => parseModelLink(shared));
   // The link field's own text: read when saving, so a change event that has
   // not arrived yet can't save an older link.
-  const linkText = useNativeState("");
-  const [link, setLink] = useState<ModelLink | null>(null);
+  const linkText = useNativeState(sharedLink?.url ?? shared);
+  const [link, setLink] = useState<ModelLink | null>(sharedLink);
   // The name field's own text, so a suggested name can fill it in.
-  const nameText = useNativeState("");
+  const nameText = useNativeState(sharedLink?.suggestedName ?? "");
   /** Set once the customer types a name, so link edits stop replacing it. */
   const [isNameEdited, setIsNameEdited] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | undefined>(() =>
+    shared && !sharedLink
+      ? "Use a link to a model on Printables, MakerWorld or Thingiverse."
+      : undefined,
+  );
   const [nameError, setNameError] = useState<string>();
   const nameRef = useRef<TextInputRef>(null);
   // A link already in Saved can't be saved again; offer to open it instead.
