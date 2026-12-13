@@ -1,5 +1,12 @@
 {
   "skills": {
+    "better-auth-best-practices": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "2773c3687f2cf96d659049ebf2d8c86058a33541b09360712df0dc6b1404c403",
+      "skillPath": "better-auth/best-practices/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
     "hono": {
       "commit": "e54ce51f6effaeb574ebd2629e89e086e14a2db3",
       "computedHash": "b9aa6ed86fce02216f2f43c4b5c651ba0055f0785a568d84fc446721fc832172",
@@ -40,6 +47,13 @@
       "computedHash": "e2feef73cf718a7f367847d3cbc3e6be417a66fe1131b73fc694f1e87bdcf32d",
       "skillPath": "skills/portless/SKILL.md",
       "source": "vercel-labs/portless",
+      "sourceType": "github"
+    },
+    "uniwind": {
+      "commit": "a14a0c8939fea791c36a23c0380b5c6649a0e615",
+      "computedHash": "f2809bbc8bcee500eda187d1ad17e1bd993c1f63c3cee55a40482c8671a63d7e",
+      "skillPath": "skills/uniwind/SKILL.md",
+      "source": "uni-stack/uniwind",
       "sourceType": "github"
     }
   },
