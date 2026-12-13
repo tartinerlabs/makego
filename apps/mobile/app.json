@@ -13,7 +13,8 @@
       "icon": "./src/assets/expo.icon",
       "bundleIdentifier": "com.makego.mobile",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "MakeGo finds makers near you from your postal code. It doesn't use your location."
       }
     },
     "android": {
