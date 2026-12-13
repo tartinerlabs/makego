@@ -61,6 +61,8 @@ type SavedStore = {
   /** Adds a model to Saved. Returns false when it was already there. */
   add: (model: SavedModel) => boolean;
   remove: (modelId: string) => void;
+  /** Empties Saved. Only the developer screen uses it. */
+  clear: () => void;
   has: (modelId: string) => boolean;
   /** Finds a model by id: Saved first, then the sample and ordered models. */
   get: (modelId: string) => SavedModel | undefined;
@@ -87,6 +89,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
     },
     remove: (modelId) =>
       setSaved((current) => current.filter((m) => m.id !== modelId)),
+    clear: () => setSaved(() => []),
     has: (modelId) => saved.some((m) => m.id === modelId),
     get: (modelId) =>
       saved.find((m) => m.id === modelId) ??

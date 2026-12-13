@@ -10,8 +10,9 @@ import {
 import { makeTRPCClient, TRPCProvider } from "@mobile/lib/trpc";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
+import { registerDevMenuItems } from "expo-dev-menu";
 import { ObserveRoot, useObserve } from "expo-observe";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { HeroUINativeProvider } from "heroui-native";
@@ -23,6 +24,19 @@ SplashScreen.preventAutoHideAsync();
 
 // The mockups define light values only, so the app stays light.
 Uniwind.setTheme("light");
+
+// Development builds get "Developer tools" in the Expo dev menu (shake the
+// phone, or Cmd+D in the simulator).
+if (__DEV__) {
+  registerDevMenuItems([
+    {
+      name: "Developer tools",
+      // navigate, not push: reuses the screen when it is already open.
+      callback: () => router.navigate("/dev"),
+      shouldCollapse: true,
+    },
+  ]).catch(() => {});
+}
 
 function RootLayout() {
   // Text uses the system font; Geist Mono is only for order and pickup codes.
@@ -112,6 +126,13 @@ function RootLayout() {
                           headerShown: false,
                           sheetAllowedDetents: "fitToContents",
                           sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="dev"
+                        options={{
+                          presentation: "modal",
+                          title: "Developer tools",
                         }}
                       />
                       <Stack.Screen
