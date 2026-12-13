@@ -32,21 +32,35 @@ const newOrder = z.object({
   travel,
 }) satisfies z.ZodType<NewOrderInput>;
 
-const requestLine = z.object({
-  name: z.string().trim().min(1),
-  material,
-  colourId: z.string().min(1),
-  quantity: z.number().int().positive().max(20),
-  sizeMm: z.tuple([
-    z.number().positive(),
-    z.number().positive(),
-    z.number().positive(),
-  ]),
-  gramsEach: z.number().nonnegative(),
-  minutesEach: z.number().nonnegative(),
-  fileCount: z.number().int().nonnegative(),
-  note: z.string().optional(),
-}) satisfies z.ZodType<NewRequestLine>;
+const requestLine = z
+  .object({
+    name: z.string().trim().min(1),
+    material,
+    colourId: z.string().min(1),
+    quantity: z.number().int().positive().max(20),
+    sizeMm: z
+      .tuple([
+        z.number().positive(),
+        z.number().positive(),
+        z.number().positive(),
+      ])
+      .optional(),
+    gramsEach: z.number().nonnegative().optional(),
+    minutesEach: z.number().nonnegative().optional(),
+    fileCount: z.number().int().nonnegative(),
+    /** A model page on Printables, MakerWorld or Thingiverse; nothing is fetched from it. */
+    sourceUrl: z
+      .url({
+        protocol: /^https$/,
+        hostname:
+          /^(?:www\.printables\.com|makerworld\.com|www\.thingiverse\.com)$/,
+      })
+      .optional(),
+    note: z.string().optional(),
+  })
+  .refine((l) => l.sizeMm !== undefined || l.sourceUrl !== undefined, {
+    message: "Send the size or the model link.",
+  }) satisfies z.ZodType<NewRequestLine>;
 
 const ownerIds = z.array(z.string().min(1)).min(1);
 

@@ -200,7 +200,7 @@ export async function JobDetail({
         <div className="flex min-w-0 flex-col gap-6">
           <LinesCard job={job} />
           {/* Files stay with the owner only while the order is theirs */}
-          {!ended && <FilesCard files={job.files} />}
+          {!ended && <FilesCard files={job.files} lines={job.lines} />}
         </div>
 
         {/* Next step first on narrow screens, beside the order on wide ones */}

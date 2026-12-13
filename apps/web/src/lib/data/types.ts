@@ -99,14 +99,19 @@ export type OrderLine = {
   material: MaterialId;
   colour: Colour;
   quantity: number;
-  /** Width × depth × height in millimetres. */
-  sizeMm: [number, number, number];
-  /** Estimated filament (g) and print time (min) for one piece. */
-  gramsEach: number;
-  minutesEach: number;
-  /** Filament and print time for the whole line (× quantity). */
-  grams: number;
-  minutes: number;
+  /**
+   * Width × depth × height in millimetres. Missing for models sent as a link:
+   * the maker checks the size from the link before accepting.
+   */
+  sizeMm?: [number, number, number];
+  /** Estimated filament (g) and print time (min) for one piece, when known. */
+  gramsEach?: number;
+  minutesEach?: number;
+  /** Filament and print time for the whole line (× quantity), when known. */
+  grams?: number;
+  minutes?: number;
+  /** Link to the model page (Printables, MakerWorld or Thingiverse). */
+  sourceUrl?: string;
   /** Number of model files (STL/3MF) for this line. */
   fileCount: number;
   /** The customer's note about this model. */
@@ -126,11 +131,12 @@ export type JobFile = {
 export type OrderTotals = {
   models: number;
   pieces: number;
-  grams: number;
-  minutes: number;
+  /** Sum over the lines whose estimates are known; unset when none are. */
+  grams?: number;
+  minutes?: number;
   fileCount: number;
-  /** Longest side of the largest model, in mm. */
-  largestMm: number;
+  /** Longest side of the largest model, in mm; unset when no line has a size. */
+  largestMm?: number;
 };
 
 export type OrderEvent = { status: OrderStatus; at: string };
@@ -142,14 +148,19 @@ export type Order = OrderTotals & {
   id: string;
   title: string;
   lines: OrderLine[];
-  /** The first line's model, material, colour and quantity, for the single-model harness pages. */
-  file: ModelFile;
+  /**
+   * The first line's model, material, colour and quantity, for the single-model
+   * harness pages. Size and estimates are unset when it was sent as a link.
+   */
+  file: Omit<ModelFile, "dimensionsMm"> & {
+    dimensionsMm?: ModelFile["dimensionsMm"];
+  };
   material: MaterialId;
   colour: Colour;
   quantity: number;
   notes?: string;
-  gramsEach: number;
-  minutesEach: number;
+  gramsEach?: number;
+  minutesEach?: number;
   pickupArea: string;
   travel: TravelRange;
   status: OrderStatus;
@@ -398,11 +409,14 @@ export type NewRequestLine = {
   material: MaterialId;
   colourId: string;
   quantity: number;
-  /** Width × depth × height in millimetres. */
-  sizeMm: [number, number, number];
-  gramsEach: number;
-  minutesEach: number;
+  /** Width × depth × height in millimetres. Missing for models sent as a link. */
+  sizeMm?: [number, number, number];
+  /** Missing when unknown (models sent as a link). */
+  gramsEach?: number;
+  minutesEach?: number;
   fileCount: number;
+  /** Link to the model page (Printables, MakerWorld or Thingiverse). */
+  sourceUrl?: string;
   note?: string;
 };
 

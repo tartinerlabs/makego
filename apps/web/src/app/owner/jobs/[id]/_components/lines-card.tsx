@@ -1,4 +1,5 @@
 import { Card, Table } from "@heroui/react";
+import { ModelLink } from "@web/components/model-link";
 import type { Job } from "@web/lib/data/types";
 import { formatDimensions, formatMinutes } from "@web/lib/format";
 
@@ -7,6 +8,7 @@ const num = "font-mono tabular-nums whitespace-nowrap";
 /** Every model in the order with its material, colour, quantity and estimates. */
 export function LinesCard({ job }: { job: Job }) {
   const notes = job.lines.filter((l) => l.note);
+  const linked = job.lines.filter((l) => l.sourceUrl).length;
 
   return (
     <Card role="region" aria-label="Models in this order" className="gap-4">
@@ -34,7 +36,15 @@ export function LinesCard({ job }: { job: Job }) {
                         className="size-9 shrink-0 rounded-lg border border-foreground/12"
                         style={{ backgroundColor: line.colour.hex }}
                       />
-                      <span className="font-medium">{line.name}</span>
+                      <span className="flex flex-col">
+                        <span className="font-medium">{line.name}</span>
+                        {line.sourceUrl && (
+                          <ModelLink
+                            url={line.sourceUrl}
+                            className="text-[13px]"
+                          />
+                        )}
+                      </span>
                     </span>
                   </Table.Cell>
                   <Table.Cell className="whitespace-nowrap">
@@ -44,13 +54,19 @@ export function LinesCard({ job }: { job: Job }) {
                     ×{line.quantity}
                   </Table.Cell>
                   <Table.Cell className={`text-default-soft-foreground ${num}`}>
-                    {formatDimensions(line.sizeMm)}
+                    {line.sizeMm ? (
+                      formatDimensions(line.sizeMm)
+                    ) : (
+                      <span className="font-sans text-muted">
+                        Check the link
+                      </span>
+                    )}
                   </Table.Cell>
                   <Table.Cell className={`text-right ${num}`}>
-                    {line.grams} g
+                    {line.grams !== undefined && `${line.grams} g`}
                   </Table.Cell>
                   <Table.Cell className={`text-right ${num}`}>
-                    {formatMinutes(line.minutes)}
+                    {line.minutes !== undefined && formatMinutes(line.minutes)}
                   </Table.Cell>
                 </Table.Row>
               ))}
@@ -60,12 +76,16 @@ export function LinesCard({ job }: { job: Job }) {
                 <Table.Cell className={`text-right ${num}`}>
                   ×{job.pieces}
                 </Table.Cell>
-                <Table.Cell>{null}</Table.Cell>
-                <Table.Cell className={`text-right ${num}`}>
-                  {job.grams} g
+                <Table.Cell className="whitespace-nowrap font-normal text-muted">
+                  {(job.grams === undefined || job.minutes === undefined) &&
+                    linked > 0 &&
+                    (linked === 1 ? "Check the link" : "Check the links")}
                 </Table.Cell>
                 <Table.Cell className={`text-right ${num}`}>
-                  {formatMinutes(job.minutes)}
+                  {job.grams !== undefined && `${job.grams} g`}
+                </Table.Cell>
+                <Table.Cell className={`text-right ${num}`}>
+                  {job.minutes !== undefined && formatMinutes(job.minutes)}
                 </Table.Cell>
               </Table.Row>
             </Table.Body>

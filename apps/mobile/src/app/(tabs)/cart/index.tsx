@@ -7,7 +7,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { AccountToolbar } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
-import { colours, models } from "@mobile/data/mock";
+import { colours } from "@mobile/data/mock";
 import { useCart, useProfile } from "@mobile/data/store";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -23,11 +23,12 @@ export default function CartScreen() {
   const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
   const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
 
-  const items = lines.flatMap((line) => {
-    const model = models.find((m) => m.id === line.modelId);
-    const colour = colours.find((c) => c.id === line.colourId);
-    return model && colour ? [{ line, model, colour }] : [];
-  });
+  // Each line carries its model, so it stays even if removed from Saved.
+  const items = lines.map((line) => ({
+    line,
+    model: line.model,
+    colour: colours.find((c) => c.id === line.colourId) ?? colours[0],
+  }));
 
   const pieces = items.reduce((sum, { line }) => sum + line.qty, 0);
   /** Gives the small text buttons a 44pt tap target. */

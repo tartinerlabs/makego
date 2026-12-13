@@ -111,27 +111,46 @@ function toLine(row: LineRow): OrderLine {
     sizeMm: row.sizeMm,
     gramsEach: row.gramsEach,
     minutesEach: row.minutesEach,
-    grams: row.gramsEach * row.quantity,
-    minutes: row.minutesEach * row.quantity,
+    grams:
+      row.gramsEach === undefined ? undefined : row.gramsEach * row.quantity,
+    minutes:
+      row.minutesEach === undefined
+        ? undefined
+        : row.minutesEach * row.quantity,
+    sourceUrl: row.sourceUrl,
     fileCount: row.files.length,
     note: row.note,
   };
 }
 
+/**
+ * Sum of each line's value × quantity. Undefined if any line lacks it (models
+ * sent as a link), so a partial sum never reads as the whole job.
+ */
+function knownSum(lines: LineRow[], each: (l: LineRow) => number | undefined) {
+  return lines.every((l) => each(l) !== undefined)
+    ? lines.reduce((n, l) => n + (each(l) ?? 0) * l.quantity, 0)
+    : undefined;
+}
+
 function totals(lines: LineRow[]): OrderTotals {
+  const sides = lines.flatMap((l) => l.sizeMm ?? []);
   return {
     models: lines.length,
     pieces: lines.reduce((n, l) => n + l.quantity, 0),
-    grams: lines.reduce((n, l) => n + l.gramsEach * l.quantity, 0),
-    minutes: lines.reduce((n, l) => n + l.minutesEach * l.quantity, 0),
+    grams: knownSum(lines, (l) => l.gramsEach),
+    minutes: knownSum(lines, (l) => l.minutesEach),
     fileCount: lines.reduce((n, l) => n + l.files.length, 0),
-    largestMm: Math.max(...lines.flatMap((l) => l.sizeMm)),
+    largestMm: sides.length ? Math.max(...sides) : undefined,
   };
 }
 
-/** Fits in any orientation, and the material + colour is in stock. */
+/**
+ * Fits in any orientation, and the material + colour is in stock. A model sent
+ * as a link has no size: it counts as fitting and the maker checks the link.
+ */
 function lineCheck(line: LineRow, owner: OwnerRow): LineCheck {
-  const size = [...line.sizeMm].sort((a, b) => a - b);
+  const size = [...(line.sizeMm ?? [])].sort((a, b) => a - b);
   const volume = [...(owner.buildVolumeMm ?? [0, 0, 0])].sort((a, b) => a - b);
   const stock = owner.stock.find((s) => s.material === line.material);
   return {
@@ -597,7 +616,7 @@ export async function getRequest(id: string): Promise<Request | null> {
 export async function getReadyOnOptions(id: string): Promise<ReadyOnOption[]> {
   await connection();
   const row = requestRows().find((o) => o.id === id);
-  const minutes = row ? totals(row.lines).minutes : 0;
+  const minutes = (row && totals(row.lines).minutes) ?? 0;
   const suggested = Math.min(3, Math.max(1, Math.ceil(minutes / 600)));
   const iso = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Singapore",
@@ -903,10 +922,14 @@ function toLineRow(line: NewRequestLine, index: number): LineRow {
     sizeMm: line.sizeMm,
     gramsEach: line.gramsEach,
     minutesEach: line.minutesEach,
-    files: Array.from({ length: Math.max(1, line.fileCount) }, (_, n) => ({
-      name: `${slug(line.name)}-${n + 1}.stl`,
-      sizeBytes: 0,
-    })),
+    sourceUrl: line.sourceUrl,
+    // A linked model has no files: the maker gets the link instead.
+    files: line.sourceUrl
+      ? []
+      : Array.from({ length: Math.max(1, line.fileCount) }, (_, n) => ({
+          name: `${slug(line.name)}-${n + 1}.stl`,
+          sizeBytes: 0,
+        })),
     note: line.note,
   };
 }

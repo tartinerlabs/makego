@@ -4,7 +4,13 @@ import {
   MAX_OWNERS_AGAIN,
   models,
 } from "@mobile/data/mock";
-import type { ChatMessage, Material, Order, Owner } from "@mobile/data/types";
+import type {
+  ChatMessage,
+  Material,
+  Order,
+  Owner,
+  SavedModel,
+} from "@mobile/data/types";
 import type {
   Order as ApiOrder,
   OrderChat as ApiOrderChat,
@@ -174,24 +180,38 @@ const hoursLeft = (expiresAt?: string) =>
     ? Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 3_600_000))
     : 0;
 
-/** Cancelled orders are dropped: the app doesn't list them. */
-export function toAppOrder(order: ApiOrder): Order | null {
+/**
+ * Cancelled orders are dropped: the app doesn't list them. `saved` is the
+ * customer's Saved list, used to match each line back to its model.
+ */
+export function toAppOrder(order: ApiOrder, saved: SavedModel[]): Order | null {
   if (order.status === "cancelled") return null;
   const status = order.status;
+  const known = [...saved, ...models];
 
   const lines: Order["lines"] = order.lines.map((line) => {
-    const model = models.find((m) => m.name === line.name);
+    // A linked line matches by its link; other lines by name, among models
+    // without a link, so a saved link can't take over a sample's line.
+    const model = line.sourceUrl
+      ? known.find((m) => m.url === line.sourceUrl)
+      : known.find((m) => !m.url && m.name === line.name);
     return {
       modelId: model?.id,
       name: line.name,
       material: material(line.material),
       colour: line.colour.name,
       hex: line.colour.hex,
-      image: model?.image ?? linePhotos[line.name],
-      size: `${line.sizeMm.join(" × ")} mm`,
+      image:
+        model?.image ?? (line.sourceUrl ? undefined : linePhotos[line.name]),
+      size: line.sizeMm ? `${line.sizeMm.join(" × ")} mm` : undefined,
+      url: line.sourceUrl,
       qty: line.quantity,
     };
   });
+  // Totals only when every line has estimates; linked models have none.
+  const hasEstimates = order.lines.every(
+    (line) => line.grams != null && line.minutes != null,
+  );
 
   const candidates =
     status === "requested"
@@ -235,8 +255,8 @@ export function toAppOrder(order: ApiOrder): Order | null {
     title: order.title,
     status,
     lines,
-    grams: order.grams,
-    minutes: order.minutes,
+    grams: hasEstimates ? order.grams : undefined,
+    minutes: hasEstimates ? order.minutes : undefined,
     candidates,
     sentAt:
       order.sentAt &&

@@ -6,7 +6,7 @@ import {
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
-import { colours, MAX_OWNERS_FIRST_ROUND, models } from "@mobile/data/mock";
+import { colours, MAX_OWNERS_FIRST_ROUND } from "@mobile/data/mock";
 import { toOwner } from "@mobile/data/orders";
 import { useCart, useOrders, useProfile } from "@mobile/data/store";
 import type { Material, Owner } from "@mobile/data/types";
@@ -132,10 +132,10 @@ function MakerRow({
   );
 }
 
-/** "118 × 64 × 40 mm" -> [118, 64, 40] */
-const sizeMm = (size: string) => {
-  const [w = 1, d = 1, h = 1] = size.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
-  return [w, d, h] as [number, number, number];
+/** "118 × 64 × 40 mm" -> [118, 64, 40]. Undefined when the size is unknown. */
+const sizeMm = (size?: string) => {
+  const [w, d, h] = size?.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+  return w && d && h ? ([w, d, h] as [number, number, number]) : undefined;
 };
 
 const materialId = (material: Material) =>
@@ -170,25 +170,20 @@ export default function ChooseOwnersScreen() {
     "default-foreground",
   ]);
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
-  // The cart as the API takes it: one line per model.
-  const requestLines = lines.flatMap((line) => {
-    const model = models.find((m) => m.id === line.modelId);
-    return model
-      ? [
-          {
-            name: model.name,
-            material: materialId(line.material),
-            colourId: line.colourId,
-            quantity: line.qty,
-            sizeMm: sizeMm(model.size),
-            gramsEach: model.grams,
-            minutesEach: model.minutes,
-            fileCount: model.parts,
-            note: line.note,
-          },
-        ]
-      : [];
-  });
+  // The cart as the API takes it: one line per model. Size and estimates go
+  // only when known; a linked model sends its link for the maker to check.
+  const requestLines = lines.map(({ model, ...line }) => ({
+    name: model.name,
+    material: materialId(line.material),
+    colourId: line.colourId,
+    quantity: line.qty,
+    sizeMm: sizeMm(model.size),
+    gramsEach: model.grams,
+    minutesEach: model.minutes,
+    fileCount: model.parts ?? 0,
+    sourceUrl: model.url,
+    note: line.note,
+  }));
   /** Gives the small text buttons a 44pt tap target. */
   const tapTarget =
     Platform.OS === "ios"
@@ -495,28 +490,25 @@ export default function ChooseOwnersScreen() {
         combo: `${line.material} ${line.colour}`,
         qty: line.qty,
       }))
-    : lines.flatMap((line) => {
-        const model = models.find((m) => m.id === line.modelId);
-        const colour = colours.find((c) => c.id === line.colourId);
-        return model && colour
-          ? [
-              {
-                key: line.modelId,
-                hex: colour.hex,
-                image: model.image,
-                size: model.size,
-                combo: `${line.material} ${colour.name}`,
-                qty: line.qty,
-              },
-            ]
-          : [];
+    : lines.map((line) => {
+        const colour =
+          colours.find((c) => c.id === line.colourId) ?? colours[0];
+        return {
+          key: line.modelId,
+          hex: colour.hex,
+          image: line.model.image,
+          size: line.model.size,
+          combo: `${line.material} ${colour.name}`,
+          qty: line.qty,
+        };
       });
   const pieces = items.reduce((sum, item) => sum + item.qty, 0);
   const combos = [...new Set(items.map((item) => item.combo))];
-  const largest = Math.max(
-    0,
-    ...items.map((item) => Number.parseInt(item.size, 10) || 0),
-  );
+  // Longest side of the largest model, only when every size is known.
+  const sizes = items.map((item) => sizeMm(item.size));
+  const largest = sizes.every((size) => size !== undefined)
+    ? Math.max(0, ...sizes.flatMap((size) => size ?? []))
+    : 0;
 
   // The API leaves out makers asked before or who released this order.
   const eligibleOwners = (makers.data?.eligible ?? []).map(toOwner);
@@ -750,7 +742,8 @@ export default function ChooseOwnersScreen() {
                     {items.length} models · {pieces} pieces
                   </Typography>
                   <Typography type="body-xs" color="muted">
-                    {combos.join(", ")} · largest {largest} mm
+                    {combos.join(", ")}
+                    {largest > 0 ? ` · largest ${largest} mm` : ""}
                   </Typography>
                 </View>
               </View>

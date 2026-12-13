@@ -17,13 +17,21 @@ import {
   plural,
   sentTo,
 } from "@web/app/owner/_components/request-format";
+import { ModelLink } from "@web/components/model-link";
 import {
   declineRequestAction,
   undoDeclineRequestAction,
 } from "@web/lib/actions";
 import type { LineCheck, ReadyOnOption, Request } from "@web/lib/data/types";
 import { formatDimensions, formatKm, formatMinutes } from "@web/lib/format";
-import { Check, Clock, FileText, MapPin, Users } from "lucide-react";
+import {
+  Check,
+  Clock,
+  FileText,
+  Link as LinkIcon,
+  MapPin,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -46,6 +54,7 @@ export function RequestDetail({
   const [isPending, startTransition] = useTransition();
   const expiry = expiresIn(r.expiresAt, now);
   const notes = r.lines.filter((l) => l.note);
+  const linked = r.lines.filter((l) => l.sourceUrl).length;
 
   const decline = () =>
     startTransition(async () => {
@@ -116,7 +125,15 @@ export function RequestDetail({
                           className="size-9 shrink-0 rounded-lg border border-border"
                           style={{ backgroundColor: line.colour.hex }}
                         />
-                        <span className="font-medium">{line.name}</span>
+                        <span className="flex flex-col">
+                          <span className="font-medium">{line.name}</span>
+                          {line.sourceUrl && (
+                            <ModelLink
+                              url={line.sourceUrl}
+                              className="text-[13px]"
+                            />
+                          )}
+                        </span>
                       </span>
                     </Table.Cell>
                     <Table.Cell className="whitespace-nowrap">
@@ -126,16 +143,21 @@ export function RequestDetail({
                       ×{line.quantity}
                     </Table.Cell>
                     <Table.Cell className="whitespace-nowrap text-default-soft-foreground tabular-nums">
-                      {formatDimensions(line.sizeMm)}
+                      {line.sizeMm ? (
+                        formatDimensions(line.sizeMm)
+                      ) : (
+                        <span className="text-muted">Check the link</span>
+                      )}
                     </Table.Cell>
                     <Table.Cell className="text-right whitespace-nowrap tabular-nums">
-                      {line.grams} g
+                      {line.grams !== undefined && `${line.grams} g`}
                     </Table.Cell>
                     <Table.Cell className="text-right whitespace-nowrap tabular-nums">
-                      {formatMinutes(line.minutes)}
+                      {line.minutes !== undefined &&
+                        formatMinutes(line.minutes)}
                     </Table.Cell>
                     <Table.Cell className="whitespace-nowrap">
-                      <CheckText check={line.check} />
+                      <CheckText check={line.check} linked={!line.sizeMm} />
                     </Table.Cell>
                   </Table.Row>
                 ))}
@@ -145,12 +167,16 @@ export function RequestDetail({
                   <Table.Cell className="text-right tabular-nums">
                     ×{r.pieces}
                   </Table.Cell>
-                  <Table.Cell>{""}</Table.Cell>
-                  <Table.Cell className="text-right whitespace-nowrap tabular-nums">
-                    {r.grams} g
+                  <Table.Cell className="whitespace-nowrap font-normal text-muted">
+                    {(r.grams === undefined || r.minutes === undefined) &&
+                      linked > 0 &&
+                      (linked === 1 ? "Check the link" : "Check the links")}
                   </Table.Cell>
                   <Table.Cell className="text-right whitespace-nowrap tabular-nums">
-                    {formatMinutes(r.minutes)}
+                    {r.grams !== undefined && `${r.grams} g`}
+                  </Table.Cell>
+                  <Table.Cell className="text-right whitespace-nowrap tabular-nums">
+                    {r.minutes !== undefined && formatMinutes(r.minutes)}
                   </Table.Cell>
                   <Table.Cell>{""}</Table.Cell>
                 </Table.Row>
@@ -191,13 +217,26 @@ export function RequestDetail({
               <Users aria-hidden="true" />
               <span>{sentTo(r.otherOwners)}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <FileText aria-hidden="true" />
-              <span>
-                Files: <span className="tabular-nums">{r.fileCount}</span>,
-                ready after you accept
-              </span>
-            </div>
+            {r.fileCount > 0 && (
+              <div className="flex items-center gap-2">
+                <FileText aria-hidden="true" />
+                <span>
+                  Files: <span className="tabular-nums">{r.fileCount}</span>,
+                  ready after you accept
+                </span>
+              </div>
+            )}
+            {linked > 0 && (
+              <div className="flex items-center gap-2">
+                <LinkIcon aria-hidden="true" />
+                <span>
+                  {linked === r.models
+                    ? "Sent as links"
+                    : `${plural(linked, "model")} sent as a link`}
+                  , no size or estimates
+                </span>
+              </div>
+            )}
           </Card>
 
           <Card role="region" aria-label="Decide" className="gap-3">
@@ -208,6 +247,7 @@ export function RequestDetail({
                   you, decline and the customer's other makers can still take
                   it.
                 </p>
+                {linked > 0 && <LinkedCheck />}
                 <AcceptRequestButton
                   request={r}
                   readyOn={readyOn}
@@ -259,16 +299,46 @@ export function RequestDetail({
   );
 }
 
-function CheckText({ check }: { check: LineCheck }) {
+function CheckText({
+  check,
+  linked,
+}: {
+  check: LineCheck;
+  /** Sent as a link, so the size is unknown. */
+  linked: boolean;
+}) {
   if (!check.fits)
     return <span className="text-danger">Too big for your printer</span>;
   if (!check.inStock)
     return <span className="text-warning">Not in your stock</span>;
+  if (linked)
+    return (
+      <span className="inline-flex items-center gap-1.5 text-default-soft-foreground">
+        <LinkIcon aria-hidden="true" className="size-3.5 text-warning" />
+        In stock, check the link
+      </span>
+    );
   return (
     <span className="inline-flex items-center gap-1.5 text-success">
       <Check aria-hidden="true" className="size-3.5" />
       Fits, in stock
     </span>
+  );
+}
+
+/** Linked models have no size: the maker checks them before accepting. */
+function LinkedCheck() {
+  return (
+    <Alert status="warning">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Title>Check the linked models first</Alert.Title>
+        <Alert.Description>
+          Open each link and make sure the model fits your printer before you
+          accept.
+        </Alert.Description>
+      </Alert.Content>
+    </Alert>
   );
 }
 

@@ -1,18 +1,27 @@
 import { Button, Host, Text } from "@expo/ui";
-import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
+import {
+  contentShape,
+  controlSize,
+  frame,
+  shapes,
+} from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
-import { models } from "@mobile/data/mock";
 import { useSaved } from "@mobile/data/store";
 import { authClient } from "@mobile/lib/auth-client";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Card, Typography, useThemeColor } from "heroui-native";
 import { useEffect } from "react";
-import { Text as NativeText, Platform, View } from "react-native";
+import { Linking, Text as NativeText, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
 const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
+/** Gives the small text buttons a 44pt tap target. */
+const tapTarget =
+  Platform.OS === "ios"
+    ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
+    : [];
 
 export default function SharedScreen() {
   const { modelId } = useLocalSearchParams<{ modelId?: string }>();
@@ -25,7 +34,7 @@ export default function SharedScreen() {
   const [accent, link, success] = useThemeColor(["accent", "link", "success"]);
 
   const model =
-    models.find((m) => m.id === modelId) ??
+    (modelId ? saved.get(modelId) : undefined) ??
     (saved.isLoaded ? saved.models[0] : undefined);
 
   useEffect(() => {
@@ -67,11 +76,31 @@ export default function SharedScreen() {
         </View>
 
         <Card className="w-full">
-          <Card.Body className="gap-0.5">
-            <Typography weight="semibold">{model.name}</Typography>
-            <Typography type="body-sm" color="muted">
-              {model.source} · {model.size}
-            </Typography>
+          <Card.Body className="flex-row items-center gap-3">
+            <View className="flex-1 gap-0.5">
+              <Typography weight="semibold">{model.name}</Typography>
+              <Typography type="body-sm" color="muted">
+                {model.size ? `${model.source} · ${model.size}` : model.source}
+              </Typography>
+            </View>
+            {model.url ? (
+              <Host
+                matchContents
+                seedColor={link}
+                accessible
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${model.name} on ${model.source}`}
+              >
+                <Button
+                  variant="text"
+                  onPress={() => model.url && Linking.openURL(model.url)}
+                >
+                  <Text textStyle={{ color: link }} modifiers={tapTarget}>
+                    Open link
+                  </Text>
+                </Button>
+              </Host>
+            ) : null}
           </Card.Body>
         </Card>
       </View>

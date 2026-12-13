@@ -60,7 +60,7 @@ export default function SavedScreen() {
                       key={model.id}
                       className="flex-1 gap-2"
                       accessibilityRole="button"
-                      accessibilityLabel={`${model.name}. ${model.isNew ? "New. " : ""}${model.fit.message}${isInCart ? " In cart." : ""}`}
+                      accessibilityLabel={`${model.name}. ${model.isNew ? "New. " : ""}${model.fit?.message ?? `From ${model.source}.`}${isInCart ? " In cart." : ""}`}
                       accessibilityHint={
                         isInCart
                           ? "Change its options in your cart"
@@ -109,20 +109,26 @@ export default function SavedScreen() {
                         <Typography type="body-sm" weight="semibold">
                           {model.name}
                         </Typography>
-                        <View className="flex-row items-start gap-1.5">
-                          <View
-                            className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
-                          />
-                          <Typography
-                            type="body-xs"
-                            color={model.fit.ok ? "muted" : undefined}
-                            className={
-                              model.fit.ok ? "flex-1" : "flex-1 text-warning"
-                            }
-                          >
-                            {model.fit.message}
+                        {model.fit ? (
+                          <View className="flex-row items-start gap-1.5">
+                            <View
+                              className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
+                            />
+                            <Typography
+                              type="body-xs"
+                              color={model.fit.ok ? "muted" : undefined}
+                              className={
+                                model.fit.ok ? "flex-1" : "flex-1 text-warning"
+                              }
+                            >
+                              {model.fit.message}
+                            </Typography>
+                          </View>
+                        ) : (
+                          <Typography type="body-xs" color="muted">
+                            {model.source}
                           </Typography>
-                        </View>
+                        )}
                       </View>
                     </PressableFeedback>
                   );

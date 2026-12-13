@@ -200,8 +200,10 @@ function RequestCard({
         <>
           <Card.Content className="gap-4">
             <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-[10px] bg-background px-3 py-2.5 text-[13px] text-default-soft-foreground tabular-nums">
-              <span>{r.grams} g</span>
-              <span>{formatMinutes(r.minutes)}</span>
+              {r.grams !== undefined && <span>{r.grams} g</span>}
+              {r.minutes !== undefined && (
+                <span>{formatMinutes(r.minutes)}</span>
+              )}
               <span>{requestSize(r)}</span>
             </div>
             <ul className="flex flex-col gap-1.5 text-sm text-default-soft-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted">

@@ -9,10 +9,11 @@ import {
   useOverlayState,
 } from "@heroui/react";
 import { RadioButtonGroup } from "@heroui-pro/react";
+import { ModelLink } from "@web/components/model-link";
 import { acceptRequestAction } from "@web/lib/actions";
 import type { ReadyOnOption, Request } from "@web/lib/data/types";
 import { formatDay, formatKm, formatMinutes } from "@web/lib/format";
-import { MapPin, RotateCcw, Users } from "lucide-react";
+import { Link as LinkIcon, MapPin, RotateCcw, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { expiresIn, MATERIAL_NAME, plural, weekday } from "./request-format";
@@ -48,6 +49,11 @@ export function AcceptRequestButton({
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const { models, pieces } = request;
+  const linked = request.lines.some((l) => l.sourceUrl);
+  // Totals only when every line has them; linked models have none.
+  const known = request.lines.every(
+    (l) => l.grams !== undefined && l.minutes !== undefined,
+  );
   const acceptLabel =
     models > 1 ? `Accept all ${models} models` : "Accept order";
 
@@ -100,8 +106,11 @@ export function AcceptRequestButton({
               </Modal.Heading>
               <p className="text-sm text-muted">
                 <span className="tabular-nums">
-                  {plural(models, "model")} · {plural(pieces, "piece")} ·{" "}
-                  {request.grams} g · {formatMinutes(request.minutes)}
+                  {plural(models, "model")} · {plural(pieces, "piece")}
+                  {known &&
+                    request.grams !== undefined &&
+                    request.minutes !== undefined &&
+                    ` · ${request.grams} g · ${formatMinutes(request.minutes)}`}
                 </span>{" "}
                 · Customer in {request.customerArea} ·{" "}
                 <span className="tabular-nums">
@@ -132,9 +141,19 @@ export function AcceptRequestButton({
                           <span className="tabular-nums">×{line.quantity}</span>
                         </span>
                       </span>
-                      <span className="text-right text-[13px] whitespace-nowrap text-default-soft-foreground tabular-nums">
-                        {line.grams} g · {formatMinutes(line.minutes)}
-                      </span>
+                      {line.sourceUrl ? (
+                        <ModelLink
+                          url={line.sourceUrl}
+                          className="text-[13px] whitespace-nowrap"
+                        />
+                      ) : (
+                        line.grams !== undefined &&
+                        line.minutes !== undefined && (
+                          <span className="text-right text-[13px] whitespace-nowrap text-default-soft-foreground tabular-nums">
+                            {line.grams} g · {formatMinutes(line.minutes)}
+                          </span>
+                        )
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -168,20 +187,36 @@ export function AcceptRequestButton({
                   </RadioButtonGroup.Item>
                 ))}
                 <Description className="col-span-full text-[13px] text-pretty">
-                  About{" "}
-                  <span className="tabular-nums">
-                    {formatMinutes(request.minutes)}
-                  </span>{" "}
-                  of printing
-                  {suggested
-                    ? `, so we suggest ${weekday(suggested.isoDate)}`
-                    : ""}
-                  . The customer sees this date. You can update it later if
+                  {known && request.minutes !== undefined ? (
+                    <>
+                      About{" "}
+                      <span className="tabular-nums">
+                        {formatMinutes(request.minutes)}
+                      </span>{" "}
+                      of printing
+                      {suggested
+                        ? `, so we suggest ${weekday(suggested.isoDate)}`
+                        : ""}
+                      .
+                    </>
+                  ) : (
+                    "Pick the day you can have it ready."
+                  )}{" "}
+                  The customer sees this date. You can update it later if
                   something comes up.
                 </Description>
               </RadioButtonGroup>
 
               <ul className="flex flex-col gap-2.5 rounded-[10px] bg-background px-3.5 py-3 text-sm text-default-soft-foreground [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0">
+                {linked && (
+                  <li className="flex items-start gap-2.5">
+                    <LinkIcon aria-hidden="true" />
+                    <span>
+                      Linked models come with no size or estimates. Open each
+                      link and check it fits your printer before you accept.
+                    </span>
+                  </li>
+                )}
                 <li className="flex items-start gap-2.5">
                   <Users aria-hidden="true" />
                   <span>

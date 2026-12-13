@@ -1,24 +1,46 @@
-import { Button, Host, Text, TextInput } from "@expo/ui";
+import {
+  Button,
+  Host,
+  Text,
+  TextInput,
+  type TextInputRef,
+  useNativeState,
+} from "@expo/ui";
 import {
   controlSize,
   frame,
   textFieldStyle,
 } from "@expo/ui/swift-ui/modifiers";
-import { savedModels } from "@mobile/data/mock";
 import { useSaved } from "@mobile/data/store";
+import {
+  linkedModel,
+  type ModelLink,
+  parseModelLink,
+} from "@mobile/lib/model-link";
 import { router, Stack } from "expo-router";
 import { Typography, useThemeColor } from "heroui-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 
-// Model sites we can read models from (with or without www.).
-const supportedLink =
-  /^(?:https?:\/\/)?(?:www\.)?(?:printables\.com|makerworld\.com|thingiverse\.com)(?:[/?#:]|$)/i;
+const MAX_NAME = 80;
 
+// Saves the link only: nothing is fetched from the model site. The customer
+// names the model, starting from the name in the link when it has one.
 export default function PasteLinkScreen() {
   const saved = useSaved();
-  const [link, setLink] = useState("");
+  // The link field's own text: read when saving, so a change event that has
+  // not arrived yet can't save an older link.
+  const linkText = useNativeState("");
+  const [link, setLink] = useState<ModelLink | null>(null);
+  // The name field's own text, so a suggested name can fill it in.
+  const nameText = useNativeState("");
+  /** Set once the customer types a name, so link edits stop replacing it. */
+  const [isNameEdited, setIsNameEdited] = useState(false);
   const [error, setError] = useState<string>();
+  const [nameError, setNameError] = useState<string>();
+  const nameRef = useRef<TextInputRef>(null);
+  // A link already in Saved can't be saved again; offer to open it instead.
+  const isSaved = link ? saved.has(link.id) : false;
   const [accent, linkColor, fieldForeground, fieldPlaceholder] = useThemeColor([
     "accent",
     "link",
@@ -26,24 +48,57 @@ export default function PasteLinkScreen() {
     "field-placeholder",
   ]);
 
+  const changeLink = (value: string) => {
+    const next = parseModelLink(value);
+    setError(undefined);
+    // Fill in the name from the link until the customer types their own,
+    // and start over for a different model.
+    if (next && (!isNameEdited || next.id !== link?.id)) {
+      nameText.set(next.suggestedName);
+      setIsNameEdited(false);
+      setNameError(undefined);
+    }
+    setLink(next);
+  };
+
   const save = () => {
-    const url = link.trim();
-    if (!url) {
+    // Read the fields themselves: a change event may not have arrived yet.
+    const current = linkText.get();
+    const link = parseModelLink(current);
+    if (!current.trim()) {
       setError("Paste a link to a model.");
       return;
     }
-    if (!supportedLink.test(url)) {
-      setError("Use a link from Printables, MakerWorld or Thingiverse.");
+    if (!link) {
+      setError(
+        "Use a link to a model on Printables, MakerWorld or Thingiverse.",
+      );
       return;
     }
-    // There is no import API yet: save the next mock model instead.
-    const model = savedModels.find((m) => !saved.has(m.id));
-    if (!model) {
+    if (saved.has(link.id)) {
       setError("It's already in Saved.");
       return;
     }
-    saved.add(model.id);
-    router.replace({ pathname: "/shared", params: { modelId: model.id } });
+    // Trimmed here, not with maxLength: Expo UI's maxLength drops the change
+    // event for the last allowed character.
+    const modelName = nameText.get().trim().slice(0, MAX_NAME).trim();
+    if (!modelName) {
+      setNameError("Give it a name.");
+      return;
+    }
+    const model = linkedModel(link, modelName);
+    saved.add(model);
+    openModel(model.id);
+  };
+
+  const openModel = (modelId: string) =>
+    router.replace({ pathname: "/shared", params: { modelId } });
+
+  // With a model link, Next moves on to its name; only the name field and the
+  // Save model button save.
+  const submitLink = () => {
+    if (!link) save();
+    else if (!isSaved) nameRef.current?.focus();
   };
 
   return (
@@ -73,14 +128,12 @@ export default function PasteLinkScreen() {
               keyboardType="url"
               autoCapitalize="none"
               autoCorrect={false}
-              returnKeyType="done"
+              returnKeyType={link && !isSaved ? "next" : "done"}
               placeholder="https://www.printables.com/model/…"
               accessibilityLabel="Link to a model"
-              onChangeText={(text) => {
-                setLink(text);
-                setError(undefined);
-              }}
-              onSubmitEditing={save}
+              value={linkText}
+              onChangeText={changeLink}
+              onSubmitEditing={submitLink}
               placeholderTextColor={fieldPlaceholder}
               selectionColor={accent}
               cursorColor={accent}
@@ -102,6 +155,60 @@ export default function PasteLinkScreen() {
           ) : null}
         </View>
 
+        {link && isSaved ? (
+          <Typography
+            type="body-sm"
+            color="muted"
+            accessibilityLiveRegion="polite"
+          >
+            Already in Saved.
+          </Typography>
+        ) : link ? (
+          <View className="gap-2">
+            <Typography type="body-sm" weight="medium" color="muted">
+              Name · From {link.site}
+            </Typography>
+            <Host
+              matchContents={{ vertical: true }}
+              seedColor={accent}
+              style={{ width: "100%" }}
+            >
+              <TextInput
+                ref={nameRef}
+                value={nameText}
+                autoCapitalize="sentences"
+                // Model names are often made-up words ("Benchy").
+                autoCorrect={false}
+                returnKeyType="done"
+                placeholder="Name this model"
+                accessibilityLabel={`Model name, from ${link.site}`}
+                onChangeText={() => {
+                  setIsNameEdited(true);
+                  setNameError(undefined);
+                }}
+                onSubmitEditing={save}
+                placeholderTextColor={fieldPlaceholder}
+                selectionColor={accent}
+                cursorColor={accent}
+                style={{ width: "100%" }}
+                modifiers={
+                  Platform.OS === "ios" ? [textFieldStyle("roundedBorder")] : []
+                }
+                textStyle={{ color: fieldForeground }}
+              />
+            </Host>
+            {nameError ? (
+              <Typography.Paragraph
+                type="body-sm"
+                className="text-danger"
+                accessibilityLiveRegion="polite"
+              >
+                {nameError}
+              </Typography.Paragraph>
+            ) : null}
+          </View>
+        ) : null}
+
         <Host
           matchContents={{ vertical: true }}
           seedColor={accent}
@@ -109,7 +216,7 @@ export default function PasteLinkScreen() {
         >
           <Button
             variant="filled"
-            onPress={save}
+            onPress={link && isSaved ? () => openModel(link.id) : save}
             modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
           >
             <Text
@@ -118,7 +225,7 @@ export default function PasteLinkScreen() {
                 Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
               }
             >
-              Save model
+              {link && isSaved ? "Open model" : "Save model"}
             </Text>
           </Button>
         </Host>

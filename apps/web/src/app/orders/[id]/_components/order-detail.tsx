@@ -11,6 +11,7 @@ import {
   Card,
   Chip,
 } from "@heroui/react";
+import { ModelLink } from "@web/components/model-link";
 import { StatusChip } from "@web/components/status-chip";
 import { getMyOrder, getOrderOptions, type Order } from "@web/lib/data";
 import { formatDateTime, formatDimensions } from "@web/lib/format";
@@ -260,11 +261,15 @@ function PickupCard({ order }: { order: Order }) {
 }
 
 function ModelCard({ order }: { order: Order }) {
+  const sourceUrl = order.lines[0]?.sourceUrl;
+  const { dimensionsMm } = order.file;
   const rows: { label: string; value: ReactNode }[] = [
-    {
-      label: "File",
-      value: <span className="break-all">{order.file.name}</span>,
-    },
+    sourceUrl
+      ? { label: "Link", value: <ModelLink url={sourceUrl} /> }
+      : {
+          label: "File",
+          value: <span className="break-all">{order.file.name}</span>,
+        },
     { label: "Material", value: order.material.toUpperCase() },
     {
       label: "Colour",
@@ -280,18 +285,27 @@ function ModelCard({ order }: { order: Order }) {
       ),
     },
     { label: "Quantity", value: <Num>{order.quantity}</Num> },
-    {
-      label: "Size",
-      value: (
-        <span className="font-mono">
-          {formatDimensions(order.file.dimensionsMm)}
-        </span>
-      ),
-    },
-    {
-      label: "Est. filament",
-      value: <Num>{order.gramsEach * order.quantity} g</Num>,
-    },
+    // A model sent as a link has no size or estimates: the maker checks the link.
+    ...(dimensionsMm
+      ? [
+          {
+            label: "Size",
+            value: (
+              <span className="font-mono">
+                {formatDimensions(dimensionsMm)}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(order.gramsEach !== undefined
+      ? [
+          {
+            label: "Est. filament",
+            value: <Num>{order.gramsEach * order.quantity} g</Num>,
+          },
+        ]
+      : []),
   ];
 
   return (

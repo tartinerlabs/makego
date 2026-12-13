@@ -8,34 +8,31 @@ import {
 } from "@expo/ui";
 import { Picker as SwiftPicker, Text as SwiftText } from "@expo/ui/swift-ui";
 import {
+  contentShape,
   controlSize,
   frame,
   pickerStyle,
+  shapes,
   tag,
   textFieldStyle,
 } from "@expo/ui/swift-ui/modifiers";
 import { ModelTile } from "@mobile/components/model-tile";
-import {
-  colours,
-  formatMinutes,
-  materials,
-  models,
-  stock,
-} from "@mobile/data/mock";
-import { useCart } from "@mobile/data/store";
+import { colours, formatMinutes, materials, stock } from "@mobile/data/mock";
+import { useCart, useSaved } from "@mobile/data/store";
 import type { Material } from "@mobile/data/types";
 import { authClient } from "@mobile/lib/auth-client";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { RadioGroup, Typography, useThemeColor } from "heroui-native";
 import { NumberStepper } from "heroui-native-pro";
 import { useEffect, useRef, useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { Linking, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function AddToCartScreen() {
   const { modelId } = useLocalSearchParams<{ modelId: string }>();
   const insets = useSafeAreaInsets();
   const { lines, upsert } = useCart();
+  const saved = useSaved();
   const { data, isPending: isSessionPending } = authClient.useSession();
   // Logged in only when the session carries a user; the client can return
   // an object without one (e.g. when the API is unreachable).
@@ -43,8 +40,9 @@ export default function AddToCartScreen() {
   // True once the login sheet is open for this add.
   const pendingAdd = useRef(false);
 
-  const model = models.find((m) => m.id === modelId);
   const existing = lines.find((l) => l.modelId === modelId);
+  // A cart line keeps its own copy, so it can be edited after leaving Saved.
+  const model = existing?.model ?? saved.get(modelId);
 
   const [material, setMaterial] = useState<Material>(
     existing?.material ?? "PLA",
@@ -67,6 +65,7 @@ export default function AddToCartScreen() {
     if (!model) return;
     upsert({
       modelId: model.id,
+      model,
       material,
       colourId,
       qty,
@@ -92,6 +91,10 @@ export default function AddToCartScreen() {
     </Stack.Toolbar>
   );
 
+  if (!model && !saved.isLoaded) {
+    return <View className="flex-1 bg-background">{cancel}</View>;
+  }
+
   if (!model) {
     return (
       <View className="flex-1 bg-background p-4">
@@ -106,6 +109,11 @@ export default function AddToCartScreen() {
   const colour = colours.find((c) => c.id === colourId) ?? colours[0];
   const makersInStock = stock[colour.id]?.[material] ?? 0;
   const materialHint = materials.find((m) => m.id === material)?.hint;
+  /** Gives the small text buttons a 44pt tap target. */
+  const tapTarget =
+    Platform.OS === "ios"
+      ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
+      : [];
 
   const addToCart = () => {
     if (session) {
@@ -130,20 +138,42 @@ export default function AddToCartScreen() {
           <View className="flex-1 gap-1">
             <Typography.Heading type="h4">{model.name}</Typography.Heading>
             <Typography.Paragraph type="body-sm" color="muted">
-              {model.source} · {model.size}
+              {model.size ? `${model.source} · ${model.size}` : model.source}
             </Typography.Paragraph>
-            <View className="flex-row items-start gap-1.5">
-              <View
-                className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
-              />
-              <Typography.Paragraph
-                type="body-sm"
-                color={model.fit.ok ? "muted" : undefined}
-                className={model.fit.ok ? "flex-1" : "flex-1 text-warning"}
-              >
-                {model.fit.message}
-              </Typography.Paragraph>
-            </View>
+            {model.fit ? (
+              <View className="flex-row items-start gap-1.5">
+                <View
+                  className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
+                />
+                <Typography.Paragraph
+                  type="body-sm"
+                  color={model.fit.ok ? "muted" : undefined}
+                  className={model.fit.ok ? "flex-1" : "flex-1 text-warning"}
+                >
+                  {model.fit.message}
+                </Typography.Paragraph>
+              </View>
+            ) : null}
+            {model.url ? (
+              <View className="items-start">
+                <Host
+                  matchContents
+                  seedColor={link}
+                  accessible
+                  accessibilityRole="link"
+                  accessibilityLabel={`Open ${model.name} on ${model.source}`}
+                >
+                  <Button
+                    variant="text"
+                    onPress={() => model.url && Linking.openURL(model.url)}
+                  >
+                    <Text textStyle={{ color: link }} modifiers={tapTarget}>
+                      Open link
+                    </Text>
+                  </Button>
+                </Host>
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -247,7 +277,7 @@ export default function AddToCartScreen() {
               />
             </NumberStepper>
           </View>
-          {model.parts > 1 && (
+          {(model.parts ?? 0) > 1 && (
             <Typography.Paragraph type="body-sm" color="muted">
               Each set is all {model.parts} parts.
             </Typography.Paragraph>
@@ -292,8 +322,9 @@ export default function AddToCartScreen() {
         style={{ paddingBottom: insets.bottom + 12 }}
       >
         <Typography type="body-xs" color="muted" align="center">
-          About {model.grams * qty} g of filament · about{" "}
-          {formatMinutes(model.minutes * qty)} printing
+          {model.grams != null && model.minutes != null
+            ? `About ${model.grams * qty} g of filament · about ${formatMinutes(model.minutes * qty)} printing`
+            : "The maker checks the size and print time from the link."}
         </Typography>
         <Host
           matchContents={{ vertical: true }}

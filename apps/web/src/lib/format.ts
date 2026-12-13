@@ -74,3 +74,19 @@ export const isActive = (o: Pick<Order, "status">) =>
 export function formatKm(km: number) {
   return `${km.toFixed(1)} km`;
 }
+
+/** Model sites a customer can send a link from, by host. */
+const MODEL_SITES: Record<string, string> = {
+  "www.printables.com": "Printables",
+  "makerworld.com": "MakerWorld",
+  "www.thingiverse.com": "Thingiverse",
+};
+
+/** "Printables" for a model link, or "the model site" for any other link. */
+export function modelSite(url: string) {
+  try {
+    return MODEL_SITES[new URL(url).host] ?? "the model site";
+  } catch {
+    return "the model site";
+  }
+}

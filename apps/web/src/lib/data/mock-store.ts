@@ -124,9 +124,12 @@ export type LineRow = {
   material: MaterialId;
   colourId: string;
   quantity: number;
-  sizeMm: [number, number, number];
-  gramsEach: number;
-  minutesEach: number;
+  /** Unset for models sent as a link: the maker checks them from the link. */
+  sizeMm?: [number, number, number];
+  gramsEach?: number;
+  minutesEach?: number;
+  /** Link to the model page. Linked lines have no files. */
+  sourceUrl?: string;
   files: { name: string; sizeBytes: number }[];
   note?: string;
 };

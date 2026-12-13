@@ -250,14 +250,29 @@ function SummaryCard({ job }: { job: Job }) {
         <dd className="text-right">
           <Num>{job.pieces}</Num>
         </dd>
-        <dt className="text-muted">Filament</dt>
-        <dd className="text-right">
-          <Num>≈ {job.grams} g</Num>
-        </dd>
-        <dt className="text-muted">Print time</dt>
-        <dd className="text-right">
-          <Num>≈ {formatMinutes(job.minutes)}</Num>
-        </dd>
+        {job.grams !== undefined && (
+          <>
+            <dt className="text-muted">Filament</dt>
+            <dd className="text-right">
+              <Num>≈ {job.grams} g</Num>
+            </dd>
+          </>
+        )}
+        {job.minutes !== undefined && (
+          <>
+            <dt className="text-muted">Print time</dt>
+            <dd className="text-right">
+              <Num>≈ {formatMinutes(job.minutes)}</Num>
+            </dd>
+          </>
+        )}
+        {(job.grams === undefined || job.minutes === undefined) &&
+          job.lines.some((l) => l.sourceUrl) && (
+            <>
+              <dt className="text-muted">Estimates</dt>
+              <dd className="text-right text-muted">Check the links</dd>
+            </>
+          )}
         <dt className="text-muted">Customer</dt>
         <dd className="text-right">{job.customer.name}</dd>
         {job.pickupWindow && (

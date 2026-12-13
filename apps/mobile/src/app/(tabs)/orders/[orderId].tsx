@@ -622,7 +622,7 @@ export default function OrderDetailScreen() {
               {index > 0 ? <Separator className="mx-4" /> : null}
               <ListGroup.Item
                 accessible
-                accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, quantity ${line.qty}, ${line.size}`}
+                accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, quantity ${line.qty}${line.size ? `, ${line.size}` : ""}`}
               >
                 <ListGroup.ItemPrefix>
                   <ModelTile image={line.image} hex={line.hex} size={56} />
@@ -632,22 +632,30 @@ export default function OrderDetailScreen() {
                   <ListGroup.ItemDescription>
                     {line.material} · {line.colour} · ×{line.qty}
                   </ListGroup.ItemDescription>
-                  <ListGroup.ItemDescription>
-                    {line.size}
-                  </ListGroup.ItemDescription>
+                  {line.size ? (
+                    <ListGroup.ItemDescription>
+                      {line.size}
+                    </ListGroup.ItemDescription>
+                  ) : null}
                 </ListGroup.ItemContent>
               </ListGroup.Item>
             </Fragment>
           ))}
         </ListGroup>
-        <View className="flex-row justify-between px-1">
-          <Typography type="body-sm" color="muted">
-            Filament and print time
+        {order.grams != null && order.minutes != null ? (
+          <View className="flex-row justify-between px-1">
+            <Typography type="body-sm" color="muted">
+              Filament and print time
+            </Typography>
+            <Typography type="body-sm" color="muted">
+              {order.grams} g · {formatMinutes(order.minutes)}
+            </Typography>
+          </View>
+        ) : order.lines.some((line) => line.url) ? (
+          <Typography type="body-sm" color="muted" className="px-1">
+            The maker checks the size and print time from the link.
           </Typography>
-          <Typography type="body-sm" color="muted">
-            {order.grams} g · {formatMinutes(order.minutes)}
-          </Typography>
-        </View>
+        ) : null}
       </View>
 
       {collected ? null : (

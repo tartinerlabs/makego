@@ -6,25 +6,36 @@ export type Colour = {
   hex: string;
 };
 
-/** A model the customer shared into the app or uploaded. */
+/**
+ * A model in Saved. Models saved from a link only have a name, the site and
+ * the link: nothing is fetched from the model sites, so size, parts, fit and
+ * estimates are unknown and the maker checks them from the link.
+ */
 export type SavedModel = {
   id: string;
   name: string;
+  /** Where it came from, e.g. "Printables" or "label-holder.3mf". */
   source: string;
-  parts: number;
-  size: string;
+  /** Link to the model page, for models saved from a link. */
+  url?: string;
+  /** Tile colour when there is no photo (data, not a theme colour). */
   hex: string;
-  /** Mock preview photo until real model thumbnails exist. */
-  image: string;
-  fit: { ok: boolean; message: string };
+  /** Preview photo. Only sample models have one for now. */
+  image?: string;
   isNew?: boolean;
+  /** Known only for uploaded files (sample models for now). */
+  parts?: number;
+  size?: string;
+  fit?: { ok: boolean; message: string };
   /** Rough filament (g) and print time (min) for one set, used for estimates. */
-  grams: number;
-  minutes: number;
+  grams?: number;
+  minutes?: number;
 };
 
 export type CartLine = {
   modelId: string;
+  /** The model as it was when added, so the line survives it leaving Saved. */
+  model: SavedModel;
   material: Material;
   colourId: string;
   qty: number;
@@ -64,7 +75,10 @@ export type OrderLine = {
   colour: string;
   hex: string;
   image?: string;
-  size: string;
+  /** "118 × 64 × 40 mm". Unknown for models sent as a link. */
+  size?: string;
+  /** Link to the model page, for models sent as a link. */
+  url?: string;
   qty: number;
 };
 
@@ -96,8 +110,9 @@ export type Order = {
   title: string;
   status: OrderStatus;
   lines: OrderLine[];
-  grams: number;
-  minutes: number;
+  /** Filament (g) and print time (min) for the order, when every line has them. */
+  grams?: number;
+  minutes?: number;
   /** Makers the request went to, while it is still a request. */
   candidates?: {
     owner: Owner;

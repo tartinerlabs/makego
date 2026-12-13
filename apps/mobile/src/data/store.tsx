@@ -1,24 +1,34 @@
 import { colours, models } from "@mobile/data/mock";
 import { toAppOrder } from "@mobile/data/orders";
 import type { CartLine, Order, SavedModel } from "@mobile/data/types";
+import { linkedModel, parseModelLink } from "@mobile/lib/model-link";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NewRequestLine as RequestLine } from "@web/lib/data/types";
 import * as SecureStore from "expo-secure-store";
+import Storage from "expo-sqlite/kv-store";
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
 /**
- * Loads a small JSON value kept on this phone and saves every change back.
+ * Loads a JSON value kept on this phone and saves every change back.
  * `isLoaded` stays false until the first read finishes, so screens can wait
  * instead of flashing the empty state.
  */
-function usePersisted<T>(key: string, initial: T) {
+function usePersisted<T>(
+  key: string,
+  initial: T,
+  storage: {
+    getItemAsync: (key: string) => Promise<string | null>;
+    setItemAsync: (key: string, value: string) => Promise<void>;
+  } = Storage,
+) {
   const [value, setValue] = useState(initial);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
-    SecureStore.getItemAsync(key)
+    storage
+      .getItemAsync(key)
       .then((stored) => {
         if (active && stored) setValue(JSON.parse(stored) as T);
       })
@@ -28,20 +38,20 @@ function usePersisted<T>(key: string, initial: T) {
     return () => {
       active = false;
     };
-  }, [key]);
+  }, [key, storage]);
 
   const update = (next: (current: T) => T) =>
     setValue((current) => {
       const result = next(current);
-      SecureStore.setItemAsync(key, JSON.stringify(result)).catch(() => {});
+      storage.setItemAsync(key, JSON.stringify(result)).catch(() => {});
       return result;
     });
 
   return [value, update, isLoaded] as const;
 }
 
-// Saved models live on this phone, so they work before logging in.
-// The model details are still the mock catalogue until the import API exists.
+// Saved models live on this phone, so they work before logging in. Each entry
+// is kept whole: a linked model is only its name, site and link.
 
 type SavedStore = {
   /** Newest first. */
@@ -49,29 +59,38 @@ type SavedStore = {
   /** False until the saved list has been read from this phone. */
   isLoaded: boolean;
   /** Adds a model to Saved. Returns false when it was already there. */
-  add: (modelId: string) => boolean;
+  add: (model: SavedModel) => boolean;
   remove: (modelId: string) => void;
   has: (modelId: string) => boolean;
+  /** Finds a model by id: Saved first, then the sample and ordered models. */
+  get: (modelId: string) => SavedModel | undefined;
 };
 
 const SavedContext = createContext<SavedStore | null>(null);
 
 export function SavedProvider({ children }: { children: ReactNode }) {
-  const [ids, setIds, isLoaded] = usePersisted<string[]>("saved-models", []);
+  // A new key: the old "saved-models" held ids of mock models only.
+  const [saved, setSaved, isLoaded] = usePersisted<SavedModel[]>(
+    "saved-models-v2",
+    [],
+  );
 
   const store: SavedStore = {
-    models: ids.flatMap((id) => models.find((m) => m.id === id) ?? []),
+    models: saved,
     isLoaded,
-    add: (modelId) => {
-      if (ids.includes(modelId)) return false;
-      setIds((current) =>
-        current.includes(modelId) ? current : [modelId, ...current],
+    add: (model) => {
+      if (saved.some((m) => m.id === model.id)) return false;
+      setSaved((current) =>
+        current.some((m) => m.id === model.id) ? current : [model, ...current],
       );
       return true;
     },
     remove: (modelId) =>
-      setIds((current) => current.filter((id) => id !== modelId)),
-    has: (modelId) => ids.includes(modelId),
+      setSaved((current) => current.filter((m) => m.id !== modelId)),
+    has: (modelId) => saved.some((m) => m.id === modelId),
+    get: (modelId) =>
+      saved.find((m) => m.id === modelId) ??
+      models.find((m) => m.id === modelId),
   };
 
   return <SavedContext value={store}>{children}</SavedContext>;
@@ -84,7 +103,8 @@ export function useSaved() {
 }
 
 // The pickup postal code, asked for the first time the customer chooses makers.
-// Kept on this phone until the profile API exists.
+// Kept on this phone, encrypted in the Keychain/Keystore, until the profile
+// API exists.
 
 type Profile = { postalCode: string; area: string };
 
@@ -103,6 +123,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile, isLoaded] = usePersisted<Profile | null>(
     "profile",
     null,
+    SecureStore,
   );
 
   const store: ProfileStore = {
@@ -203,8 +224,11 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const cart = useCart();
+  const saved = useSaved();
   const list = useQuery(trpc.orders.list.queryOptions());
-  const orders = (list.data ?? []).flatMap((o) => toAppOrder(o) ?? []);
+  const orders = (list.data ?? []).flatMap(
+    (o) => toAppOrder(o, saved.models) ?? [],
+  );
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: trpc.orders.pathKey() });
   const sendOrder = useMutation(trpc.orders.send.mutationOptions());
@@ -252,9 +276,15 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       let added = 0;
       for (const line of order?.lines ?? []) {
         const colourId = colours.find((c) => c.name === line.colour)?.id;
-        if (!line.modelId || !colourId) continue;
+        // The saved model it came from, else the link it was sent with.
+        const link = line.url ? parseModelLink(line.url) : null;
+        const model =
+          (line.modelId ? saved.get(line.modelId) : undefined) ??
+          (link ? linkedModel(link, line.name) : undefined);
+        if (!model || !colourId) continue;
         cart.upsert({
-          modelId: line.modelId,
+          modelId: model.id,
+          model,
           material: line.material,
           colourId,
           qty: line.qty,
