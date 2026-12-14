@@ -151,10 +151,10 @@ export function Waitlist() {
       { label: "Area", value: area.trim() || "Not given" },
     ];
     return (
-      <Card className="gap-6 p-6 sm:p-8">
+      <Card className="mg-enter gap-6 p-6 sm:p-8">
         <div className="flex flex-col gap-3">
           <span className="flex items-center gap-2 font-semibold text-success">
-            <span className="flex size-6 items-center justify-center rounded-full bg-success text-success-foreground">
+            <span className="mg-pop-in flex size-6 items-center justify-center rounded-full bg-success text-success-foreground">
               <Check className="size-3.5" strokeWidth={3} />
             </span>
             You're on the list
@@ -228,7 +228,7 @@ export function Waitlist() {
   }
 
   return (
-    <Card className="p-6 sm:p-8">
+    <Card className="mg-card p-6 sm:p-8">
       <form
         noValidate
         onSubmit={submit}
@@ -277,7 +277,7 @@ export function Waitlist() {
         </RadioButtonGroup>
 
         {role ? (
-          <fieldset className="flex flex-col gap-6">
+          <fieldset className="mg-enter flex flex-col gap-6">
             <legend className="mb-6 flex flex-col gap-1">
               <span className="text-sm font-semibold text-muted">
                 Step 2 of 2
@@ -312,6 +312,7 @@ export function Waitlist() {
                 <TextField
                   fullWidth
                   name="printer"
+                  className="mg-enter"
                   value={printer}
                   onChange={setPrinter}
                 >
@@ -355,7 +356,7 @@ export function Waitlist() {
                           )
                         }
                       >
-                        {on ? <Check className="size-4" /> : null}
+                        {on ? <Check className="mg-pop-in size-4" /> : null}
                         {label}
                       </ToggleButton>
                     );

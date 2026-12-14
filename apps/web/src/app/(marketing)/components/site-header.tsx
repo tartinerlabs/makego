@@ -3,6 +3,7 @@
 import { buttonVariants } from "@heroui/react";
 import { Navbar } from "@heroui-pro/react";
 import brand from "@repo/brand";
+import { ArrowDown } from "lucide-react";
 import { useState } from "react";
 
 const SECTIONS = [
@@ -17,6 +18,7 @@ export function SiteHeader() {
   const [isMenuOpen, setMenuOpen] = useState(false);
   return (
     <Navbar
+      className="mg-header"
       position="sticky"
       maxWidth="xl"
       shouldBlockScroll={false}
@@ -35,6 +37,9 @@ export function SiteHeader() {
           {SECTIONS.map((s) => (
             <Navbar.Item key={s.href} href={s.href}>
               {s.label}
+              <span aria-hidden="true" className="mg-nav-arrow">
+                <ArrowDown className="size-3" />
+              </span>
             </Navbar.Item>
           ))}
         </Navbar.Content>

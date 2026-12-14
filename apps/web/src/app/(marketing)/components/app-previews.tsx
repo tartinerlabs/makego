@@ -1,5 +1,6 @@
 import { Chip } from "@heroui/react";
 import { Box, Check, List, Plus, ShoppingCart, Star } from "lucide-react";
+import type { CSSProperties } from "react";
 
 /**
  * Stand-in for a model photo. The canvas used photos from model sites, which
@@ -45,7 +46,7 @@ export function SavedPhone() {
                 <div className="relative">
                   <ModelTile className="aspect-square rounded-2xl" />
                   {m.isNew ? (
-                    <span className="absolute top-2 left-2 rounded-full bg-foreground px-2 text-[10px] font-semibold text-background">
+                    <span className="mg-rise absolute top-2 left-2 rounded-full bg-foreground [--d:1200ms] px-2 text-[10px] font-semibold text-background">
                       New
                     </span>
                   ) : null}
@@ -108,7 +109,7 @@ export function CartLine() {
             Sand
           </Chip>
           <Chip size="sm" variant="soft">
-            ×2
+            ×<Digit value={2} />
           </Chip>
         </span>
       </div>
@@ -166,8 +167,11 @@ export function MakerList() {
             <span className="text-[13px] text-muted">{m.meta}</span>
           </span>
           {m.picked ? (
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
-              <Check className="size-3.5" strokeWidth={3} />
+            <span
+              className="mg-pop flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-background"
+              style={{ "--i": i * 2 } as CSSProperties}
+            >
+              <Check className="mg-draw size-3.5" strokeWidth={3} />
             </span>
           ) : (
             <span className="size-6 shrink-0 rounded-full border-2 border-muted" />
@@ -184,7 +188,7 @@ export function ReadyCard() {
     <div className="flex w-[260px] rotate-[-1deg] flex-col gap-2 rounded-2xl bg-success-soft p-4 shadow-[0_1px_2px_rgba(28,25,23,0.08),0_8px_24px_rgba(28,25,23,0.08)]">
       <span className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[13px] font-semibold text-success">
-          <span className="size-1.5 rounded-full bg-success" />
+          <span className="mg-ping size-1.5 rounded-full bg-success" />
           Ready to collect
         </span>
         <span className="font-mono text-[13px] font-semibold text-success">
@@ -201,9 +205,28 @@ export function ReadyCard() {
           pickup code
         </span>
         <span className="font-mono text-2xl font-semibold tabular-nums">
-          4817
+          <Digit value={4} />
+          <Digit value={8} index={1} />
+          <Digit value={1} index={2} />
+          <Digit value={7} index={3} />
         </span>
       </div>
     </div>
+  );
+}
+
+/** One odometer digit, 0–9 stacked; it rolls up to value as it scrolls into view. */
+function Digit({ value, index = 0 }: { value: number; index?: number }) {
+  return (
+    <span
+      className="mg-digit"
+      style={{ "--v": value, "--i": index } as CSSProperties}
+    >
+      <span>
+        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </span>
+    </span>
   );
 }

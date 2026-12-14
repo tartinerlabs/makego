@@ -1,6 +1,7 @@
 import { Accordion, buttonVariants, Chip } from "@heroui/react";
 import brand from "@repo/brand";
 import {
+  ArrowRight,
   Bell,
   ChevronDown,
   ChevronRight,
@@ -17,7 +18,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { type CSSProperties, Fragment, type ReactNode } from "react";
 import {
   CartLine,
   MakerList,
@@ -56,6 +57,8 @@ function Tbc() {
     </span>
   );
 }
+
+const HERO_WORDS = ["Get", "3D", "models", "printed", "by", "someone"];
 
 const STEPS = [
   {
@@ -182,7 +185,7 @@ export default function MarketingPage() {
             className={`${WRAP} grid items-center gap-12 lg:grid-cols-[1fr_minmax(0,520px)]`}
           >
             <div className="flex flex-col gap-6">
-              <span className="flex items-center gap-2 text-[15px] font-medium text-muted">
+              <span className="mg-rise flex items-center gap-2 text-[15px] font-medium text-muted">
                 <MapPin className="size-4" />
                 Starting in Singapore
               </span>
@@ -190,26 +193,47 @@ export default function MarketingPage() {
                 id="hero-h"
                 className="text-[2.75rem] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance md:text-[4rem]"
               >
-                Get 3D models printed by someone <Accent>near you</Accent>
+                {HERO_WORDS.map((word, i) => (
+                  <Fragment key={word}>
+                    <span
+                      className="mg-word"
+                      style={{ "--d": `${60 + i * 60}ms` } as CSSProperties}
+                    >
+                      {word}
+                    </span>{" "}
+                  </Fragment>
+                ))}
+                <span
+                  className="mg-word"
+                  style={{ "--d": "420ms" } as CSSProperties}
+                >
+                  <span
+                    className="mg-underline text-link"
+                    style={{ "--d": "800ms" } as CSSProperties}
+                  >
+                    near you
+                  </span>
+                </span>
               </h1>
-              <p className={`${LEAD} max-w-[34em]`}>
+              <p className={`${LEAD} mg-rise max-w-[34em] [--d:500ms]`}>
                 Save a model from Printables, MakerWorld or Thingiverse to the
                 app. Send it to up to three makers nearby. Collect the finished
                 part with a 4-digit code. You don't need a printer, or to know
                 how one works.
               </p>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <div className="mg-rise flex flex-wrap items-center gap-x-6 gap-y-3 [--d:580ms]">
                 <a href="#waitlist" className={buttonVariants({ size: "lg" })}>
                   Join the waitlist
                 </a>
                 <a
                   href={`#${MAKER_ANCHOR}`}
-                  className="font-semibold text-link underline-offset-4 hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-link underline-offset-4 hover:underline"
                 >
                   Have a 3D printer? Become a maker
+                  <ArrowRight aria-hidden="true" className="mg-arrow size-4" />
                 </a>
               </div>
-              <ul className="flex flex-col gap-2 text-[15px] text-muted">
+              <ul className="mg-rise flex flex-col gap-2 text-[15px] text-muted [--d:660ms]">
                 <HeroPoint icon={<Smartphone />}>iOS and Android app</HeroPoint>
                 <HeroPoint icon={<MonitorSmartphone />}>
                   Makers set up on the web
@@ -224,12 +248,14 @@ export default function MarketingPage() {
               aria-label={`The ${brand.name} app's Saved screen, showing models shared from Printables, with printed models around it.`}
               className="relative mx-auto h-[420px] w-full max-w-[520px] md:h-[600px]"
             >
-              <ModelTile className="absolute top-[6%] left-0 size-36 rotate-[-6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44" />
-              <ModelTile className="absolute top-[2%] right-0 size-32 rotate-[5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40" />
-              <ModelTile className="absolute bottom-[8%] left-[2%] size-32 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40" />
-              <ModelTile className="absolute right-[2%] bottom-[4%] size-36 rotate-[-4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44" />
-              <div className="absolute top-1/2 left-1/2 origin-center -translate-x-1/2 -translate-y-1/2 scale-[0.78] rotate-[-2deg] md:scale-100">
-                <SavedPhone />
+              <ModelTile className="mg-settle mg-float mg-straighten absolute top-[6%] left-0 [--d:450ms] [--dur:5.2s] size-36 rotate-[-6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44" />
+              <ModelTile className="mg-settle mg-float mg-straighten absolute top-[2%] right-0 [--d:520ms] [--dur:4.4s] size-32 rotate-[5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40" />
+              <ModelTile className="mg-settle mg-float mg-straighten absolute bottom-[8%] left-[2%] [--d:600ms] [--dur:6s] size-32 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40" />
+              <ModelTile className="mg-settle mg-float mg-straighten absolute right-[2%] bottom-[4%] [--d:680ms] [--dur:4.8s] size-36 rotate-[-4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44" />
+              <div className="mg-sink absolute inset-0">
+                <div className="mg-settle absolute top-1/2 left-1/2 origin-center [--d:200ms] -translate-x-1/2 -translate-y-1/2 scale-[0.78] rotate-[-2deg] md:scale-100">
+                  <SavedPhone />
+                </div>
               </div>
             </div>
           </div>
@@ -242,7 +268,7 @@ export default function MarketingPage() {
           className={`${SECTION} scroll-mt-24 border-t border-separator`}
         >
           <div className={`${WRAP} flex flex-col gap-12`}>
-            <div className="flex max-w-[44em] flex-col gap-4">
+            <div className="mg-reveal-kids flex max-w-[44em] flex-col gap-4">
               <h2 id="how-h" className={H2}>
                 From a link on your phone to a part{" "}
                 <Accent>in your hand</Accent>
@@ -257,11 +283,11 @@ export default function MarketingPage() {
               {STEPS.map((step, i) => (
                 <li
                   key={step.title}
-                  className="flex flex-col gap-4 rounded-3xl bg-surface p-4 pb-6 shadow-[0_0_0_1px_var(--border)]"
+                  className="mg-reveal mg-lift flex flex-col gap-4 rounded-3xl bg-surface p-4 pb-6 shadow-[0_0_0_1px_var(--border)]"
                 >
                   <div
                     aria-hidden="true"
-                    className="flex h-56 items-center justify-center rounded-2xl bg-default"
+                    className="mg-preview flex h-56 items-center justify-center rounded-2xl bg-default"
                   >
                     {step.preview}
                   </div>
@@ -269,7 +295,7 @@ export default function MarketingPage() {
                     <div className="flex items-center gap-3">
                       <span
                         aria-hidden="true"
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-[15px] font-bold text-background"
+                        className="mg-pop flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-[15px] font-bold text-background"
                       >
                         {i + 1}
                       </span>
@@ -283,7 +309,7 @@ export default function MarketingPage() {
                 </li>
               ))}
             </ol>
-            <div className="flex flex-col gap-3">
+            <div className="mg-reveal flex flex-col gap-3">
               <h3 className="text-[1.0625rem] font-semibold">
                 Every order shows where it is
               </h3>
@@ -292,14 +318,18 @@ export default function MarketingPage() {
                 className="flex flex-wrap items-center gap-2"
               >
                 {STATUSES.map((s, i) => (
-                  <li key={s.label} className="flex items-center gap-2">
-                    <Chip color={s.color} variant="soft">
+                  <li
+                    key={s.label}
+                    className="mg-pop flex items-center gap-2"
+                    style={{ "--i": i } as CSSProperties}
+                  >
+                    <Chip className="mg-step" color={s.color} variant="soft">
                       {s.label}
                     </Chip>
                     {i < STATUSES.length - 1 ? (
                       <ChevronRight
                         aria-hidden="true"
-                        className="size-4 text-muted"
+                        className="mg-nudge size-4 text-muted"
                       />
                     ) : null}
                   </li>
@@ -316,7 +346,7 @@ export default function MarketingPage() {
           className={`${SECTION} scroll-mt-24 border-t border-separator bg-surface-secondary`}
         >
           <div className={`${WRAP} grid gap-12 lg:grid-cols-2`}>
-            <div className="flex flex-col gap-6">
+            <div className="mg-reveal-kids flex flex-col gap-6">
               <h2 id="makers-h" className={H2}>
                 Your printer, printing for people <Accent>down the road</Accent>
               </h2>
@@ -330,11 +360,11 @@ export default function MarketingPage() {
                 aria-hidden="true"
                 className="relative h-72 w-full max-w-[480px]"
               >
-                <ModelTile className="absolute top-[10%] left-[4%] size-36 rotate-[-5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="absolute top-0 left-[34%] size-40 rotate-[2deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="absolute top-[18%] right-[2%] size-32 rotate-[6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="absolute bottom-0 left-[18%] size-28 rotate-[-3deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="absolute right-[22%] bottom-[2%] size-28 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
+                <ModelTile className="mg-parallax mg-straighten absolute top-[10%] left-[4%] [--px:18px] size-36 rotate-[-5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
+                <ModelTile className="mg-parallax mg-straighten absolute top-0 left-[34%] [--px:32px] size-40 rotate-[2deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
+                <ModelTile className="mg-parallax mg-straighten absolute top-[18%] right-[2%] [--px:12px] size-32 rotate-[6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
+                <ModelTile className="mg-parallax mg-straighten absolute bottom-0 left-[18%] [--px:26px] size-28 rotate-[-3deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
+                <ModelTile className="mg-parallax mg-straighten absolute right-[22%] bottom-[2%] [--px:-14px] size-28 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
               </div>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <a
@@ -350,10 +380,10 @@ export default function MarketingPage() {
             </div>
             <ul className="flex flex-col gap-8 lg:pt-4">
               {MAKER_POINTS.map((p) => (
-                <li key={p.title} className="flex items-start gap-4">
+                <li key={p.title} className="mg-slide flex items-start gap-4">
                   <span
                     aria-hidden="true"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface shadow-[0_0_0_1px_var(--border)] [&>svg]:size-5"
+                    className="mg-pop flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface shadow-[0_0_0_1px_var(--border)] [&>svg]:size-5"
                   >
                     {p.icon}
                   </span>
@@ -379,7 +409,7 @@ export default function MarketingPage() {
           className={`${SECTION} scroll-mt-24 border-t border-separator`}
         >
           <div className={`${WRAP} flex flex-col gap-10`}>
-            <div className="flex max-w-[44em] flex-col gap-4">
+            <div className="mg-reveal-kids flex max-w-[44em] flex-col gap-4">
               <h2 id="privacy-h" className={H2}>
                 No street addresses. <Accent>Ever.</Accent>
               </h2>
@@ -388,7 +418,7 @@ export default function MarketingPage() {
                 accept. Each side sees what the job needs, when it needs it.
               </p>
             </div>
-            <div className="overflow-hidden rounded-3xl bg-surface shadow-[0_0_0_1px_var(--border)]">
+            <div className="mg-card mg-lift overflow-hidden rounded-3xl bg-surface shadow-[0_0_0_1px_var(--border)]">
               <table className="w-full border-collapse text-left">
                 <caption className="sr-only">
                   What each person can see, before and after a maker accepts
@@ -400,13 +430,17 @@ export default function MarketingPage() {
                     </th>
                     <th scope="col" className="px-6 py-4 font-semibold">
                       <span className="flex items-center gap-2">
-                        <EyeOff aria-hidden="true" className="size-4" />
+                        <EyeOff aria-hidden="true" className="mg-pop size-4" />
                         Before a maker accepts
                       </span>
                     </th>
                     <th scope="col" className="px-6 py-4 font-semibold">
                       <span className="flex items-center gap-2">
-                        <Eye aria-hidden="true" className="size-4" />
+                        <Eye
+                          aria-hidden="true"
+                          className="mg-pop size-4"
+                          style={{ "--i": 2 } as CSSProperties}
+                        />
                         After a maker accepts
                       </span>
                     </th>
@@ -418,25 +452,25 @@ export default function MarketingPage() {
                     before="Area and rough distance, while you choose"
                     after={
                       <>
-                        <strong>Pickup postal code.</strong> Never a street or
-                        unit number.
+                        <strong className="mg-mark">Pickup postal code.</strong>{" "}
+                        Never a street or unit number.
                       </>
                     }
                   />
                   <PrivacyRow
                     who="The maker sees your"
                     before="Area and rough distance"
-                    after={<strong>First name</strong>}
+                    after={<strong className="mg-mark">First name</strong>}
                     last
                   />
                 </tbody>
               </table>
             </div>
-            <ul className="grid gap-4 md:grid-cols-2">
+            <ul className="mg-reveal grid gap-4 md:grid-cols-2">
               <li className="flex items-start gap-3">
                 <Lock
                   aria-hidden="true"
-                  className="mt-1 size-5 shrink-0 text-muted"
+                  className="mg-pop mt-1 size-5 shrink-0 text-muted"
                 />
                 <span className={LEAD}>
                   <strong className="text-foreground">Price.</strong> Your maker
@@ -446,7 +480,7 @@ export default function MarketingPage() {
               <li className="flex items-start gap-3">
                 <MessageCircle
                   aria-hidden="true"
-                  className="mt-1 size-5 shrink-0 text-muted"
+                  className="mg-pop mt-1 size-5 shrink-0 text-muted"
                 />
                 <span className={LEAD}>
                   <strong className="text-foreground">Chat and photos.</strong>{" "}
@@ -467,7 +501,7 @@ export default function MarketingPage() {
           <div
             className={`${WRAP} grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
           >
-            <div className="flex flex-col gap-6">
+            <div className="mg-reveal-kids flex flex-col gap-6">
               <h2 id="waitlist-h" className={H2}>
                 Get in before it opens <Accent>near you</Accent>
               </h2>
@@ -486,7 +520,7 @@ export default function MarketingPage() {
                     <li key={text} className="flex items-start gap-3">
                       <span
                         aria-hidden="true"
-                        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-bold shadow-[0_0_0_1px_var(--border)]"
+                        className="mg-pop flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-bold shadow-[0_0_0_1px_var(--border)]"
                       >
                         {i + 1}
                       </span>
@@ -507,12 +541,12 @@ export default function MarketingPage() {
           className={`${SECTION} scroll-mt-24 border-t border-separator`}
         >
           <div className={`${WRAP} flex max-w-[880px] flex-col gap-8`}>
-            <h2 id="faq-h" className={H2}>
+            <h2 id="faq-h" className={`${H2} mg-reveal`}>
               Questions, answered plainly
             </h2>
             <Accordion allowsMultipleExpanded>
               {FAQS.map((f) => (
-                <Accordion.Item key={f.q}>
+                <Accordion.Item key={f.q} className="mg-reveal">
                   <Accordion.Heading>
                     <Accordion.Trigger className="min-h-16 text-[1.0625rem] font-semibold">
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -538,7 +572,7 @@ export default function MarketingPage() {
 
       <footer className="border-t border-separator">
         <div
-          className={`${WRAP} flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-8`}
+          className={`${WRAP} mg-reveal-kids flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-8`}
         >
           <div className="flex flex-col gap-1">
             <span className="text-[1.1875rem] font-extrabold tracking-tight">
@@ -590,7 +624,7 @@ function PrivacyRow({
 }) {
   return (
     <tr
-      className={`max-md:block max-md:py-4 ${last ? "" : "border-b border-separator"}`}
+      className={`mg-reveal max-md:block max-md:py-4 ${last ? "" : "border-b border-separator"}`}
     >
       <th
         scope="row"
