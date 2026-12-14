@@ -1,0 +1,42 @@
+# EAS reads only this file (not .gitignore or .git/info/exclude).
+
+# From .gitignore
+node_modules
+.turbo
+.env*
+!.env.example
+.vercel
+dist
+.next
+*.tsbuildinfo
+.DS_Store
+
+# From apps/mobile/.gitignore
+.expo/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+/apps/mobile/ios
+/apps/mobile/android
+
+# Not needed to build the mobile app
+/.claude
+/.agents
+/.husky
+/apps/mobile/.claude
+/apps/mobile/.vscode
+
+# Web app: keep package.json so pnpm install still resolves the workspace
+/apps/web/*
+!/apps/web/package.json
