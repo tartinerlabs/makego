@@ -13,10 +13,14 @@ import {
 import { RadioButtonGroup } from "@heroui-pro/react";
 import { Check, Printer, ShoppingBag } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { joinWaitlistAction, type WaitlistSignup } from "../actions";
 
 type Role = "customer" | "maker";
 
-const INTERESTS = [
+type Interest = WaitlistSignup["interests"][number];
+
+/** Must match waitlistInterests in the schema; the Interest type checks it. */
+const INTERESTS: Interest[] = [
   "Replacement parts",
   "Cosplay & props",
   "Home & desk",
@@ -36,23 +40,22 @@ function validateEmail(value: string) {
   return "";
 }
 
-/**
- * Waitlist sign-up. Front end only for now: nothing is sent or stored, so the
- * confirmation must not go live until it is wired to a real list.
- */
+/** Waitlist sign-up, saved by joinWaitlistAction. Joining again with the same email updates it. */
 export function Waitlist() {
   const [role, setRole] = useState<Role | null>(null);
   const [email, setEmail] = useState("");
   const [printer, setPrinter] = useState("");
   const [area, setArea] = useState("");
-  const [interests, setInterests] = useState<string[]>([]);
+  const [interests, setInterests] = useState<Interest[]>([]);
   const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [editing, setEditing] = useState(false);
   const [addedMaker, setAddedMaker] = useState(false);
   const [isPending, startTransition] = useTransition();
   const successRef = useRef<HTMLHeadingElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const printerRef = useRef<HTMLInputElement>(null);
 
   const isCustomer = role === "customer";
   const isMaker = role === "maker";
@@ -75,6 +78,11 @@ export function Waitlist() {
     if (submitted) successRef.current?.focus();
   }, [submitted]);
 
+  // "Add maker details" lands on the field it just revealed.
+  useEffect(() => {
+    if (addedMaker && editing) printerRef.current?.focus();
+  }, [addedMaker, editing]);
+
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isPending) return;
@@ -84,9 +92,20 @@ export function Waitlist() {
       emailRef.current?.focus();
       return;
     }
+    setSaveError("");
     startTransition(async () => {
-      // TODO: send to the waitlist once it has a backend.
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      const result = await joinWaitlistAction({
+        email,
+        wantsPrints: isCustomer,
+        isMaker: showPrinter,
+        printer,
+        area,
+        interests: isCustomer ? interests : [],
+      });
+      if (!result.ok) {
+        setSaveError(result.error);
+        return;
+      }
       setEmail((e) => e.trim());
       setEditing(false);
       setSubmitted(true);
@@ -100,6 +119,7 @@ export function Waitlist() {
     setArea("");
     setInterests([]);
     setError("");
+    setSaveError("");
     setEditing(false);
     setAddedMaker(false);
     setSubmitted(false);
@@ -295,7 +315,7 @@ export function Waitlist() {
                   onChange={setPrinter}
                 >
                   <Label>Printer model (optional)</Label>
-                  <Input />
+                  <Input ref={printerRef} />
                   <Description>
                     Helps us match you with jobs. The make and model are usually
                     on the printer.
@@ -348,6 +368,11 @@ export function Waitlist() {
               </p>
             ) : null}
             <div className="flex flex-col gap-3">
+              {saveError ? (
+                <p role="alert" className="font-medium text-danger">
+                  {saveError}
+                </p>
+              ) : null}
               <Button type="submit" size="lg" fullWidth isPending={isPending}>
                 {isPending
                   ? editing
