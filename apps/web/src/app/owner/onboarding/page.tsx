@@ -15,10 +15,10 @@ import { Check, Clock, MapPin, Package } from "lucide-react";
 import type { Metadata } from "next";
 import NextLink from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { FilamentForm } from "./_components/filament-form";
-import { GoLiveCard } from "./_components/go-live-card";
-import { PickupForm } from "./_components/pickup-form";
-import { PrinterForm } from "./_components/printer-form";
+import { FilamentForm } from "./components/filament-form";
+import { GoLiveCard } from "./components/go-live-card";
+import { PickupForm } from "./components/pickup-form";
+import { PrinterForm } from "./components/printer-form";
 
 export const metadata: Metadata = { title: "Print for people near you" };
 

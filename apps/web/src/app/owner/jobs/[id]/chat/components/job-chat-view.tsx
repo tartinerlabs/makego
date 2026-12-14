@@ -6,8 +6,8 @@ import { Check, Clock, Lock } from "lucide-react";
 import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { HandoverCard } from "../../_components/handover-card";
-import { JobStepper } from "../../_components/job-stepper";
+import { HandoverCard } from "../../components/handover-card";
+import { JobStepper } from "../../components/job-stepper";
 import { ChatThread } from "./chat-thread";
 
 const Num = ({ children }: { children: ReactNode }) => (

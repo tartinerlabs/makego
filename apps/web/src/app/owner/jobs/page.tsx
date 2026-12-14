@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { JobGroups } from "./_components/job-groups";
-import { JobGroupsSkeleton } from "./_components/job-groups-skeleton";
+import { JobGroups } from "./components/job-groups";
+import { JobGroupsSkeleton } from "./components/job-groups-skeleton";
 
 export const metadata: Metadata = { title: "My jobs" };
 

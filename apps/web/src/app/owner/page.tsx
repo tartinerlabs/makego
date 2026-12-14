@@ -13,10 +13,10 @@ import { CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Suspense } from "react";
-import { AcceptedBanner } from "./_components/accepted-banner";
-import { AlertsBar } from "./_components/alert-settings";
-import { RequestBoard } from "./_components/request-board";
-import { RequestsSkeleton } from "./_components/requests-skeleton";
+import { AcceptedBanner } from "./components/accepted-banner";
+import { AlertsBar } from "./components/alert-settings";
+import { RequestBoard } from "./components/request-board";
+import { RequestsSkeleton } from "./components/requests-skeleton";
 
 export const metadata: Metadata = { title: "Requests" };
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SubmittedCard } from "./_components/submitted-card";
-import { SubmittedSkeleton } from "./_components/submitted-skeleton";
+import { SubmittedCard } from "./components/submitted-card";
+import { SubmittedSkeleton } from "./components/submitted-skeleton";
 
 export const metadata: Metadata = { title: "Order submitted" };
 

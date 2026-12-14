@@ -3,8 +3,8 @@ import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { OrdersOverview } from "./_components/orders-overview";
-import { OrdersSkeleton } from "./_components/orders-skeleton";
+import { OrdersOverview } from "./components/orders-overview";
+import { OrdersSkeleton } from "./components/orders-skeleton";
 
 export const metadata: Metadata = { title: "My orders" };
 

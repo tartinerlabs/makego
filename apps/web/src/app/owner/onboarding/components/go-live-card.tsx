@@ -1,7 +1,7 @@
 "use client";
 
 import { Alert, AlertDialog, Button, Card, Switch } from "@heroui/react";
-import { AlertSettings } from "@web/app/owner/_components/alert-settings";
+import { AlertSettings } from "@web/app/owner/components/alert-settings";
 import { setAcceptingJobsAction } from "@web/lib/actions";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";

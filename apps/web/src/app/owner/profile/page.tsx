@@ -1,13 +1,13 @@
 import { Card, Skeleton } from "@heroui/react";
-import { AlertSettings } from "@web/app/owner/_components/alert-settings";
+import { AlertSettings } from "@web/app/owner/components/alert-settings";
 import type { Colour } from "@web/lib/data";
 import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PickupCard } from "./_components/pickup-card";
-import { PrinterCard } from "./_components/printer-card";
-import { ProfileHeader } from "./_components/profile-header";
-import { StockCard } from "./_components/stock-card";
+import { PickupCard } from "./components/pickup-card";
+import { PrinterCard } from "./components/printer-card";
+import { ProfileHeader } from "./components/profile-header";
+import { StockCard } from "./components/stock-card";
 
 export const metadata: Metadata = { title: "Profile and stock" };
 
