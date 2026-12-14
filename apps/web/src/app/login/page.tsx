@@ -1,6 +1,6 @@
 import { Card } from "@heroui/react";
 import type { Metadata } from "next";
-import { GoogleLogin } from "./_components/google-login";
+import { GoogleLogin } from "./components/google-login";
 
 export const metadata: Metadata = { title: "Log in" };
 

@@ -2,8 +2,8 @@ import { getOwnerProfile, getReadyOnOptions, getRequest } from "@web/lib/data";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { RequestDetail } from "./_components/request-detail";
-import { RequestDetailSkeleton } from "./_components/request-detail-skeleton";
+import { RequestDetail } from "./components/request-detail";
+import { RequestDetailSkeleton } from "./components/request-detail-skeleton";
 
 export const metadata: Metadata = { title: "Request" };
 

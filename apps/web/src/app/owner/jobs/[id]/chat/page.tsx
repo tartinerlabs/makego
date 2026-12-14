@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ChatSkeleton } from "./_components/chat-skeleton";
-import { JobChatView } from "./_components/job-chat-view";
+import { ChatSkeleton } from "./components/chat-skeleton";
+import { JobChatView } from "./components/job-chat-view";
 
 export const metadata: Metadata = { title: "Job chat" };
 

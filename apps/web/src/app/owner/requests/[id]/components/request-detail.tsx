@@ -10,13 +10,13 @@ import {
   Table,
   toast,
 } from "@heroui/react";
-import { AcceptRequestButton } from "@web/app/owner/_components/accept-request-button";
+import { AcceptRequestButton } from "@web/app/owner/components/accept-request-button";
 import {
   expiresIn,
   MATERIAL_NAME,
   plural,
   sentTo,
-} from "@web/app/owner/_components/request-format";
+} from "@web/app/owner/components/request-format";
 import { ModelLink } from "@web/components/model-link";
 import {
   declineRequestAction,
