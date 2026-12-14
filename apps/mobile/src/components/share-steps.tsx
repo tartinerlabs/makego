@@ -1,7 +1,7 @@
 import { SymbolView } from "expo-symbols";
 import { Typography, useThemeColor } from "heroui-native";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return (
@@ -25,7 +25,7 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-/** How to bring a model into MakeGo: copy its link, then paste it in Saved. */
+/** How to bring a model into MakeGo: share it from the model site's page. */
 export function ShareSteps() {
   const foreground = useThemeColor("foreground");
 
@@ -44,17 +44,14 @@ export function ShareSteps() {
           tintColor={foreground}
           accessible={false}
         />
-        <Typography>then Copy Link.</Typography>
       </Step>
       <Step n={3}>
-        <Typography>In Saved, tap</Typography>
-        <SymbolView
-          name={{ ios: "plus", android: "add" }}
-          size={16}
-          tintColor={foreground}
-          accessible={false}
-        />
-        <Typography>and paste it.</Typography>
+        <Typography className="flex-1">
+          {/* iOS hides new share extensions until they are turned on under More. */}
+          {Platform.OS === "ios"
+            ? "Choose MakeGo. Not there? Tap More and turn it on."
+            : "Choose MakeGo."}
+        </Typography>
       </Step>
     </View>
   );
