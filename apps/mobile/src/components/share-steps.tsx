@@ -1,3 +1,4 @@
+import brand from "@repo/brand";
 import { SymbolView } from "expo-symbols";
 import { Typography, useThemeColor } from "heroui-native";
 import type { ReactNode } from "react";
@@ -25,7 +26,7 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-/** How to bring a model into MakeGo: share it from the model site's page. */
+/** How to bring a model into the app: share it from the model site's page. */
 export function ShareSteps() {
   const foreground = useThemeColor("foreground");
 
@@ -49,8 +50,8 @@ export function ShareSteps() {
         <Typography className="flex-1">
           {/* iOS hides new share extensions until they are turned on under More. */}
           {Platform.OS === "ios"
-            ? "Choose MakeGo. Not there? Tap More and turn it on."
-            : "Choose MakeGo."}
+            ? `Choose ${brand.name}. Not there? Tap More and turn it on.`
+            : `Choose ${brand.name}.`}
         </Typography>
       </Step>
     </View>

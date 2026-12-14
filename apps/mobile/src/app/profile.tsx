@@ -8,6 +8,7 @@ import {
   requestNotifications,
   useNotificationStatus,
 } from "@mobile/lib/notifications";
+import brand from "@repo/brand";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -86,7 +87,7 @@ export default function ProfileScreen() {
 
   const logout = () =>
     Alert.alert(
-      "Log out of MakeGo?",
+      `Log out of ${brand.name}?`,
       "Your orders stay in your account. Saved models stay on this phone.",
       [
         { text: "Cancel", style: "cancel" },

@@ -1,4 +1,5 @@
 import { Accordion, buttonVariants, Chip } from "@heroui/react";
+import brand from "@repo/brand";
 import {
   Bell,
   ChevronDown,
@@ -31,7 +32,7 @@ import { Waitlist } from "./components/waitlist";
 const MAKER_ANCHOR = "become-maker";
 
 export const metadata: Metadata = {
-  title: { absolute: "MakeGo: 3D prints from makers near you" },
+  title: { absolute: `${brand.name}: 3D prints from makers near you` },
   description:
     "Save a model from Printables, MakerWorld or Thingiverse, send it to up to three makers nearby, and collect the print with a 4-digit code. Join the waitlist.",
 };
@@ -91,7 +92,7 @@ const MAKER_POINTS: {
   {
     icon: <Wallet />,
     title: "[Earn from your printer]",
-    body: "[How makers are paid: who sets the price, how and when payouts happen, and any MakeGo fee. Not decided yet.]",
+    body: `[How makers are paid: who sets the price, how and when payouts happen, and any ${brand.name} fee. Not decided yet.]`,
     tbc: true,
   },
   {
@@ -135,11 +136,11 @@ const FAQS: { q: string; a: string; tbc?: boolean }[] = [
   },
   {
     q: "What does Verified mean?",
-    a: "Verified means MakeGo has seen that maker’s printer working. Makers whose printer can’t be checked yet can still take requests, and show Not verified. Before you pick one, the app tells you what that means. Verified isn’t a promise about print quality.",
+    a: `Verified means ${brand.name} has seen that maker’s printer working. Makers whose printer can’t be checked yet can still take requests, and show Not verified. Before you pick one, the app tells you what that means. Verified isn’t a promise about print quality.`,
   },
   {
     q: "As a maker, do I need to verify my printer?",
-    a: "No. You can take requests without it. If your printer is supported, connect it to get the Verified badge. MakeGo only reads your printer’s status and never sends it commands, and your printer password stays at home.",
+    a: `No. You can take requests without it. If your printer is supported, connect it to get the Verified badge. ${brand.name} only reads your printer’s status and never sends it commands, and your printer password stays at home.`,
   },
   {
     q: "How do makers get paid?",
@@ -156,7 +157,7 @@ const FAQS: { q: string; a: string; tbc?: boolean }[] = [
     tbc: true,
   },
   {
-    q: "Where will MakeGo be available?",
+    q: `Where will ${brand.name} be available?`,
     a: "It starts in Singapore and is built to open in more places. Join the waitlist and we'll email you when it opens in your area.",
   },
 ];
@@ -220,7 +221,7 @@ export default function MarketingPage() {
             </div>
             <div
               role="img"
-              aria-label="The MakeGo app's Saved screen, showing models shared from Printables, with printed models around it."
+              aria-label={`The ${brand.name} app's Saved screen, showing models shared from Printables, with printed models around it.`}
               className="relative mx-auto h-[420px] w-full max-w-[520px] md:h-[600px]"
             >
               <ModelTile className="absolute top-[6%] left-0 size-36 rotate-[-6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44" />
@@ -248,8 +249,8 @@ export default function MarketingPage() {
               </h2>
               <p className={LEAD}>
                 The model comes from a designer on a site you already browse. A
-                maker near you prints it. MakeGo connects the two and owns no
-                printers.
+                maker near you prints it. {brand.name} connects the two and owns
+                no printers.
               </p>
             </div>
             <ol className="grid gap-6 lg:grid-cols-3">
@@ -478,7 +479,7 @@ export default function MarketingPage() {
                 <h3 className="font-semibold">After you join</h3>
                 <ol className="flex flex-col gap-3">
                   {[
-                    "We email you when MakeGo opens near you.",
+                    `We email you when ${brand.name} opens near you.`,
                     "Customers get a link to the app for iOS or Android.",
                     "Makers get a link to the maker website to add a printer, filament and pickup postal code.",
                   ].map((text, i) => (
@@ -541,7 +542,7 @@ export default function MarketingPage() {
         >
           <div className="flex flex-col gap-1">
             <span className="text-[1.1875rem] font-extrabold tracking-tight">
-              MakeGo
+              {brand.name}
             </span>
             <span className="text-[15px] text-muted">
               3D printing by makers near you. Starting in Singapore.

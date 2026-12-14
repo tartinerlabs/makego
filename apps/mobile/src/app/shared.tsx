@@ -8,6 +8,7 @@ import {
 import { ModelTile } from "@mobile/components/model-tile";
 import { useSaved } from "@mobile/data/store";
 import { authClient } from "@mobile/lib/auth-client";
+import brand from "@repo/brand";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Card, Typography, useThemeColor } from "heroui-native";
@@ -66,7 +67,7 @@ export default function SharedScreen() {
               tintColor={success}
               accessible={false}
             />{" "}
-            Saved to <NativeText className="text-link">MakeGo</NativeText>
+            Saved to <NativeText className="text-link">{brand.name}</NativeText>
           </Typography.Heading>
           <Typography.Paragraph type="body-sm" color="muted" align="center">
             {session

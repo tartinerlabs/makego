@@ -1,21 +1,22 @@
 import { Link } from "@heroui/react";
+import brand from "@repo/brand";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Terms" };
 
 const sections = [
   {
-    title: "What MakeGo is",
+    title: `What ${brand.name} is`,
     body: [
-      "MakeGo connects people who want something 3D printed (customers) with people near them who own a 3D printer (Makers). MakeGo doesn't own printers or print anything itself. Each print is made by an independent Maker.",
+      `${brand.name} connects people who want something 3D printed (customers) with people near them who own a 3D printer (Makers). ${brand.name} doesn't own printers or print anything itself. Each print is made by an independent Maker.`,
       "One account can be both: you can order prints and, if you set up a printer, print for others.",
     ],
   },
   {
     title: "Your account",
     body: [
-      "You log in with Google. Keep your Google account secure, because anyone who can use it can use MakeGo as you.",
-      "You can delete your MakeGo account at any time from Account in the app.",
+      `You log in with Google. Keep your Google account secure, because anyone who can use it can use ${brand.name} as you.`,
+      `You can delete your ${brand.name} account at any time from Account in the app.`,
     ],
   },
   {
@@ -43,14 +44,14 @@ const sections = [
   {
     title: "Things you must not do",
     body: [
-      "Don't harass anyone, give false information, try to get around MakeGo's privacy protections (for example by asking for someone's street address), or use MakeGo to break the law.",
+      `Don't harass anyone, give false information, try to get around ${brand.name}'s privacy protections (for example by asking for someone's street address), or use ${brand.name} to break the law.`,
       "We may suspend or close accounts that break these terms.",
     ],
   },
   {
     title: "Our responsibility",
     body: [
-      "MakeGo is an early version and may change, pause or have errors. Prints are made by Makers, not by MakeGo, so check your prints before you use them, especially for anything that bears weight, gets hot or touches food.",
+      `${brand.name} is an early version and may change, pause or have errors. Prints are made by Makers, not by ${brand.name}, so check your prints before you use them, especially for anything that bears weight, gets hot or touches food.`,
     ],
   },
   {
@@ -70,8 +71,8 @@ export default function TermsPage() {
         </h1>
         <p className="text-sm text-muted">Last updated 13 December 2026</p>
         <p className="text-default-soft-foreground">
-          These terms apply when you use MakeGo, in the app or on the web. Read
-          them with our <Link href="/privacy">Privacy Policy</Link>.
+          These terms apply when you use {brand.name}, in the app or on the web.
+          Read them with our <Link href="/privacy">Privacy Policy</Link>.
         </p>
       </header>
       {sections.map((s) => (

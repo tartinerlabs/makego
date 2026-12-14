@@ -5,8 +5,8 @@ import { clearSharedPayloads, getSharedPayloads } from "expo-sharing";
 import { useEffect, useRef } from "react";
 import { View } from "react-native";
 
-// Something was shared to MakeGo from another app. A model link with a name in
-// it is saved straight away and shows the "Saved to MakeGo" sheet. Anything
+// Something was shared to this app from another app. A model link with a name in
+// it is saved straight away and shows the "Saved" sheet. Anything
 // else (a Thingiverse link has no name, or the link isn't recognised) opens
 // Paste a link, filled in, so the customer can name or fix it.
 export default function IncomingShare() {

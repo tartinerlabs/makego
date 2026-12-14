@@ -2,6 +2,7 @@
 
 import { buttonVariants } from "@heroui/react";
 import { Navbar } from "@heroui-pro/react";
+import brand from "@repo/brand";
 import { useState } from "react";
 
 const SECTIONS = [
@@ -26,7 +27,7 @@ export function SiteHeader() {
         <Navbar.MenuToggle className="md:hidden" />
         <Navbar.Brand>
           <a href="#main" className="text-xl font-extrabold tracking-tight">
-            MakeGo
+            {brand.name}
           </a>
         </Navbar.Brand>
         <Navbar.Spacer />

@@ -2,6 +2,7 @@
 
 import { Avatar, Dropdown, Label } from "@heroui/react";
 import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
+import brand from "@repo/brand";
 import { authClient } from "@web/lib/auth-client";
 import {
   ChevronDown,
@@ -101,7 +102,7 @@ function Brand({ side }: { side: Side }) {
           aria-hidden="true"
           className="size-[22px] shrink-0 rounded-[6px] bg-foreground"
         />
-        <span data-sidebar="label">MakeGo</span>
+        <span data-sidebar="label">{brand.name}</span>
       </Link>
     </div>
   );

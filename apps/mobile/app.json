@@ -1,6 +1,5 @@
 {
   "expo": {
-    "name": "MakeGo",
     "slug": "makego",
     "owner": "tartinerlabs",
     "version": "1.0.0",
@@ -14,8 +13,7 @@
       "bundleIdentifier": "com.makego.mobile",
       "supportsTablet": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "MakeGo finds makers near you from your postal code. It doesn't use your location."
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

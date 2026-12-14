@@ -1,4 +1,5 @@
 import { Link } from "@heroui/react";
+import brand from "@repo/brand";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
@@ -27,7 +28,7 @@ const sections = [
   {
     title: "How we use it",
     body: [
-      "To run MakeGo: match requests to Makers who can print them, show order status, let you chat and collect your order, and send you alerts you've turned on.",
+      `To run ${brand.name}: match requests to Makers who can print them, show order status, let you chat and collect your order, and send you alerts you've turned on.`,
       "We don't sell your personal data, and we don't use it for advertising.",
     ],
   },
@@ -68,8 +69,8 @@ export default function PrivacyPage() {
         </h1>
         <p className="text-sm text-muted">Last updated 13 December 2026</p>
         <p className="text-default-soft-foreground">
-          How MakeGo handles your personal data, in the app and on the web. See
-          also our <Link href="/terms">Terms</Link>.
+          How {brand.name} handles your personal data, in the app and on the
+          web. See also our <Link href="/terms">Terms</Link>.
         </p>
       </header>
       {sections.map((s) => (

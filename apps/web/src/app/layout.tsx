@@ -1,3 +1,4 @@
+import brand from "@repo/brand";
 import { Providers } from "@web/components/providers";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -14,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { template: "%s | MakeGo", default: "MakeGo" },
+  title: { template: `%s | ${brand.name}`, default: brand.name },
   description: "3D prints from Makers near you",
 };
 

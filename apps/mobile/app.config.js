@@ -1,3 +1,5 @@
+import brand from "@repo/brand";
+
 const IS_DEV = process.env.APP_VARIANT === "development";
 const IS_PREVIEW = process.env.APP_VARIANT === "preview";
 
@@ -13,7 +15,7 @@ const getUniqueIdentifier = () => {
   return "com.makego.mobile";
 };
 
-// Each build gets its own scheme, so sharing to MakeGo from another app (and
+// Each build gets its own scheme, so sharing to this app from another one (and
 // login redirects) open the build that was shared to, not another one.
 const getScheme = () => {
   if (IS_DEV) {
@@ -29,14 +31,14 @@ const getScheme = () => {
 
 const getAppName = () => {
   if (IS_DEV) {
-    return "MakeGo (Dev)";
+    return `${brand.name} (Dev)`;
   }
 
   if (IS_PREVIEW) {
-    return "MakeGo (Preview)";
+    return `${brand.name} (Preview)`;
   }
 
-  return "MakeGo";
+  return brand.name;
 };
 
 export default ({ config }) => ({
@@ -46,6 +48,10 @@ export default ({ config }) => ({
   ios: {
     ...config.ios,
     bundleIdentifier: getUniqueIdentifier(),
+    infoPlist: {
+      ...config.ios?.infoPlist,
+      NSLocationWhenInUseUsageDescription: `${brand.name} finds makers near you from your postal code. It doesn't use your location.`,
+    },
   },
   android: {
     ...config.android,

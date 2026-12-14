@@ -11,6 +11,7 @@ import {
   ToggleButton,
 } from "@heroui/react";
 import { RadioButtonGroup } from "@heroui-pro/react";
+import brand from "@repo/brand";
 import { Check, Printer, ShoppingBag } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { joinWaitlistAction, type WaitlistSignup } from "../actions";
@@ -182,10 +183,10 @@ export function Waitlist() {
           <h4 className="font-semibold">What happens next</h4>
           <p className="text-muted">
             {both
-              ? "We’ll email you when MakeGo opens near you, with a link to download the app for iOS or Android, and a link to the maker website where you add your printer, filament and pickup postal code."
+              ? `We’ll email you when ${brand.name} opens near you, with a link to download the app for iOS or Android, and a link to the maker website where you add your printer, filament and pickup postal code.`
               : isMaker
-                ? "We’ll email you when MakeGo opens near you, with a link to the maker website where you add your printer, filament and pickup postal code."
-                : "We’ll email you when MakeGo opens near you, with a link to download the app for iOS or Android."}
+                ? `We’ll email you when ${brand.name} opens near you, with a link to the maker website where you add your printer, filament and pickup postal code.`
+                : `We’ll email you when ${brand.name} opens near you, with a link to download the app for iOS or Android.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -212,7 +213,7 @@ export function Waitlist() {
           </Button>
         </div>
         <div className="flex flex-col gap-1 border-t border-separator pt-4">
-          <p>Know someone with a 3D printer? Tell them about MakeGo.</p>
+          <p>Know someone with a 3D printer? Tell them about {brand.name}.</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Button variant="ghost" onPress={startOver}>
               Sign up another email
@@ -385,8 +386,8 @@ export function Waitlist() {
                       : "Join the waitlist"}
               </Button>
               <p className="text-sm text-muted">
-                We'll only email you about MakeGo opening near you. Nothing to
-                pay.{" "}
+                We'll only email you about {brand.name} opening near you.
+                Nothing to pay.{" "}
                 <a href="/privacy" className="text-link underline">
                   Privacy notice
                 </a>

@@ -1,4 +1,4 @@
-// Shows MakeGo's new-request alerts, and opens Requests when one is clicked.
+// Shows new-request alerts, and opens Requests when one is clicked.
 
 self.addEventListener("push", (event) => {
   const data = event.data?.json() ?? {};

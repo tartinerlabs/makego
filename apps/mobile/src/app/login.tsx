@@ -6,6 +6,7 @@ import {
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { useGoogleLogin } from "@mobile/lib/login";
+import brand from "@repo/brand";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { Typography, useThemeColor } from "heroui-native";
@@ -36,7 +37,7 @@ export default function LoginScreen() {
         <Typography.Heading type="h3" accessibilityRole="header">
           {isCart ? "Log in to start your " : "Log in to "}
           <Typography.Heading type="h3" className="text-link">
-            {isCart ? "cart" : "MakeGo"}
+            {isCart ? "cart" : brand.name}
           </Typography.Heading>
         </Typography.Heading>
         <Typography color="muted">

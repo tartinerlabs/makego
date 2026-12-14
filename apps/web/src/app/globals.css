@@ -3,7 +3,7 @@
 @import "@heroui-pro/react/css";
 
 /*
- * MakeGo brand on top of the HeroUI default theme.
+ * Our brand on top of the HeroUI default theme.
  * Values come from the approved design canvas (tokens note). Light only for now:
  * the mockups define no dark values, so <html> is pinned to the light theme.
  */

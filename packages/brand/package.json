@@ -1,0 +1,5 @@
+{
+  "name": "@repo/brand",
+  "private": true,
+  "exports": "./brand.json"
+}

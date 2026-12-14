@@ -1,5 +1,6 @@
 import { Avatar, Card, Chip } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
+import brand from "@repo/brand";
 import type { Job } from "@web/lib/data/types";
 import { formatKm } from "@web/lib/format";
 import { MessageSquare } from "lucide-react";
@@ -29,7 +30,7 @@ export function CustomerCard({ job }: { job: Job }) {
           </span>{" "}
           ·{" "}
           <span className="font-mono tabular-nums">{customer.ordersCount}</span>{" "}
-          {customer.ordersCount === 1 ? "order" : "orders"} on MakeGo
+          {customer.ordersCount === 1 ? "order" : "orders"} on {brand.name}
         </div>
       </div>
       <NextLink

@@ -1,4 +1,4 @@
-// Sharing to MakeGo from another app opens "<scheme>://expo-sharing". Send it
+// Sharing to this app from another app opens "<scheme>://expo-sharing". Send it
 // to the screen that saves the shared link; every other link opens as usual.
 export function redirectSystemPath({ path }: { path: string }) {
   try {
