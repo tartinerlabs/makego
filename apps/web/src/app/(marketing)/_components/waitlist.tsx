@@ -1,0 +1,379 @@
+"use client";
+
+import {
+  Button,
+  Card,
+  Description,
+  FieldError,
+  Input,
+  Label,
+  TextField,
+  ToggleButton,
+} from "@heroui/react";
+import { RadioButtonGroup } from "@heroui-pro/react";
+import { Check, Printer, ShoppingBag } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+
+type Role = "customer" | "maker";
+
+const INTERESTS = [
+  "Replacement parts",
+  "Cosplay & props",
+  "Home & desk",
+  "Gifts",
+  "Tabletop minis",
+];
+
+/** Anchor the page's "Become a maker" links point at (page.tsx); it picks the maker role. */
+const MAKER_ANCHOR = "become-maker";
+
+function validateEmail(value: string) {
+  const v = value.trim();
+  if (!v) return "Enter your email so we can tell you when it opens.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
+    return "That email doesn’t look complete. Check for a typo, like a missing @ or domain.";
+  }
+  return "";
+}
+
+/**
+ * Waitlist sign-up. Front end only for now: nothing is sent or stored, so the
+ * confirmation must not go live until it is wired to a real list.
+ */
+export function Waitlist() {
+  const [role, setRole] = useState<Role | null>(null);
+  const [email, setEmail] = useState("");
+  const [printer, setPrinter] = useState("");
+  const [area, setArea] = useState("");
+  const [interests, setInterests] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [addedMaker, setAddedMaker] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const successRef = useRef<HTMLHeadingElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  const isCustomer = role === "customer";
+  const isMaker = role === "maker";
+  const both = isCustomer && addedMaker;
+  const showPrinter = isMaker || both;
+
+  // The hero links pick a role as they scroll here.
+  useEffect(() => {
+    const pick = () => {
+      if (window.location.hash === `#${MAKER_ANCHOR}`) setRole("maker");
+      else if (window.location.hash === "#waitlist")
+        setRole((r) => r ?? "customer");
+    };
+    pick();
+    window.addEventListener("hashchange", pick);
+    return () => window.removeEventListener("hashchange", pick);
+  }, []);
+
+  useEffect(() => {
+    if (submitted) successRef.current?.focus();
+  }, [submitted]);
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isPending) return;
+    const err = validateEmail(email);
+    setError(err);
+    if (err) {
+      emailRef.current?.focus();
+      return;
+    }
+    startTransition(async () => {
+      // TODO: send to the waitlist once it has a backend.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setEmail((e) => e.trim());
+      setEditing(false);
+      setSubmitted(true);
+    });
+  }
+
+  function startOver() {
+    setRole(null);
+    setEmail("");
+    setPrinter("");
+    setArea("");
+    setInterests([]);
+    setError("");
+    setEditing(false);
+    setAddedMaker(false);
+    setSubmitted(false);
+  }
+
+  if (submitted) {
+    const rows = [
+      {
+        label: "Role",
+        value: both
+          ? "I want things printed, and I have a 3D printer"
+          : isMaker
+            ? "Maker, I have a 3D printer"
+            : "I want things printed",
+      },
+      { label: "Email", value: email },
+      ...(isCustomer
+        ? [
+            {
+              label: "First print",
+              value: interests.length ? interests.join(", ") : "Not given",
+            },
+          ]
+        : []),
+      ...(showPrinter
+        ? [{ label: "Printer", value: printer.trim() || "Not given" }]
+        : []),
+      { label: "Area", value: area.trim() || "Not given" },
+    ];
+    return (
+      <Card className="gap-6 p-6 sm:p-8">
+        <div className="flex flex-col gap-3">
+          <span className="flex items-center gap-2 font-semibold text-success">
+            <span className="flex size-6 items-center justify-center rounded-full bg-success text-success-foreground">
+              <Check className="size-3.5" strokeWidth={3} />
+            </span>
+            You're on the list
+          </span>
+          <h3
+            ref={successRef}
+            tabIndex={-1}
+            className="text-2xl font-bold tracking-tight outline-none"
+          >
+            {both
+              ? "Thanks. We’ll tell you when you can send your first print and start taking requests."
+              : isMaker
+                ? "Thanks. We’ll tell you when you can start taking requests."
+                : "Thanks. We’ll tell you when you can send your first print."}
+          </h3>
+        </div>
+        <dl className="flex flex-col divide-y divide-separator rounded-2xl bg-default px-4">
+          {rows.map((r) => (
+            <div key={r.label} className="flex gap-4 py-3">
+              <dt className="w-24 shrink-0 text-muted">{r.label}</dt>
+              <dd className="min-w-0 font-medium break-words">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-col gap-1">
+          <h4 className="font-semibold">What happens next</h4>
+          <p className="text-muted">
+            {both
+              ? "We’ll email you when MakeGo opens near you, with a link to download the app for iOS or Android, and a link to the maker website where you add your printer, filament and pickup postal code."
+              : isMaker
+                ? "We’ll email you when MakeGo opens near you, with a link to the maker website where you add your printer, filament and pickup postal code."
+                : "We’ll email you when MakeGo opens near you, with a link to download the app for iOS or Android."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {isCustomer && !addedMaker ? (
+            <Button
+              variant="secondary"
+              onPress={() => {
+                setAddedMaker(true);
+                setEditing(true);
+                setSubmitted(false);
+              }}
+            >
+              Also have a printer? Add maker details
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            onPress={() => {
+              setEditing(true);
+              setSubmitted(false);
+            }}
+          >
+            Change answers
+          </Button>
+        </div>
+        <div className="flex flex-col gap-1 border-t border-separator pt-4">
+          <p>Know someone with a 3D printer? Tell them about MakeGo.</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Button variant="ghost" onPress={startOver}>
+              Sign up another email
+            </Button>
+            <p className="text-sm text-muted">
+              Your first signup stays on the list.
+            </p>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-6 sm:p-8">
+      <form
+        noValidate
+        onSubmit={submit}
+        aria-busy={isPending}
+        className="flex flex-col gap-8"
+      >
+        <RadioButtonGroup
+          name="role"
+          value={role ?? ""}
+          onChange={(v) => {
+            setRole(v as Role);
+            setError("");
+          }}
+          className="grid gap-3 sm:grid-cols-2"
+        >
+          <Label className="col-span-full flex flex-col gap-1">
+            <span className="text-sm font-semibold text-muted">
+              Step 1 of 2
+            </span>
+            <span className="text-xl font-bold tracking-tight">
+              Which side are you on?
+            </span>
+          </Label>
+          <RadioButtonGroup.Item value="customer">
+            <RadioButtonGroup.ItemIcon>
+              <ShoppingBag />
+            </RadioButtonGroup.ItemIcon>
+            <RadioButtonGroup.ItemContent>
+              <Label>I want things printed</Label>
+              <Description>
+                Use the app to send models to makers nearby
+              </Description>
+            </RadioButtonGroup.ItemContent>
+            <RadioButtonGroup.Indicator />
+          </RadioButtonGroup.Item>
+          <RadioButtonGroup.Item value="maker">
+            <RadioButtonGroup.ItemIcon>
+              <Printer />
+            </RadioButtonGroup.ItemIcon>
+            <RadioButtonGroup.ItemContent>
+              <Label>I have a 3D printer</Label>
+              <Description>Print orders for people in your area</Description>
+            </RadioButtonGroup.ItemContent>
+            <RadioButtonGroup.Indicator />
+          </RadioButtonGroup.Item>
+        </RadioButtonGroup>
+
+        {role ? (
+          <fieldset className="flex flex-col gap-6">
+            <legend className="mb-6 flex flex-col gap-1">
+              <span className="text-sm font-semibold text-muted">
+                Step 2 of 2
+              </span>
+              <span className="text-xl font-bold tracking-tight">
+                Where should we reach you?
+              </span>
+            </legend>
+            <TextField
+              fullWidth
+              isRequired
+              name="email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              value={email}
+              onChange={(v) => {
+                setEmail(v);
+                if (error && !validateEmail(v)) setError("");
+              }}
+              onBlur={() => {
+                if (email.trim() || error) setError(validateEmail(email));
+              }}
+              isInvalid={Boolean(error)}
+            >
+              <Label>Email</Label>
+              <Input ref={emailRef} placeholder="you@example.com" />
+              <FieldError>{error}</FieldError>
+            </TextField>
+            <div className="grid gap-6 sm:grid-cols-2">
+              {showPrinter ? (
+                <TextField
+                  fullWidth
+                  name="printer"
+                  value={printer}
+                  onChange={setPrinter}
+                >
+                  <Label>Printer model (optional)</Label>
+                  <Input />
+                  <Description>
+                    Helps us match you with jobs. The make and model are usually
+                    on the printer.
+                  </Description>
+                </TextField>
+              ) : null}
+              <TextField
+                fullWidth
+                name="area"
+                autoComplete="address-level2"
+                value={area}
+                onChange={setArea}
+              >
+                <Label>Area or neighbourhood (optional)</Label>
+                <Input placeholder="e.g. Tampines" />
+              </TextField>
+            </div>
+            {isCustomer ? (
+              <fieldset className="flex flex-col gap-3">
+                <legend className="mb-3 font-medium">
+                  What would you print first?{" "}
+                  <span className="text-muted">(optional, pick any)</span>
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {INTERESTS.map((label) => {
+                    const on = interests.includes(label);
+                    return (
+                      <ToggleButton
+                        key={label}
+                        isSelected={on}
+                        onChange={(selected) =>
+                          setInterests((prev) =>
+                            selected
+                              ? [...prev, label]
+                              : prev.filter((p) => p !== label),
+                          )
+                        }
+                      >
+                        {on ? <Check className="size-4" /> : null}
+                        {label}
+                      </ToggleButton>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : null}
+            {editing ? (
+              <p className="text-muted">
+                You're already on the list. This updates your details.
+              </p>
+            ) : null}
+            <div className="flex flex-col gap-3">
+              <Button type="submit" size="lg" fullWidth isPending={isPending}>
+                {isPending
+                  ? editing
+                    ? "Saving…"
+                    : "Joining…"
+                  : editing
+                    ? "Save changes"
+                    : isMaker
+                      ? "Join as a maker"
+                      : "Join the waitlist"}
+              </Button>
+              <p className="text-sm text-muted">
+                We'll only email you about MakeGo opening near you. Nothing to
+                pay.{" "}
+                <a href="/privacy" className="text-link underline">
+                  Privacy notice
+                </a>
+              </p>
+            </div>
+          </fieldset>
+        ) : (
+          <p className="-mt-4 text-muted">
+            Choose one to continue. You can change it later.
+          </p>
+        )}
+      </form>
+    </Card>
+  );
+}
