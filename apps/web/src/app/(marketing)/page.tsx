@@ -248,10 +248,22 @@ export default function MarketingPage() {
               aria-label={`The ${brand.name} app's Saved screen, showing models shared from Printables, with printed models around it.`}
               className="relative mx-auto h-[420px] w-full max-w-[520px] md:h-[600px]"
             >
-              <ModelTile className="mg-settle mg-float mg-straighten absolute top-[6%] left-0 [--d:450ms] [--dur:5.2s] size-36 rotate-[-6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44" />
-              <ModelTile className="mg-settle mg-float mg-straighten absolute top-[2%] right-0 [--d:520ms] [--dur:4.4s] size-32 rotate-[5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40" />
-              <ModelTile className="mg-settle mg-float mg-straighten absolute bottom-[8%] left-[2%] [--d:600ms] [--dur:6s] size-32 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40" />
-              <ModelTile className="mg-settle mg-float mg-straighten absolute right-[2%] bottom-[4%] [--d:680ms] [--dur:4.8s] size-36 rotate-[-4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44" />
+              <ModelTile
+                model="organiser"
+                className="mg-settle mg-float mg-straighten absolute top-[6%] left-0 [--d:450ms] [--dur:5.2s] size-36 rotate-[-6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44"
+              />
+              <ModelTile
+                model="planter"
+                className="mg-settle mg-float mg-straighten absolute top-[2%] right-0 [--d:520ms] [--dur:4.4s] size-32 rotate-[5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40"
+              />
+              <ModelTile
+                model="vase"
+                className="mg-settle mg-float mg-straighten absolute bottom-[8%] left-[2%] [--d:600ms] [--dur:6s] size-32 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-40"
+              />
+              <ModelTile
+                model="octopus"
+                className="mg-settle mg-float mg-straighten absolute right-[2%] bottom-[4%] [--d:680ms] [--dur:4.8s] size-36 rotate-[-4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)] md:size-44"
+              />
               <div className="mg-sink absolute inset-0">
                 <div className="mg-settle absolute top-1/2 left-1/2 origin-center [--d:200ms] -translate-x-1/2 -translate-y-1/2 scale-[0.78] rotate-[-2deg] md:scale-100">
                   <SavedPhone />
@@ -360,11 +372,26 @@ export default function MarketingPage() {
                 aria-hidden="true"
                 className="relative h-72 w-full max-w-[480px]"
               >
-                <ModelTile className="mg-parallax mg-straighten absolute top-[10%] left-[4%] [--px:18px] size-36 rotate-[-5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="mg-parallax mg-straighten absolute top-0 left-[34%] [--px:32px] size-40 rotate-[2deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="mg-parallax mg-straighten absolute top-[18%] right-[2%] [--px:12px] size-32 rotate-[6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="mg-parallax mg-straighten absolute bottom-0 left-[18%] [--px:26px] size-28 rotate-[-3deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
-                <ModelTile className="mg-parallax mg-straighten absolute right-[22%] bottom-[2%] [--px:-14px] size-28 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]" />
+                <ModelTile
+                  model="stand"
+                  className="mg-parallax mg-straighten absolute top-[10%] left-[4%] [--px:18px] size-36 rotate-[-5deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]"
+                />
+                <ModelTile
+                  model="cup"
+                  className="mg-parallax mg-straighten absolute top-0 left-[34%] [--px:32px] size-40 rotate-[2deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]"
+                />
+                <ModelTile
+                  model="shelf"
+                  className="mg-parallax mg-straighten absolute top-[18%] right-[2%] [--px:12px] size-32 rotate-[6deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]"
+                />
+                <ModelTile
+                  model="headphones"
+                  className="mg-parallax mg-straighten absolute bottom-0 left-[18%] [--px:26px] size-28 rotate-[-3deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]"
+                />
+                <ModelTile
+                  model="planter"
+                  className="mg-parallax mg-straighten absolute right-[22%] bottom-[2%] [--px:-14px] size-28 rotate-[4deg] rounded-3xl shadow-[0_12px_32px_rgba(28,25,23,0.12)]"
+                />
               </div>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <a

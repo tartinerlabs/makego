@@ -1,27 +1,50 @@
 import { Chip } from "@heroui/react";
-import { Box, Check, List, Plus, ShoppingCart, Star } from "lucide-react";
+import { Check, List, Plus, ShoppingCart, Star } from "lucide-react";
+import Image from "next/image";
 import type { CSSProperties } from "react";
+import cup from "../models/cup.webp";
+import headphones from "../models/headphones.webp";
+import label from "../models/label.webp";
+import octopus from "../models/octopus.webp";
+import organiser from "../models/organiser.webp";
+import planter from "../models/planter.webp";
+import shelf from "../models/shelf.webp";
+import stand from "../models/stand.webp";
+import vase from "../models/vase.webp";
 
-/**
- * Stand-in for a model photo. The canvas used photos from model sites, which
- * belong to their designers, so the live page shows neutral tiles until we
- * have photos of our own prints.
- */
-export function ModelTile({ className = "" }: { className?: string }) {
-  return (
-    <div
-      className={`flex items-center justify-center bg-default text-muted ${className}`}
-    >
-      <Box className="size-1/4 max-h-12 max-w-12" strokeWidth={1.5} />
-    </div>
-  );
+const models = {
+  organiser,
+  shelf,
+  label,
+  headphones,
+  planter,
+  octopus,
+  stand,
+  vase,
+  cup,
+};
+type Model = keyof typeof models;
+
+export function ModelTile({
+  model,
+  className,
+}: {
+  model: Model;
+  className: string;
+}) {
+  return <Image src={models[model]} alt="" unoptimized className={className} />;
 }
 
-const SAVED = [
-  { name: "Modular cable organiser", isNew: true },
-  { name: "Hex wall shelf", inCart: true },
-  { name: "Desk drawer label holder" },
-  { name: "Over-ear headphone stand" },
+const SAVED: {
+  model: Model;
+  name: string;
+  isNew?: boolean;
+  inCart?: boolean;
+}[] = [
+  { model: "organiser", name: "Modular cable organiser", isNew: true },
+  { model: "shelf", name: "Hex wall shelf", inCart: true },
+  { model: "label", name: "Desk drawer label holder" },
+  { model: "headphones", name: "Over-ear headphone stand" },
 ];
 
 /** The app's Saved tab inside a phone frame, for the hero. */
@@ -44,7 +67,10 @@ export function SavedPhone() {
             {SAVED.map((m) => (
               <div key={m.name} className="flex flex-col gap-1">
                 <div className="relative">
-                  <ModelTile className="aspect-square rounded-2xl" />
+                  <ModelTile
+                    model={m.model}
+                    className="w-full aspect-square rounded-2xl"
+                  />
                   {m.isNew ? (
                     <span className="mg-rise absolute top-2 left-2 rounded-full bg-foreground [--d:1200ms] px-2 text-[10px] font-semibold text-background">
                       New
@@ -97,7 +123,7 @@ function TabItem({
 export function CartLine() {
   return (
     <div className="flex w-[280px] rotate-[-1.5deg] items-center gap-3 rounded-2xl bg-surface p-2.5 shadow-[0_1px_2px_rgba(28,25,23,0.08),0_8px_24px_rgba(28,25,23,0.08)]">
-      <ModelTile className="size-16 shrink-0 rounded-xl" />
+      <ModelTile model="shelf" className="size-16 shrink-0 rounded-xl" />
       <div className="flex flex-col gap-1">
         <span className="text-[15px] font-semibold">Hex wall shelf</span>
         <span className="text-[13px] text-muted">From Printables</span>
