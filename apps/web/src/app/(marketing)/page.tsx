@@ -23,9 +23,9 @@ import {
   ModelTile,
   ReadyCard,
   SavedPhone,
-} from "./_components/app-previews";
-import { SiteHeader } from "./_components/site-header";
-import { Waitlist } from "./_components/waitlist";
+} from "./components/app-previews";
+import { SiteHeader } from "./components/site-header";
+import { Waitlist } from "./components/waitlist";
 
 /** Links here scroll to the waitlist with the maker role picked (see Waitlist). */
 const MAKER_ANCHOR = "become-maker";
