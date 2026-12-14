@@ -42,7 +42,7 @@ export default function CartScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4 pt-8"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 pt-8"
       >
         <AccountToolbar />
         <EmptyState>
@@ -79,7 +79,7 @@ export default function CartScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4 gap-4"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 gap-4"
       >
         <Card accessibilityLabel="Models in your cart">
           <Card.Body className="gap-3">
@@ -180,7 +180,7 @@ export default function CartScreen() {
         <Host
           matchContents={{ vertical: true }}
           seedColor={accent}
-          style={{ width: "100%" }}
+          style={{ width: "100%", maxWidth: 640, alignSelf: "center" }}
         >
           <Button
             variant="filled"

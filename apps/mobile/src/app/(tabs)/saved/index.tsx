@@ -14,7 +14,13 @@ import {
   useThemeColor,
 } from "heroui-native";
 import { useState } from "react";
-import { Text as NativeText, Platform, ScrollView, View } from "react-native";
+import {
+  Text as NativeText,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 export default function SavedScreen() {
   const { lines } = useCart();
@@ -23,10 +29,14 @@ export default function SavedScreen() {
 
   const inCart = new Set(lines.map((line) => line.modelId));
 
-  // Two photos per row; a single model fills the width as the hero.
+  // Two photos per row on phones, more on wider windows (iPad, which can also
+  // be resized). A single model fills the width as the hero.
+  const { width } = useWindowDimensions();
+  const columns = width >= 1024 ? 4 : width >= 700 ? 3 : 2;
+  const isHero = savedModels.length === 1;
   const rows: (typeof savedModels)[] = [];
-  for (let i = 0; i < savedModels.length; i += 2) {
-    rows.push(savedModels.slice(i, i + 2));
+  for (let i = 0; i < savedModels.length; i += columns) {
+    rows.push(savedModels.slice(i, i + columns));
   }
 
   const pasteLink = () => router.push("/paste-link");
@@ -45,7 +55,7 @@ export default function SavedScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4 gap-4"
+        contentContainerClassName={`w-full self-center p-4 gap-4 ${savedModels.length > 1 ? "max-w-5xl" : "max-w-2xl"}`}
       >
         {!isLoaded ? null : savedModels.length === 0 ? (
           <SavedEmpty onPasteLink={pasteLink} />
@@ -133,9 +143,13 @@ export default function SavedScreen() {
                     </PressableFeedback>
                   );
                 })}
-                {row.length === 1 && savedModels.length > 1 ? (
-                  <View className="flex-1" />
-                ) : null}
+                {/* Keep a short last row's photos the same size. */}
+                {isHero
+                  ? null
+                  : Array.from({ length: columns - row.length }, (_, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: identical empty spacers
+                      <View key={i} className="flex-1" />
+                    ))}
               </View>
             ))}
           </View>

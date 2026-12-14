@@ -105,7 +105,7 @@ export default function OrderChatScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center p-4"
       >
         <Stack.Screen options={{ title: "Chat" }} />
         <EmptyState>
@@ -139,7 +139,7 @@ export default function OrderChatScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center p-4"
       >
         {header}
         <EmptyState>
@@ -164,7 +164,7 @@ export default function OrderChatScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center p-4"
       >
         {header}
         <EmptyState>
@@ -227,7 +227,7 @@ export default function OrderChatScreen() {
           ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           className="flex-1 bg-background"
-          contentContainerClassName="p-4 gap-3"
+          contentContainerClassName="w-full max-w-2xl self-center p-4 gap-3"
           keyboardDismissMode="interactive"
           onContentSizeChange={() =>
             scrollRef.current?.scrollToEnd({ animated: false })
@@ -364,50 +364,52 @@ export default function OrderChatScreen() {
         </ScrollView>
 
         <View
-          className="flex-row items-center gap-2 border-t border-border bg-surface px-3 pt-2"
+          className="border-t border-border bg-surface px-3 pt-2"
           style={{ paddingBottom: (keyboardShown ? 0 : insets.bottom) + 8 }}
         >
-          <Host
-            matchContents={{ vertical: true }}
-            seedColor={accent}
-            style={{ flex: 1 }}
-          >
-            <TextInput
-              value={draft}
-              placeholder="Message"
-              accessibilityLabel={`Message ${ownerFirstName}`}
-              returnKeyType="send"
-              onChangeText={(text) => setHasDraft(text.trim().length > 0)}
-              onSubmitEditing={send}
-              style={{ width: "100%" }}
-              modifiers={
-                Platform.OS === "ios" ? [textFieldStyle("roundedBorder")] : []
-              }
-            />
-          </Host>
-          <Host matchContents seedColor={accent}>
-            {Platform.OS === "ios" ? (
-              <Button
-                variant="filled"
-                disabled={!hasDraft}
-                onPress={send}
-                modifiers={[
-                  controlSize("large"),
-                  buttonBorderShape("circle"),
-                  accessibilityLabel("Send message"),
-                ]}
-              >
-                <Icon name="arrow.up" />
-              </Button>
-            ) : (
-              <Button
-                variant="filled"
-                label="Send"
-                disabled={!hasDraft}
-                onPress={send}
+          <View className="w-full max-w-2xl self-center flex-row items-center gap-2">
+            <Host
+              matchContents={{ vertical: true }}
+              seedColor={accent}
+              style={{ flex: 1 }}
+            >
+              <TextInput
+                value={draft}
+                placeholder="Message"
+                accessibilityLabel={`Message ${ownerFirstName}`}
+                returnKeyType="send"
+                onChangeText={(text) => setHasDraft(text.trim().length > 0)}
+                onSubmitEditing={send}
+                style={{ width: "100%" }}
+                modifiers={
+                  Platform.OS === "ios" ? [textFieldStyle("roundedBorder")] : []
+                }
               />
-            )}
-          </Host>
+            </Host>
+            <Host matchContents seedColor={accent}>
+              {Platform.OS === "ios" ? (
+                <Button
+                  variant="filled"
+                  disabled={!hasDraft}
+                  onPress={send}
+                  modifiers={[
+                    controlSize("large"),
+                    buttonBorderShape("circle"),
+                    accessibilityLabel("Send message"),
+                  ]}
+                >
+                  <Icon name="arrow.up" />
+                </Button>
+              ) : (
+                <Button
+                  variant="filled"
+                  label="Send"
+                  disabled={!hasDraft}
+                  onPress={send}
+                />
+              )}
+            </Host>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </View>

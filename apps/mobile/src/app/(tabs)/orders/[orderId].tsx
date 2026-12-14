@@ -84,7 +84,7 @@ export default function OrderDetailScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center p-4"
       >
         <Stack.Screen options={{ title: "Order" }} />
         <EmptyState>
@@ -212,7 +212,7 @@ export default function OrderDetailScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       className="bg-background"
-      contentContainerClassName="p-4 gap-4"
+      contentContainerClassName="w-full max-w-2xl self-center p-4 gap-4"
     >
       <Stack.Screen options={{ title: order.title }} />
       {cancellable.includes(order.status) ? (

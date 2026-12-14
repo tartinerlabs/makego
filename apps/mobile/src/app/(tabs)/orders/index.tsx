@@ -182,7 +182,7 @@ export default function OrdersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4 pt-8"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 pt-8"
       >
         {/* The page itself asks to log in, so the header doesn't. */}
         <AccountToolbar showLogIn={!loggedOut} />
@@ -224,7 +224,7 @@ export default function OrdersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4 pt-8"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 pt-8"
       >
         <AccountToolbar />
         <EmptyState>
@@ -265,7 +265,7 @@ export default function OrdersScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       className="bg-background"
-      contentContainerClassName="p-4 gap-3"
+      contentContainerClassName="w-full max-w-2xl self-center p-4 gap-3"
     >
       <AccountToolbar />
       {needsYou.length > 0 ? (

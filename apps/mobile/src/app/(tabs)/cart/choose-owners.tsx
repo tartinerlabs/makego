@@ -262,7 +262,7 @@ export default function ChooseOwnersScreen() {
           ))}
         </View>
 
-        <View className="flex-1 items-center gap-2 px-6 pt-4">
+        <View className="w-full max-w-2xl self-center flex-1 items-center gap-2 px-6 pt-4">
           <View className="flex-row items-center gap-2">
             <SymbolView
               name="checkmark.circle.fill"
@@ -346,7 +346,7 @@ export default function ChooseOwnersScreen() {
           ) : null}
         </View>
 
-        <View className="gap-1 px-4 pt-3">
+        <View className="w-full max-w-2xl self-center gap-1 px-4 pt-3">
           <Host
             matchContents={{ vertical: true }}
             seedColor={accent}
@@ -413,7 +413,7 @@ export default function ChooseOwnersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center p-4"
       >
         <EmptyState>
           <EmptyState.Header>
@@ -437,7 +437,7 @@ export default function ChooseOwnersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="flex-grow justify-center p-4"
+        contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center p-4"
       >
         <EmptyState>
           <EmptyState.Header>
@@ -696,7 +696,7 @@ export default function ChooseOwnersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior={hasMap ? "never" : "automatic"}
         className="bg-background"
-        contentContainerClassName="p-4 gap-4"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 gap-4"
       >
         {order ? (
           <View className="gap-1">
@@ -860,7 +860,7 @@ export default function ChooseOwnersScreen() {
         <Host
           matchContents={{ vertical: true }}
           seedColor={accent}
-          style={{ width: "100%" }}
+          style={{ width: "100%", maxWidth: 640, alignSelf: "center" }}
         >
           <Button
             variant="filled"
