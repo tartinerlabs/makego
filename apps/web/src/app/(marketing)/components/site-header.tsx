@@ -2,7 +2,7 @@
 
 import { buttonVariants } from "@heroui/react";
 import { Navbar } from "@heroui-pro/react";
-import brand from "@repo/brand";
+import { BrandLogo } from "@web/components/brand-logo";
 import { ArrowDown } from "lucide-react";
 import { useState } from "react";
 
@@ -28,8 +28,8 @@ export function SiteHeader() {
       <Navbar.Header>
         <Navbar.MenuToggle className="md:hidden" />
         <Navbar.Brand>
-          <a href="#main" className="text-xl font-extrabold tracking-tight">
-            {brand.name}
+          <a href="#main" className="block">
+            <BrandLogo />
           </a>
         </Navbar.Brand>
         <Navbar.Spacer />

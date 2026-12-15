@@ -1,5 +1,6 @@
 import { Accordion, buttonVariants, Chip } from "@heroui/react";
 import brand from "@repo/brand";
+import { BrandLogo } from "@web/components/brand-logo";
 import {
   ArrowRight,
   Bell,
@@ -33,6 +34,7 @@ import { Waitlist } from "./components/waitlist";
 const MAKER_ANCHOR = "become-maker";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/" },
   title: { absolute: `${brand.name}: 3D prints from makers near you` },
   description:
     "Save a model from Printables, MakerWorld or Thingiverse, send it to up to three makers nearby, and collect the print with a 4-digit code. Join the waitlist.",
@@ -47,15 +49,6 @@ const LEAD = "text-[1.0625rem] leading-relaxed text-muted text-pretty";
 /** One accented word or phrase per heading. */
 function Accent({ children }: { children: ReactNode }) {
   return <span className="text-link">{children}</span>;
-}
-
-/** Dashed marker for copy that waits on an open decision. */
-function Tbc() {
-  return (
-    <span className="rounded-md border border-dashed border-muted px-2 text-[13px] leading-relaxed font-semibold tracking-wider text-default-soft-foreground">
-      TBC
-    </span>
-  );
 }
 
 const HERO_WORDS = ["Get", "3D", "models", "printed", "by", "someone"];
@@ -90,13 +83,11 @@ const MAKER_POINTS: {
   icon: ReactNode;
   title: string;
   body: string;
-  tbc?: boolean;
 }[] = [
   {
     icon: <Wallet />,
-    title: "[Earn from your printer]",
-    body: `[How makers are paid: who sets the price, how and when payouts happen, and any ${brand.name} fee. Not decided yet.]`,
-    tbc: true,
+    title: "Quote before you print",
+    body: "Check the model and estimate how much filament and time it needs. Confirm the price with your customer before you start.",
   },
   {
     icon: <Package />,
@@ -106,7 +97,7 @@ const MAKER_POINTS: {
   {
     icon: <Hand />,
     title: "You choose what to take",
-    body: "Accept or decline whole orders, never single items. If plans change after accepting, release the order with a reason. You confirm the price before you print.",
+    body: "Accept or decline whole orders, never single items. If plans change after accepting, release the order with a reason.",
   },
   {
     icon: <MonitorSmartphone />,
@@ -120,7 +111,7 @@ const MAKER_POINTS: {
   },
 ];
 
-const FAQS: { q: string; a: string; tbc?: boolean }[] = [
+const FAQS: { q: string; a: string }[] = [
   {
     q: "Do I need to know anything about 3D printing?",
     a: "No. Pick a model you like and choose a material, colour and quantity. Your maker does the printing, and you can message them with text and photos if you have a question.",
@@ -147,8 +138,7 @@ const FAQS: { q: string; a: string; tbc?: boolean }[] = [
   },
   {
     q: "How do makers get paid?",
-    a: "[Pricing, payouts and fees for makers. Not decided yet.]",
-    tbc: true,
+    a: "We’re still working out how payouts will work and what fees will apply. Joining the maker waitlist is free.",
   },
   {
     q: "As a maker, who comes to collect, and what do they see?",
@@ -156,8 +146,7 @@ const FAQS: { q: string; a: string; tbc?: boolean }[] = [
   },
   {
     q: "What if a print fails or isn't right?",
-    a: "You can message your maker in the app with text and photos. [What happens after a failed or wrong print. Not decided yet.]",
-    tbc: true,
+    a: "Message your maker in the app to discuss what went wrong. If the print looks different from the model, include a photo so they can see the issue.",
   },
   {
     q: `Where will ${brand.name} be available?`,
@@ -415,12 +404,9 @@ export default function MarketingPage() {
                     {p.icon}
                   </span>
                   <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <h3 className="text-[1.1875rem] font-bold tracking-tight">
-                        {p.title}
-                      </h3>
-                      {p.tbc ? <Tbc /> : null}
-                    </div>
+                    <h3 className="text-[1.1875rem] font-bold tracking-tight">
+                      {p.title}
+                    </h3>
                     <p className={LEAD}>{p.body}</p>
                   </div>
                 </li>
@@ -576,10 +562,7 @@ export default function MarketingPage() {
                 <Accordion.Item key={f.q} className="mg-reveal">
                   <Accordion.Heading>
                     <Accordion.Trigger className="min-h-16 text-[1.0625rem] font-semibold">
-                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        {f.q}
-                        {f.tbc ? <Tbc /> : null}
-                      </span>
+                      <span>{f.q}</span>
                       <Accordion.Indicator>
                         <ChevronDown />
                       </Accordion.Indicator>
@@ -602,9 +585,7 @@ export default function MarketingPage() {
           className={`${WRAP} mg-reveal-kids flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-8`}
         >
           <div className="flex flex-col gap-1">
-            <span className="text-[1.1875rem] font-extrabold tracking-tight">
-              {brand.name}
-            </span>
+            <BrandLogo />
             <span className="text-[15px] text-muted">
               3D printing by makers near you. Starting in Singapore.
             </span>

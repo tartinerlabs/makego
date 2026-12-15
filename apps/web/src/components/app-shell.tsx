@@ -2,7 +2,7 @@
 
 import { Avatar, Dropdown, Label } from "@heroui/react";
 import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
-import brand from "@repo/brand";
+import { BrandLogo } from "@web/components/brand-logo";
 import { authClient } from "@web/lib/auth-client";
 import {
   ChevronDown,
@@ -92,17 +92,11 @@ export function AppShell({
 }
 
 function Brand({ side }: { side: Side }) {
+  const { collapsible, isMobile, isOpen } = useSidebar();
   return (
-    <div className="flex items-center gap-2.5 px-1 py-2">
-      <Link
-        href={NAV[side][0].href}
-        className="flex items-center gap-2.5 font-semibold tracking-[-0.02em]"
-      >
-        <span
-          aria-hidden="true"
-          className="size-[22px] shrink-0 rounded-[6px] bg-foreground"
-        />
-        <span data-sidebar="label">{brand.name}</span>
+    <div className="flex items-center px-1 py-2">
+      <Link href={NAV[side][0].href}>
+        <BrandLogo compact={collapsible === "icon" && !isMobile && !isOpen} />
       </Link>
     </div>
   );
