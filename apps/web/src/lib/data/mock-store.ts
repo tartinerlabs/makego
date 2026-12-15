@@ -1589,13 +1589,13 @@ type Store = {
   chats: ChatRow[];
 };
 
-const globalStore = globalThis as unknown as { __makegoMockV4?: Store };
+const globalStore = globalThis as unknown as { __tinkrooMockV4?: Store };
 
-globalStore.__makegoMockV4 ??= structuredClone({
+globalStore.__tinkrooMockV4 ??= structuredClone({
   users,
   owners,
   orders,
   chats,
 });
 
-export const db: Store = globalStore.__makegoMockV4;
+export const db: Store = globalStore.__tinkrooMockV4;

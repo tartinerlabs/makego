@@ -1,5 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { expo } from "@better-auth/expo";
+import brand from "@repo/brand";
 import { db } from "@web/db";
 import * as schema from "@web/db/schema/auth";
 import { betterAuth } from "better-auth";
@@ -7,6 +8,7 @@ import { nextCookies } from "better-auth/next-js";
 import { oAuthProxy } from "better-auth/plugins";
 
 export const auth = betterAuth({
+  appName: brand.name,
   // One allowlist for every host the app runs on. BETTER_AUTH_URL holds the
   // production URL; oAuthProxy uses it so web previews and local logins go
   // through production's Google callback. The Expo app skips the proxy, so
@@ -15,9 +17,9 @@ export const auth = betterAuth({
     allowedHosts: [
       new URL(process.env.BETTER_AUTH_URL as string).host,
       "makego-web-*.vercel.app",
-      "makego.localhost",
+      "tinkroo.localhost",
       // portless prefixes worktree servers with the branch name
-      "*.makego.localhost",
+      "*.tinkroo.localhost",
     ],
     protocol: "https",
   },

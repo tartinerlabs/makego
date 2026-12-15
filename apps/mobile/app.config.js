@@ -5,14 +5,14 @@ const IS_PREVIEW = process.env.APP_VARIANT === "preview";
 
 const getUniqueIdentifier = () => {
   if (IS_DEV) {
-    return "com.makego.mobile.dev";
+    return "com.tinkroo.mobile.dev";
   }
 
   if (IS_PREVIEW) {
-    return "com.makego.mobile.preview";
+    return "com.tinkroo.mobile.preview";
   }
 
-  return "com.makego.mobile";
+  return "com.tinkroo.mobile";
 };
 
 // Each build gets its own scheme, so sharing to this app from another one (and

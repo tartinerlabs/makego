@@ -9,17 +9,17 @@
     "platforms": ["ios", "android"],
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./src/assets/expo.icon",
-      "bundleIdentifier": "com.makego.mobile",
+      "icon": "./src/assets/tinkroo.icon",
+      "bundleIdentifier": "com.tinkroo.mobile",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.makego.mobile",
+      "package": "com.tinkroo.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FF5700",
         "foregroundImage": "./src/assets/images/android-icon-foreground.png",
         "backgroundImage": "./src/assets/images/android-icon-background.png",
         "monochromeImage": "./src/assets/images/android-icon-monochrome.png"
@@ -35,9 +35,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FAFAF9",
           "image": "./src/assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 76,
+          "dark": {
+            "backgroundColor": "#1C1917",
+            "image": "./src/assets/images/splash-icon-dark.png"
+          }
         }
       ],
       "expo-maps",
