@@ -128,14 +128,17 @@ const FAQS: { q: string; a: string }[] = [
     q: "How do I get my print?",
     a: "You collect it from your maker. Once they accept, you'll see their postal code, and at handover they check your 4-digit collection code. Delivery isn't offered yet.",
   },
-  {
-    q: "What does Verified mean?",
-    a: `Verified means ${brand.name} has seen that maker’s printer working. Makers whose printer can’t be checked yet can still take requests, and show Not verified. Before you pick one, the app tells you what that means. Verified isn’t a promise about print quality.`,
-  },
-  {
-    q: "As a maker, do I need to verify my printer?",
-    a: `No. You can take requests without it. If your printer is supported, connect it to get the Verified badge. ${brand.name} only reads your printer’s status and never sends it commands, and your printer password stays at home.`,
-  },
+  // On hold until printer verification (the connector) returns; Makers fill
+  // in a form for now. Reword before restoring: the connector will also start
+  // jobs a Maker has claimed, so "never sends it commands" is no longer true.
+  // {
+  //   q: "What does Verified mean?",
+  //   a: `Verified means ${brand.name} has seen that maker’s printer working. Makers whose printer can’t be checked yet can still take requests, and show Not verified. Before you pick one, the app tells you what that means. Verified isn’t a promise about print quality.`,
+  // },
+  // {
+  //   q: "As a maker, do I need to verify my printer?",
+  //   a: `No. You can take requests without it. If your printer is supported, connect it to get the Verified badge. ${brand.name} only reads your printer’s status and never sends it commands, and your printer password stays at home.`,
+  // },
   {
     q: "How do makers get paid?",
     a: "We’re still working out how payouts will work and what fees will apply. Joining the maker waitlist is free.",

@@ -182,6 +182,7 @@ export function MakerList() {
           <span className="flex grow flex-col">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-[15px] font-semibold">{m.name}</span>
+              {/* On hold until printer verification returns.
               <Chip
                 size="sm"
                 variant={m.verified ? "primary" : "secondary"}
@@ -189,6 +190,7 @@ export function MakerList() {
               >
                 {m.verified ? "Verified" : "Not verified"}
               </Chip>
+              */}
             </span>
             <span className="text-[13px] text-muted">{m.meta}</span>
           </span>
