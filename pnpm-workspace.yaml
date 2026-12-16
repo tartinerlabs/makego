@@ -2,6 +2,10 @@ packages:
   - apps/*
   - packages/*
 
+catalog:
+  react: 19.3.0
+  react-dom: 19.3.0
+
 allowBuilds:
   "@heroui-pro/react": true
   "@swc/core": false

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "turbo run dev",
+    "ios": "turbo run ios",
+    "android": "turbo run android",
     "build": "turbo run build",
     "check-types": "turbo run check-types",
     "auth:generate": "turbo run auth:generate",

@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "env": [
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",

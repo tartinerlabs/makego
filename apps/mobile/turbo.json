@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "ios": {
+      "cache": false,
+      "persistent": true,
+      "interactive": true
+    },
+    "android": {
+      "cache": false,
+      "persistent": true,
+      "interactive": true
+    }
+  }
+}
