@@ -10,6 +10,7 @@ import {
   PRINTER_TECHNOLOGIES,
   type PrinterInput,
   RATING_TAGS,
+  REPORT_REASONS,
 } from "@web/lib/data/types";
 import * as z from "zod";
 import { protectedProcedure, publicProcedure, router } from "./init";
@@ -287,6 +288,30 @@ export const appRouter = router({
     confirmCollected: protectedProcedure
       .input(orderId)
       .mutation(({ input }) => data.confirmCollected(input.id)),
+
+    /** Pays the maker's total plus the service fee. Mock: nothing is charged. */
+    pay: protectedProcedure
+      .input(
+        orderId.extend({ method: z.enum(["apple_pay", "google_pay", "card"]) }),
+      )
+      .mutation(({ input }) => data.payOrder(input.id, input.method)),
+
+    /** Turns down the maker's price; the order goes back to choosing makers. */
+    declinePrice: protectedProcedure
+      .input(orderId)
+      .mutation(({ input }) => data.declinePrice(input.id)),
+
+    /** Reports a problem with a paid order. */
+    report: protectedProcedure
+      .input(
+        orderId.extend({
+          reason: z.enum(REPORT_REASONS),
+          details: z.string().trim().max(1000).optional(),
+        }),
+      )
+      .mutation(({ input }) =>
+        data.reportProblem(input.id, input.reason, input.details),
+      ),
   }),
 });
 

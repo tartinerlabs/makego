@@ -25,6 +25,7 @@ import {
   POSTAL_SECTOR_AREA,
   PRINTER_MODELS,
   type PrinterRow,
+  SERVICE_FEE_CENTS,
   type UserRow,
 } from "./mock-store";
 import type {
@@ -57,12 +58,14 @@ import type {
   OwnerOnboarding,
   OwnerProfile,
   OwnerSummary,
+  PaymentMethod,
   PrinterInput,
   PrinterModel,
   PrinterPhotos,
   Quote,
   RatingInput,
   ReadyOnOption,
+  ReportReason,
   Request,
   TravelRange,
 } from "./types";
@@ -72,6 +75,7 @@ import {
   PRINTER_BRANDS,
   PRINTER_TECHNOLOGIES,
   RATING_TAGS,
+  REPORT_REASONS,
   SAVED_PHOTO,
 } from "./types";
 
@@ -80,6 +84,9 @@ export type * from "./types";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Chats are deleted this long after handover + collection, or after release/cancel. */
 const CHAT_KEEP_MS = 7 * DAY_MS;
+
+/** The customer pays within a day of acceptance to keep the maker's date. */
+const PAY_WITHIN_MS = DAY_MS;
 
 // ---------- shaping rows for each viewer ----------
 
@@ -324,6 +331,13 @@ function toOrder(row: OrderRow): Order {
     owner: row.ownerId ? ownerSummary(row.ownerId) : undefined,
     expectedReadyOn: row.readyOn,
     quote: row.ownerId && row.quote ? { ...row.quote } : undefined,
+    serviceFeeCents: SERVICE_FEE_CENTS,
+    payment: row.payment && { ...row.payment },
+    payBy:
+      row.status === "accepted" && !row.payment && row.acceptedAt
+        ? new Date(Date.parse(row.acceptedAt) + PAY_WITHIN_MS).toISOString()
+        : undefined,
+    report: row.report && { ...row.report },
     pickup: withOwner
       ? {
           postalCode: ownerRow(row.ownerId as string).postalCode ?? "",
@@ -336,6 +350,7 @@ function toOrder(row: OrderRow): Order {
       ownerName: displayName(userRow(release.ownerId)),
       reason: release.reason,
       at: release.at,
+      byCustomer: release.byCustomer,
     },
     round: row.round,
     candidates: row.candidates
@@ -1392,6 +1407,107 @@ export async function rateOrder(
   return ok;
 }
 
+const PAYMENT_LABEL: Record<PaymentMethod, string> = {
+  apple_pay: "Apple Pay",
+  google_pay: "Google Pay",
+  card: "card",
+};
+
+/** Pays an accepted order: the maker's total plus the service fee. Mock: nothing is charged. */
+export async function payOrder(
+  id: string,
+  method: PaymentMethod,
+): Promise<ActionResult> {
+  const row = myOrderRow(id);
+  if (!row) return fail("not_found", "Order not found.");
+  if (row.status !== "accepted" || !row.quote || !row.ownerId)
+    return fail("invalid_state", "This order isn't waiting for payment.");
+  if (row.payment) return fail("invalid_state", "You've already paid.");
+  const at = nowIso();
+  row.payment = {
+    method,
+    at,
+    totalCents: row.quote.totalCents + SERVICE_FEE_CENTS,
+    receiptNumber: `R-${at.slice(0, 10).replaceAll("-", "")}-${id.slice(3)}`,
+  };
+  row.updatedAt = at;
+  postSystem(
+    id,
+    row.ownerId,
+    `${userRow(row.customerId).firstName} paid with ${PAYMENT_LABEL[method]} · ${dayLabel()} ${timeLabel()}`,
+  );
+  return ok;
+}
+
+/** The customer turns down the maker's price; the order goes back to choosing makers. */
+export async function declinePrice(id: string): Promise<ActionResult> {
+  const row = myOrderRow(id);
+  if (!row) return fail("not_found", "Order not found.");
+  if (row.status !== "accepted" || !row.ownerId)
+    return fail("invalid_state", "This order isn't waiting for payment.");
+  if (row.payment)
+    return fail(
+      "invalid_state",
+      "You've paid, so the price can't be declined.",
+    );
+  const at = nowIso();
+  const ownerId = row.ownerId;
+  row.releases.push({
+    ownerId,
+    reason: "You declined the price",
+    at,
+    acceptedAt: row.acceptedAt,
+    byCustomer: true,
+  });
+  if (!row.askedBefore.includes(ownerId)) row.askedBefore.push(ownerId);
+  row.ownerId = undefined;
+  row.readyOn = undefined;
+  row.quote = undefined;
+  row.collectionCode = undefined;
+  row.acceptedAt = undefined;
+  setStatus(row, "released", at);
+  const chat = db.chats.find((c) => c.orderId === id && c.ownerId === ownerId);
+  if (chat) chat.closedAt = at;
+  postSystem(
+    id,
+    ownerId,
+    `${userRow(row.customerId).firstName} declined the price · ${dayLabel()} ${timeLabel()}`,
+  );
+  return ok;
+}
+
+const REPORT_DETAILS_MAX = 1000;
+
+/** Reports a problem with a paid order. The maker's payout is held while it's open. */
+export async function reportProblem(
+  id: string,
+  reason: ReportReason,
+  details?: string,
+): Promise<ActionResult> {
+  const row = myOrderRow(id);
+  if (!row) return fail("not_found", "Order not found.");
+  if (!row.payment || !row.ownerId)
+    return fail("invalid_state", "You can report a problem once you've paid.");
+  if (row.report)
+    return fail("invalid_state", "You've already reported this order.");
+  if (!REPORT_REASONS.includes(reason))
+    return fail("invalid_input", "Choose what went wrong.");
+  const text = details?.trim();
+  if (reason === "other" && !text)
+    return fail("invalid_input", "Tell us what went wrong.");
+  if (text && text.length > REPORT_DETAILS_MAX)
+    return fail(
+      "invalid_input",
+      `Keep it under ${REPORT_DETAILS_MAX} characters.`,
+    );
+  row.report = { reason, details: text || undefined, at: nowIso() };
+  const chat = db.chats.find(
+    (c) => c.orderId === id && c.ownerId === row.ownerId,
+  );
+  if (chat) chat.disputeOpen = true;
+  return ok;
+}
+
 /** Marks every notification so far as read. */
 export async function markNotificationsRead(): Promise<ActionResult> {
   db.notificationsReadAt[CURRENT_CUSTOMER_ID] = nowIso();
@@ -1516,6 +1632,8 @@ export async function startPrinting(id: string): Promise<ActionResult> {
   if (!row) return fail("not_found", "Job not found.");
   if (row.status !== "accepted")
     return fail("invalid_state", "This job isn't waiting to print.");
+  if (!row.payment)
+    return fail("invalid_state", "The customer hasn't paid yet.");
   const at = nowIso();
   row.printingAt = at;
   setStatus(row, "printing", at);
@@ -1646,6 +1764,8 @@ export async function releaseJob(
   row.ownerId = undefined;
   row.readyOn = undefined;
   row.quote = undefined;
+  // Refunded in full.
+  row.payment = undefined;
   row.collectionCode = undefined;
   row.printedLineIds = [];
   // The next owner starts their own steps

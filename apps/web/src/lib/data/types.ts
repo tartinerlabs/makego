@@ -272,7 +272,40 @@ export type OrderTotals = {
 
 export type OrderEvent = { status: OrderStatus; at: string };
 
-export type Release = { ownerName: string; reason: string; at: string };
+export type Release = {
+  ownerName: string;
+  reason: string;
+  at: string;
+  /** The customer declined the maker's price, instead of the maker releasing it. */
+  byCustomer?: boolean;
+};
+
+export type PaymentMethod = "apple_pay" | "google_pay" | "card";
+
+/** The customer's payment for an accepted order (mock: nothing is charged). */
+export type Payment = {
+  method: PaymentMethod;
+  at: string;
+  /** The maker's total plus the service fee. */
+  totalCents: number;
+  /** "R-20261215-0042" */
+  receiptNumber: string;
+};
+
+export const REPORT_REASONS = [
+  "wrong_print",
+  "broken_or_missing",
+  "no_show",
+  "other",
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+/** A problem the customer reported. The maker isn't paid while it's open. */
+export type OrderReport = {
+  reason: ReportReason;
+  details?: string;
+  at: string;
+};
 
 export const RATING_TAGS = [
   "clean",
@@ -337,6 +370,13 @@ export type Order = OrderTotals & {
   expectedReadyOn?: string;
   /** The maker's total, from acceptance on. */
   quote?: Quote;
+  /** Tinkroo's fee, added to the maker's total when paying. */
+  serviceFeeCents: number;
+  /** Set once the customer paid. Printing starts after this. */
+  payment?: Payment;
+  /** While accepted and unpaid: pay by then to keep the maker's date. */
+  payBy?: string;
+  report?: OrderReport;
   /** From acceptance on: the owner's postal code; the window once Ready. */
   pickup?: { postalCode: string; window?: string };
   /** Shown to the customer from acceptance on; the owner types it in at handover. */

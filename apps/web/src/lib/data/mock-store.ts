@@ -17,7 +17,9 @@ import type {
   Material,
   MaterialId,
   OrderEvent,
+  OrderReport,
   OrderStatus,
+  Payment,
   Printer,
   PrinterModel,
   Quote,
@@ -212,6 +214,9 @@ export type OrderRow = {
   readyOn?: string;
   /** The accepted owner's total. Cleared on release. */
   quote?: Quote;
+  /** Cleared on release (refunded). */
+  payment?: Payment;
+  report?: OrderReport;
   printingAt?: string;
   readyAt?: string;
   pickupWindow?: string;
@@ -227,6 +232,8 @@ export type OrderRow = {
     at: string;
     acceptedAt?: string;
     printingAt?: string;
+    /** The customer declined the price. */
+    byCustomer?: boolean;
   }[];
   cancelledAt?: string;
   /** The customer's rating of the accepted owner, once collected. */
@@ -701,6 +708,9 @@ const hoursAgo = (h: number) => new Date(START - h * 3_600_000).toISOString();
 const hoursAfter = (iso: string, h: number) =>
   new Date(Date.parse(iso) + h * 3_600_000).toISOString();
 
+/** Tinkroo's fee on every paid order, in cents. */
+export const SERVICE_FEE_CENTS = 130;
+
 const orderDefaults = {
   travel: "km5" as TravelRange,
   round: 1,
@@ -760,9 +770,37 @@ const sent1052 = hoursAgo(3);
 const sent1051 = hoursAgo(1);
 const sent1050 = hoursAgo(15);
 const accepted1048 = hoursAgo(2);
+const accepted1053 = hoursAgo(1);
 
 const orders: OrderRow[] = [
   // ---------- Ru Chern's orders (match the mobile app) ----------
+  // Accepted with a price, waiting for Ru Chern to pay.
+  {
+    ...orderDefaults,
+    id: "TK-1053",
+    customerId: "u_ruchern",
+    ownerId: "u_priya",
+    quote: {
+      totalCents: 2350,
+      note: "Includes sanding the planter rim smooth.",
+    },
+    title: "Planter and label holders",
+    lines: [planter("l1", 1), labelHolder("l2", 4)],
+    pickupArea: "Tampines",
+    status: "accepted",
+    createdAt: hoursAgo(6),
+    updatedAt: accepted1053,
+    events: [ev("requested", hoursAgo(6)), ev("accepted", accepted1053)],
+    candidates: [
+      { ownerId: "u_priya", state: "accepted", distanceKm: 2.1 },
+      { ownerId: "u_siti", state: "cleared", distanceKm: 3.4 },
+    ],
+    sentAt: hoursAgo(6),
+    expiresAt: hoursAfter(hoursAgo(6), 24),
+    acceptedAt: accepted1053,
+    readyOn: "2026-12-19",
+    collectionCode: "2718",
+  },
   {
     ...orderDefaults,
     id: "TK-1052",
@@ -1449,6 +1487,20 @@ const orders: OrderRow[] = [
   },
 ];
 
+// Every order past acceptance was paid an hour after it, except TK-1053 and
+// any order nobody kept (requested, expired, released).
+for (const row of orders) {
+  if (!row.acceptedAt || row.id === "TK-1053" || !row.quote) continue;
+  if (["requested", "expired", "released"].includes(row.status)) continue;
+  const at = hoursAfter(row.acceptedAt, 1);
+  row.payment = {
+    method: "apple_pay",
+    at,
+    totalCents: row.quote.totalCents + SERVICE_FEE_CENTS,
+    receiptNumber: `R-${at.slice(0, 10).replaceAll("-", "")}-${row.id.slice(3)}`,
+  };
+}
+
 const sys = (id: string, text: string, at: string): ChatMessageRow => ({
   id,
   authorId: "system",
@@ -1457,6 +1509,16 @@ const sys = (id: string, text: string, at: string): ChatMessageRow => ({
 });
 
 const chats: ChatRow[] = [
+  {
+    orderId: "TK-1053",
+    ownerId: "u_priya",
+    disputeOpen: false,
+    ownerLastReadAt: accepted1053,
+    customerLastReadAt: accepted1053,
+    messages: [
+      sys("m1", "Order TK-1053 accepted · 2 models, 5 pieces", accepted1053),
+    ],
+  },
   {
     orderId: "TK-1041",
     ownerId: "u_junhao",
@@ -1811,9 +1873,9 @@ type Store = {
   notificationsReadAt: Record<string, string>;
 };
 
-const globalStore = globalThis as unknown as { __tinkrooMockV7?: Store };
+const globalStore = globalThis as unknown as { __tinkrooMockV8?: Store };
 
-globalStore.__tinkrooMockV7 ??= structuredClone({
+globalStore.__tinkrooMockV8 ??= structuredClone({
   users,
   owners,
   orders,
@@ -1821,4 +1883,4 @@ globalStore.__tinkrooMockV7 ??= structuredClone({
   notificationsReadAt: {},
 });
 
-export const db: Store = globalStore.__tinkrooMockV7;
+export const db: Store = globalStore.__tinkrooMockV8;
