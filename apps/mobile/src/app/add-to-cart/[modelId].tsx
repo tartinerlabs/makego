@@ -131,7 +131,7 @@ export default function AddToCartScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName="p-4 gap-6"
+        contentContainerClassName="p-4 gap-5"
       >
         <View className="flex-row items-center gap-4">
           <ModelTile image={model.image} hex={colour.hex} size={112} />
@@ -178,7 +178,12 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <Typography type="body-sm" weight="medium" color="muted">
+          <Typography
+            type="body-xs"
+            weight="semibold"
+            color="muted"
+            className="uppercase tracking-wide"
+          >
             Material
           </Typography>
           {Platform.OS === "ios" ? (
@@ -220,7 +225,12 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-3">
-          <Typography type="body-sm" weight="medium" color="muted">
+          <Typography
+            type="body-xs"
+            weight="semibold"
+            color="muted"
+            className="uppercase tracking-wide"
+          >
             Colour · {colour.name}
           </Typography>
           <RadioGroup
@@ -255,10 +265,8 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <View className="flex-row items-center justify-between">
-            <Typography type="body-sm" weight="medium" color="muted">
-              Quantity
-            </Typography>
+          <View className="flex-row items-center justify-between rounded-2xl bg-surface px-4 py-3">
+            <Typography weight="medium">Quantity</Typography>
             <NumberStepper
               value={qty}
               onValueChange={setQty}
@@ -285,7 +293,12 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <Typography type="body-sm" weight="medium" color="muted">
+          <Typography
+            type="body-xs"
+            weight="semibold"
+            color="muted"
+            className="uppercase tracking-wide"
+          >
             Note for the maker (optional)
           </Typography>
           <Host
@@ -318,7 +331,7 @@ export default function AddToCartScreen() {
       </ScrollView>
 
       <View
-        className="gap-2 bg-background px-4 pt-3"
+        className="gap-2 border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
         <Typography type="body-xs" color="muted" align="center">

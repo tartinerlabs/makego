@@ -11,9 +11,14 @@ import { authClient } from "@mobile/lib/auth-client";
 import brand from "@repo/brand";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Card, Typography, useThemeColor } from "heroui-native";
+import {
+  Card,
+  PressableFeedback,
+  Typography,
+  useThemeColor,
+} from "heroui-native";
 import { useEffect } from "react";
-import { Linking, Text as NativeText, Platform, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
@@ -32,7 +37,11 @@ export default function SharedScreen() {
   // Logged in only when the session carries a user; the client can return
   // an object without one (e.g. when the API is unreachable).
   const session = data?.user ? data : null;
-  const [accent, link, success] = useThemeColor(["accent", "link", "success"]);
+  const [accent, link, accentForeground] = useThemeColor([
+    "accent",
+    "link",
+    "accent-foreground",
+  ]);
 
   const model =
     (modelId ? saved.get(modelId) : undefined) ??
@@ -46,28 +55,49 @@ export default function SharedScreen() {
 
   return (
     <View className="bg-background">
-      <View className="items-center gap-4 px-4 pt-8">
+      <View className="flex-row items-center justify-end px-2 pt-3">
+        <PressableFeedback
+          accessibilityRole="button"
+          onPress={() => router.back()}
+          className="min-h-11 justify-center px-2"
+        >
+          <Typography weight="semibold" className="text-link">
+            Done
+          </Typography>
+        </PressableFeedback>
+      </View>
+      <View className="items-center gap-4 px-6">
         <View
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          className="pb-2"
+          className="pb-4"
         >
-          <ModelTile image={model.image} hex={model.hex} size={200} />
+          <View style={{ transform: [{ rotate: "-3deg" }] }}>
+            <ModelTile
+              image={model.image}
+              hex={model.hex}
+              size={220}
+              kind={model.url ? "link" : "file"}
+            />
+          </View>
+          <View className="absolute -right-3.5 -bottom-1 size-14 items-center justify-center rounded-full border-[5px] border-background bg-accent">
+            <SymbolView
+              name={{ ios: "checkmark", android: "check" }}
+              size={22}
+              weight="bold"
+              tintColor={accentForeground}
+              accessible={false}
+            />
+          </View>
         </View>
 
-        <View className="items-center gap-1.5 px-2">
+        <View className="items-center gap-2 px-2">
           <Typography.Heading
             type="h2"
             align="center"
             accessibilityRole="header"
           >
-            <SymbolView
-              name={{ ios: "checkmark.circle.fill", android: "check_circle" }}
-              size={22}
-              tintColor={success}
-              accessible={false}
-            />{" "}
-            Saved to <NativeText className="text-link">{brand.name}</NativeText>
+            Saved to {brand.name}
           </Typography.Heading>
           <Typography.Paragraph type="body-sm" color="muted" align="center">
             {session
@@ -76,7 +106,7 @@ export default function SharedScreen() {
           </Typography.Paragraph>
         </View>
 
-        <Card className="w-full">
+        <Card className="w-full rounded-2xl">
           <Card.Body className="flex-row items-center gap-3">
             <View className="flex-1 gap-0.5">
               <Typography weight="semibold">{model.name}</Typography>
@@ -107,8 +137,8 @@ export default function SharedScreen() {
       </View>
 
       <View
-        className="gap-1 bg-background px-4 pt-3"
-        style={{ paddingBottom: insets.bottom + 8 }}
+        className="bg-background px-4 pt-5"
+        style={{ paddingBottom: insets.bottom + 12 }}
       >
         <Host
           matchContents={{ vertical: true }}
@@ -127,25 +157,6 @@ export default function SharedScreen() {
           >
             <Text style={{ width: "100%" }} modifiers={fullWidth}>
               Add to cart
-            </Text>
-          </Button>
-        </Host>
-        <Host
-          matchContents={{ vertical: true }}
-          seedColor={link}
-          style={{ width: "100%" }}
-        >
-          <Button
-            variant="text"
-            onPress={() => router.back()}
-            modifiers={largeButton}
-          >
-            <Text
-              textStyle={{ color: link }}
-              style={{ width: "100%" }}
-              modifiers={fullWidth}
-            >
-              Done
             </Text>
           </Button>
         </Host>

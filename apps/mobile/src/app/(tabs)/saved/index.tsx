@@ -1,15 +1,13 @@
-import { Button, Host, Icon, Row, Text } from "@expo/ui";
-import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { AccountToolbar } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
 import { ShareSteps } from "@mobile/components/share-steps";
 import { models } from "@mobile/data/mock";
 import { useCart, useSaved } from "@mobile/data/store";
 import type { SavedModel } from "@mobile/data/types";
+import * as DocumentPicker from "expo-document-picker";
 import { Link, router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
-  Chip,
   PressableFeedback,
   Typography,
   useThemeColor,
@@ -19,8 +17,6 @@ import { useState } from "react";
 import {
   Alert,
   Linking,
-  Text as NativeText,
-  Platform,
   ScrollView,
   useWindowDimensions,
   View,
@@ -31,7 +27,6 @@ export default function SavedScreen() {
   const saved = useSaved();
   const { models: savedModels, isLoaded } = saved;
   const { toast } = useToast();
-  const success = useThemeColor("success");
 
   const inCart = new Set(lines.map((line) => line.modelId));
 
@@ -95,22 +90,13 @@ export default function SavedScreen() {
 
   return (
     <>
-      <AccountToolbar>
-        <Stack.Toolbar.Button
-          icon="plus"
-          separateBackground
-          accessibilityLabel="Add a model"
-          onPress={addModel}
-        />
-      </AccountToolbar>
-
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
         contentContainerClassName={`w-full self-center p-4 gap-4 ${savedModels.length > 1 ? "max-w-5xl" : "max-w-2xl"}`}
       >
         {!isLoaded ? null : savedModels.length === 0 ? (
-          <SavedEmpty onAddModel={addModel} />
+          <SavedEmpty />
         ) : (
           <View className="gap-5">
             {rows.map((row) => (
@@ -130,74 +116,24 @@ export default function SavedScreen() {
                         <PressableFeedback
                           className="flex-1 gap-2 rounded-2xl"
                           accessibilityRole="button"
-                          accessibilityLabel={`${model.name}. ${model.isNew ? "New. " : ""}${isInCart ? "In cart." : (model.fit?.message ?? `From ${model.source}.`)}`}
+                          accessibilityLabel={`${model.name}. ${isInCart ? "In cart." : (model.fit?.message ?? `From ${model.source}.`)}`}
                           accessibilityHint="Shows the model's details. Touch and hold for more actions."
                         >
-                          <View>
-                            <ModelTile
-                              image={model.image}
-                              hex={model.hex}
-                              size="fill"
-                              kind={model.url ? "link" : "file"}
-                            />
-                            <View
-                              pointerEvents="none"
-                              accessible={false}
-                              importantForAccessibility="no-hide-descendants"
-                              className="absolute inset-x-2 top-2 flex-row justify-between"
-                            >
-                              {model.isNew ? (
-                                <Chip
-                                  size="sm"
-                                  variant="primary"
-                                  color="accent"
-                                >
-                                  <Chip.Label>New</Chip.Label>
-                                </Chip>
-                              ) : (
-                                <View />
-                              )}
-                            </View>
-                          </View>
+                          <ModelTile
+                            image={model.image}
+                            hex={model.hex}
+                            size="fill"
+                            kind={model.url ? "link" : "file"}
+                          />
                           <View className="gap-0.5 px-0.5">
                             <Typography type="body-sm" weight="semibold">
                               {model.name}
                             </Typography>
-                            {isInCart ? (
-                              <View className="flex-row items-center gap-1">
-                                <SymbolView
-                                  name={{ ios: "checkmark", android: "check" }}
-                                  size={11}
-                                  weight="bold"
-                                  tintColor={success}
-                                  accessible={false}
-                                />
-                                <Typography type="body-xs" color="muted">
-                                  In cart
-                                </Typography>
-                              </View>
-                            ) : model.fit ? (
-                              <View className="flex-row items-start gap-1.5">
-                                <View
-                                  className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
-                                />
-                                <Typography
-                                  type="body-xs"
-                                  color={model.fit.ok ? "muted" : undefined}
-                                  className={
-                                    model.fit.ok
-                                      ? "flex-1"
-                                      : "flex-1 text-warning"
-                                  }
-                                >
-                                  {model.fit.message}
-                                </Typography>
-                              </View>
-                            ) : (
-                              <Typography type="body-xs" color="muted">
-                                {model.source}
-                              </Typography>
-                            )}
+                            <Typography type="body-xs" color="muted">
+                              {isInCart
+                                ? "In cart"
+                                : (model.fit?.message ?? model.source)}
+                            </Typography>
                           </View>
                         </PressableFeedback>
                       </Link.Trigger>
@@ -244,41 +180,80 @@ export default function SavedScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* After the scroll view, so iOS still finds it first to inset it
+          above the tab bar. */}
+      <AccountToolbar>
+        <Stack.Toolbar.Button
+          icon="plus"
+          separateBackground
+          accessibilityLabel="Add a model"
+          onPress={addModel}
+        />
+      </AccountToolbar>
     </>
   );
 }
 
-const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
-const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
+/** Model files a maker can slice. */
+const MODEL_FILE = /\.(stl|3mf|obj)$/i;
 
 /** Nothing saved yet: show what Saved is for and how to fill it. */
-function SavedEmpty({ onAddModel }: { onAddModel: () => void }) {
-  const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
+function SavedEmpty() {
+  const [link, muted, foreground] = useThemeColor([
+    "link",
+    "muted",
+    "foreground",
+  ]);
+  const { toast } = useToast();
   const [first, second] = models;
   const [showSites, setShowSites] = useState(false);
 
+  const pickFile = async () => {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: "*/*",
+      copyToCacheDirectory: true,
+    });
+    const file = result.canceled ? undefined : result.assets[0];
+    if (!file) return;
+    if (!MODEL_FILE.test(file.name)) {
+      toast.show({ label: "Pick an STL, 3MF or OBJ file." });
+      return;
+    }
+    router.push({
+      pathname: "/upload-model",
+      params: { file: file.name, bytes: String(file.size ?? 0) },
+    });
+  };
+
   return (
-    <View className="gap-5">
+    <View className="gap-4">
       <View
         accessible={false}
         importantForAccessibility="no-hide-descendants"
-        className="h-44 flex-row items-center justify-center"
+        className="h-40 flex-row items-center justify-center"
       >
-        <View style={{ transform: [{ rotate: "-7deg" }], marginTop: 16 }}>
+        <View
+          style={{
+            transform: [{ rotate: "-9deg" }],
+            marginTop: 24,
+            opacity: 0.55,
+          }}
+        >
           <ModelTile image={first.image} hex={first.hex} size={100} />
         </View>
         <View
           style={{
-            transform: [{ rotate: "4deg" }],
-            marginLeft: -14,
+            transform: [{ rotate: "3deg" }],
+            marginLeft: -6,
             zIndex: 1,
           }}
         >
           <ModelTile image={second.image} hex={second.hex} size={128} />
         </View>
         <View
-          className="size-[100px] items-center justify-center rounded-2xl border-2 border-dashed border-border bg-surface"
-          style={{ transform: [{ rotate: "6deg" }], marginLeft: -10 }}
+          className="size-[100px] items-center justify-center rounded-2xl border-2 border-dashed border-border bg-surface-secondary"
+          style={{ transform: [{ rotate: "8deg" }], marginLeft: -4 }}
         >
           <SymbolView
             name={{ ios: "square.and.arrow.up", android: "share" }}
@@ -288,10 +263,9 @@ function SavedEmpty({ onAddModel }: { onAddModel: () => void }) {
         </View>
       </View>
 
-      <View className="gap-2">
+      <View className="gap-1">
         <Typography.Heading type="h2" accessibilityRole="header">
-          Share a model to get it{" "}
-          <NativeText className="text-link">printed</NativeText>
+          Share a model to get it printed
         </Typography.Heading>
         <Typography.Paragraph type="body-sm" color="muted">
           It lands here. You don&apos;t need an account to save models.
@@ -307,7 +281,7 @@ function SavedEmpty({ onAddModel }: { onAddModel: () => void }) {
           onPress={() => setShowSites((shown) => !shown)}
           className="min-h-11 flex-row items-center gap-1.5"
         >
-          <Typography type="body-sm" weight="semibold" className="text-link">
+          <Typography type="body-sm" weight="medium" className="text-link">
             Which sites work?
           </Typography>
           <SymbolView
@@ -324,23 +298,61 @@ function SavedEmpty({ onAddModel }: { onAddModel: () => void }) {
         </PressableFeedback>
         {showSites ? (
           <Typography.Paragraph type="body-sm" color="muted">
-            Printables, MakerWorld and Thingiverse.
+            Printables, MakerWorld and Thingiverse. For other sites, download
+            the file and use Upload a file.
           </Typography.Paragraph>
         ) : null}
       </View>
 
-      <Host
-        matchContents={{ vertical: true }}
-        seedColor={accent}
-        style={{ width: "100%" }}
-      >
-        <Button variant="filled" onPress={onAddModel} modifiers={largeButton}>
-          <Row spacing={6} alignment="center" modifiers={fullWidth}>
-            <Icon name="plus" size={16} />
-            <Text>Add a model</Text>
-          </Row>
-        </Button>
-      </Host>
+      <View className="gap-1">
+        <View className="flex-row gap-2.5">
+          <PressableFeedback
+            accessibilityRole="button"
+            onPress={() => router.push("/paste-link")}
+            className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full border border-border bg-surface"
+          >
+            <SymbolView
+              name={{ ios: "link", android: "link" }}
+              size={16}
+              tintColor={foreground}
+              accessible={false}
+            />
+            <Typography type="body-sm" weight="semibold">
+              Paste a link
+            </Typography>
+          </PressableFeedback>
+          <PressableFeedback
+            accessibilityRole="button"
+            accessibilityHint="STL, 3MF or OBJ"
+            onPress={() =>
+              pickFile().catch(() =>
+                toast.show({ label: "Couldn’t open Files. Try again." }),
+              )
+            }
+            className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full border border-border bg-surface"
+          >
+            <SymbolView
+              name={{ ios: "doc.badge.plus", android: "upload_file" }}
+              size={16}
+              tintColor={foreground}
+              accessible={false}
+            />
+            <Typography type="body-sm" weight="semibold">
+              Upload a file
+            </Typography>
+          </PressableFeedback>
+        </View>
+        <View className="flex-row" accessible={false}>
+          <View className="flex-1" />
+          <Typography
+            type="body-xs"
+            color="muted"
+            className="flex-1 text-center"
+          >
+            STL, 3MF or OBJ
+          </Typography>
+        </View>
+      </View>
     </View>
   );
 }

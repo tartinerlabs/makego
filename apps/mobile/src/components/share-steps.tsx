@@ -31,14 +31,14 @@ export function ShareSteps() {
   const foreground = useThemeColor("foreground");
 
   return (
-    <View className="gap-3.5">
+    <View className="gap-3">
       <Step n={1}>
-        <Typography className="flex-1">
+        <Typography type="body-sm" className="flex-1">
           Open a model on Printables, MakerWorld or Thingiverse.
         </Typography>
       </Step>
       <Step n={2}>
-        <Typography>Tap Share</Typography>
+        <Typography type="body-sm">Tap Share</Typography>
         <SymbolView
           name={{ ios: "square.and.arrow.up", android: "share" }}
           size={16}
@@ -47,7 +47,7 @@ export function ShareSteps() {
         />
       </Step>
       <Step n={3}>
-        <Typography className="flex-1">
+        <Typography type="body-sm" className="flex-1">
           {/* iOS hides new share extensions until they are turned on under More. */}
           {Platform.OS === "ios"
             ? `Choose ${brand.name}. Not there? Tap More and turn it on.`

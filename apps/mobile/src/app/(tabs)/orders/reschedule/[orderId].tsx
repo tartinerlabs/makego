@@ -1,17 +1,18 @@
-import { Button, Host, Picker, Text } from "@expo/ui";
-import { Picker as SwiftPicker, Text as SwiftText } from "@expo/ui/swift-ui";
-import {
-  controlSize,
-  frame,
-  pickerStyle,
-  tag,
-} from "@expo/ui/swift-ui/modifiers";
+import { Button, Host, Text } from "@expo/ui";
+import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { useOrders } from "@mobile/data/store";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Typography, useThemeColor, useToast } from "heroui-native";
+import {
+  ListGroup,
+  PressableFeedback,
+  Separator,
+  Typography,
+  useThemeColor,
+  useToast,
+} from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -31,14 +32,23 @@ const MONTHS = [
   "Dec",
 ];
 const TIMES = ["Morning", "Afternoon", "Evening"] as const;
+const HOURS: Record<(typeof TIMES)[number], string> = {
+  Morning: "9 am to 12 pm",
+  Afternoon: "12 to 5 pm",
+  Evening: "5 to 9 pm",
+};
 
-/** The next 5 days from tomorrow, e.g. { short: "Mon 21", full: "Mon 21 Dec" }. */
+/** The next 5 days from tomorrow, e.g. { weekday: "Mon", date: 21, full: "Mon 21 Dec" }. */
 const nextDays = () =>
   [1, 2, 3, 4, 5].map((n) => {
     const d = new Date();
     d.setDate(d.getDate() + n);
-    const short = `${WEEKDAYS[d.getDay()]} ${d.getDate()}`;
-    return { short, full: `${short} ${MONTHS[d.getMonth()]}` };
+    const weekday = WEEKDAYS[d.getDay()];
+    return {
+      weekday,
+      date: d.getDate(),
+      full: `${weekday} ${d.getDate()} ${MONTHS[d.getMonth()]}`,
+    };
   });
 
 export default function RescheduleScreen() {
@@ -46,7 +56,11 @@ export default function RescheduleScreen() {
   const { orders, sendMessage } = useOrders();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
-  const [accent, muted] = useThemeColor(["accent", "muted"]);
+  const [accent, muted, foreground] = useThemeColor([
+    "accent",
+    "muted",
+    "foreground",
+  ]);
   const [days] = useState(nextDays);
   const [day, setDay] = useState(days[0].full);
   const [time, setTime] = useState<(typeof TIMES)[number]>("Evening");
@@ -104,101 +118,91 @@ export default function RescheduleScreen() {
         className="flex-1"
         contentContainerClassName="w-full max-w-2xl self-center p-4 gap-6"
       >
-        {current ? (
-          <Typography.Paragraph type="body-sm" color="muted">
-            Your pickup time now:{" "}
-            <Typography type="body-sm" weight="medium">
-              {current}
-            </Typography>
-          </Typography.Paragraph>
-        ) : null}
-
-        <View className="gap-2">
-          <Typography type="body-sm" weight="medium" color="muted">
-            Day
-          </Typography>
-          {Platform.OS === "ios" ? (
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ width: "100%" }}
-            >
-              <SwiftPicker
-                label="Day"
-                selection={day}
-                onSelectionChange={(value: string) => setDay(value)}
-                modifiers={[pickerStyle("segmented")]}
-              >
-                {days.map((d) => (
-                  <SwiftText key={d.full} modifiers={[tag(d.full)]}>
-                    {d.short}
-                  </SwiftText>
-                ))}
-              </SwiftPicker>
-            </Host>
-          ) : (
-            <Host matchContents seedColor={accent}>
-              <Picker
-                selectedValue={day}
-                onValueChange={setDay}
-                appearance="menu"
-                accessibilityLabel="Day"
-              >
-                {days.map((d) => (
-                  <Picker.Item key={d.full} label={d.full} value={d.full} />
-                ))}
-              </Picker>
-            </Host>
-          )}
+        <View className="gap-1.5">
+          <Typography.Heading type="h2" accessibilityRole="header">
+            Pick another time
+          </Typography.Heading>
+          {current ? (
+            <Typography.Paragraph type="body-sm" color="muted">
+              Your pickup time now: {current}
+            </Typography.Paragraph>
+          ) : null}
         </View>
 
-        <View className="gap-2">
-          <Typography type="body-sm" weight="medium" color="muted">
-            Time
-          </Typography>
-          {Platform.OS === "ios" ? (
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ width: "100%" }}
-            >
-              <SwiftPicker
-                label="Time"
-                selection={time}
-                onSelectionChange={(value: (typeof TIMES)[number]) =>
-                  setTime(value)
-                }
-                modifiers={[pickerStyle("segmented")]}
+        <View
+          className="flex-row gap-2"
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Day"
+        >
+          {days.map((d) => {
+            const selected = d.full === day;
+            return (
+              <PressableFeedback
+                key={d.full}
+                accessibilityRole="radio"
+                accessibilityLabel={d.full}
+                accessibilityState={{ checked: selected }}
+                onPress={() => setDay(d.full)}
+                className={`h-16 flex-1 items-center justify-center gap-0.5 rounded-2xl ${selected ? "bg-accent" : "border border-border bg-surface"}`}
               >
-                {TIMES.map((t) => (
-                  <SwiftText key={t} modifiers={[tag(t)]}>
-                    {t}
-                  </SwiftText>
-                ))}
-              </SwiftPicker>
-            </Host>
-          ) : (
-            <Host matchContents seedColor={accent}>
-              <Picker
-                selectedValue={time}
-                onValueChange={setTime}
-                appearance="menu"
-                accessibilityLabel="Time"
-              >
-                {TIMES.map((t) => (
-                  <Picker.Item key={t} label={t} value={t} />
-                ))}
-              </Picker>
-            </Host>
-          )}
+                <Typography
+                  type="body-xs"
+                  color={selected ? undefined : "muted"}
+                  className={selected ? "text-accent-foreground" : undefined}
+                >
+                  {d.weekday}
+                </Typography>
+                <Typography
+                  type="h4"
+                  weight="bold"
+                  className={`tabular-nums ${selected ? "text-accent-foreground" : ""}`}
+                >
+                  {d.date}
+                </Typography>
+              </PressableFeedback>
+            );
+          })}
         </View>
+
+        <ListGroup accessibilityLabel="Time" accessibilityRole="radiogroup">
+          {TIMES.map((t, index) => {
+            const selected = t === time;
+            return (
+              <Fragment key={t}>
+                {index > 0 ? <Separator className="mx-4" /> : null}
+                <ListGroup.Item
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${t}, ${HOURS[t]}`}
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => setTime(t)}
+                >
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemTitle>{t}</ListGroup.ItemTitle>
+                    <ListGroup.ItemDescription>
+                      {HOURS[t]}
+                    </ListGroup.ItemDescription>
+                  </ListGroup.ItemContent>
+                  {selected ? (
+                    <ListGroup.ItemSuffix>
+                      <SymbolView
+                        name={{ ios: "checkmark", android: "check" }}
+                        size={18}
+                        tintColor={foreground}
+                      />
+                    </ListGroup.ItemSuffix>
+                  ) : null}
+                </ListGroup.Item>
+              </Fragment>
+            );
+          })}
+        </ListGroup>
       </ScrollView>
 
       <View
-        className="gap-2 bg-background px-4 pt-3"
+        className="gap-3 border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
-        <Typography type="body-xs" color="muted" align="center">
+        <Typography type="body-sm" color="muted" align="center">
           Nothing changes until {firstName} says yes in chat.
         </Typography>
         <Host

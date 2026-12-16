@@ -2,19 +2,22 @@ import { Button, Host, Text } from "@expo/ui";
 import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { useOrders } from "@mobile/data/store";
 import type { ReportReason } from "@mobile/data/types";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import {
   Label,
   Radio,
   RadioGroup,
+  Separator,
+  Surface,
   TextArea,
   TextField,
   Typography,
   useThemeColor,
   useToast,
 } from "heroui-native";
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { Platform, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const DETAILS_MAX = 1000;
 
@@ -33,7 +36,8 @@ export default function ReportScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const { orders, report } = useOrders();
   const { toast } = useToast();
-  const accent = useThemeColor("accent");
+  const insets = useSafeAreaInsets();
+  const [accent, link] = useThemeColor(["accent", "link"]);
   const [reason, setReason] = useState<ReportReason>();
   const [details, setDetails] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -60,41 +64,61 @@ export default function ReportScreen() {
     });
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      className="bg-background"
-      contentContainerClassName="w-full max-w-2xl self-center p-4 gap-6"
-    >
-      <View className="gap-3">
-        <Typography.Heading type="h5" accessibilityRole="header">
-          What went wrong?
-        </Typography.Heading>
-        <RadioGroup
-          value={reason}
-          onValueChange={(value) => setReason(value as ReportReason)}
-        >
-          {reasons.map((r) => (
-            <RadioGroup.Item key={r.id} value={r.id}>
-              <Label>{r.label}</Label>
-              <Radio />
-            </RadioGroup.Item>
-          ))}
-        </RadioGroup>
-      </View>
+    <View className="flex-1 bg-background">
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button tintColor={link} onPress={() => router.back()}>
+          Cancel
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        className="flex-1"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 gap-5"
+      >
+        <View className="gap-1.5">
+          <Typography
+            type="body-xs"
+            color="muted"
+            accessibilityRole="header"
+            className="px-4"
+          >
+            What went wrong?
+          </Typography>
+          <Surface className="py-1">
+            <RadioGroup
+              value={reason}
+              onValueChange={(value) => setReason(value as ReportReason)}
+            >
+              {reasons.map((r, index) => (
+                <Fragment key={r.id}>
+                  {index > 0 ? <Separator /> : null}
+                  <RadioGroup.Item value={r.id} className="py-2.5">
+                    <Radio />
+                    <Label className="flex-1">{r.label}</Label>
+                  </RadioGroup.Item>
+                </Fragment>
+              ))}
+            </RadioGroup>
+          </Surface>
+        </View>
 
-      <TextField>
-        <Label>Tell us more{reason === "other" ? "" : " (optional)"}</Label>
-        <TextArea
-          value={details}
-          onChangeText={setDetails}
-          maxLength={DETAILS_MAX}
-          placeholder="What happened, and which pieces?"
-        />
-      </TextField>
+        <TextField>
+          <Label>Tell us more{reason === "other" ? "" : " (optional)"}</Label>
+          <TextArea
+            value={details}
+            onChangeText={setDetails}
+            maxLength={DETAILS_MAX}
+            placeholder="What happened, and which pieces?"
+          />
+        </TextField>
+      </ScrollView>
 
-      <View className="gap-3">
-        <Typography type="body-sm" color="muted">
+      <View
+        className="gap-3 border-t border-border bg-background px-4 pt-3"
+        style={{ paddingBottom: insets.bottom + 12 }}
+      >
+        <Typography type="body-sm" color="muted" align="center">
           We reply within 1 working day. {ownerFirstName} isn’t paid while this
           is open.
         </Typography>
@@ -115,6 +139,6 @@ export default function ReportScreen() {
           </Button>
         </Host>
       </View>
-    </ScrollView>
+    </View>
   );
 }

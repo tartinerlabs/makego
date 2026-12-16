@@ -150,7 +150,7 @@ export default function ProfileScreen() {
       ],
     );
 
-  const tiles = models.slice(0, 2);
+  const tiles = models.slice(0, 3);
 
   return (
     <Host seedColor={accent} style={{ flex: 1 }}>

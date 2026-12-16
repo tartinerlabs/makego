@@ -71,6 +71,8 @@ type SavedStore = {
   restore: (model: SavedModel, index: number) => void;
   /** Renames a saved model, up to 80 characters. A blank name is ignored. */
   rename: (modelId: string, name: string) => void;
+  /** Sets the photo of a saved model, e.g. one picked for a link. */
+  setImage: (modelId: string, image: string) => void;
   /** Empties Saved. Only the developer screen uses it. */
   clear: () => void;
   has: (modelId: string) => boolean;
@@ -115,6 +117,10 @@ export function SavedProvider({ children }: { children: ReactNode }) {
         current.map((m) => (m.id === modelId ? { ...m, name: next } : m)),
       );
     },
+    setImage: (modelId, image) =>
+      setSaved((current) =>
+        current.map((m) => (m.id === modelId ? { ...m, image } : m)),
+      ),
     clear: () => setSaved(() => []),
     has: (modelId) => saved.some((m) => m.id === modelId),
     get: (modelId) =>

@@ -61,14 +61,15 @@ export default function HelpScreen() {
       className="bg-background"
       contentContainerClassName="w-full max-w-2xl self-center p-4 gap-6"
     >
-      <View className="gap-2">
-        <Typography.Heading
-          type="h5"
+      <View className="gap-1.5">
+        <Typography
+          type="body-xs"
+          color="muted"
           accessibilityRole="header"
-          className="px-1"
+          className="px-4"
         >
           Guides
-        </Typography.Heading>
+        </Typography>
         <Accordion selectionMode="single" variant="surface">
           {guides.map((guide) => (
             <Accordion.Item key={guide.id} value={guide.id}>
@@ -86,14 +87,15 @@ export default function HelpScreen() {
         </Accordion>
       </View>
 
-      <View className="gap-2">
-        <Typography.Heading
-          type="h5"
+      <View className="gap-1.5">
+        <Typography
+          type="body-xs"
+          color="muted"
           accessibilityRole="header"
-          className="px-1"
+          className="px-4"
         >
           Contact
-        </Typography.Heading>
+        </Typography>
         <ListGroup>
           <ListGroup.Item
             accessibilityRole="button"
@@ -145,7 +147,7 @@ export default function HelpScreen() {
         </ListGroup>
       </View>
 
-      <Typography type="body-xs" color="muted" className="text-center">
+      <Typography type="body-xs" color="muted" className="px-4">
         {brand.name} {version}
         {build ? ` (${build})` : ""}
       </Typography>

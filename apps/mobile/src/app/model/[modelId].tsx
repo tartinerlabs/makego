@@ -1,4 +1,4 @@
-import { Button, Host, Text } from "@expo/ui";
+import { Button, Host, Icon, Row, Text } from "@expo/ui";
 import {
   contentShape,
   controlSize,
@@ -8,7 +8,7 @@ import {
 import { ModelTile } from "@mobile/components/model-tile";
 import { formatMinutes } from "@mobile/data/mock";
 import { useCart, useSaved } from "@mobile/data/store";
-import brand from "@repo/brand";
+import * as ImagePicker from "expo-image-picker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Typography, useThemeColor, useToast } from "heroui-native";
@@ -38,11 +38,12 @@ export default function ModelDetailScreen() {
   const { toast } = useToast();
   const saved = useSaved();
   const { lines } = useCart();
-  const [accent, link, success, warning] = useThemeColor([
+  const [accent, link, success, warning, muted] = useThemeColor([
     "accent",
     "link",
     "success",
     "warning",
+    "muted",
   ]);
 
   const line = lines.find((l) => l.modelId === modelId);
@@ -92,31 +93,48 @@ export default function ModelDetailScreen() {
       model.name,
     );
 
-  const remove = () =>
-    Alert.alert(
-      "Remove from Saved?",
-      line
-        ? "It stays in your cart."
-        : `You can share it to ${brand.name} again any time.`,
-      [
-        { text: "Keep", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => {
-            saved.remove(model.id);
-            router.back();
-          },
-        },
-      ],
-    );
+  // No confirm: the toast offers Undo instead, as on the Saved grid.
+  const remove = () => {
+    const index = saved.models.findIndex((m) => m.id === model.id);
+    saved.remove(model.id);
+    router.back();
+    toast.show({
+      label: line
+        ? "Removed from Saved. It stays in your cart."
+        : "Removed from Saved",
+      actionLabel: "Undo",
+      // Longer than the 4 s default, so there is time to reach Undo.
+      duration: 8000,
+      onActionPress: ({ hide }) => {
+        saved.restore(model, index);
+        hide();
+      },
+    });
+  };
+
+  // Links come without a photo, so the customer can add their own.
+  const addPhoto = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 1,
+    });
+    if (result.canceled) return;
+    saved.setImage(model.id, result.assets[0].uri);
+  };
 
   const facts = [
-    model.size ? { label: "Size", value: model.size } : null,
+    model.size
+      ? {
+          label: "Size",
+          value: model.size,
+          icon: { ios: "ruler", android: "straighten" } as const,
+        }
+      : null,
     model.minutes != null
       ? {
           label: "Print time",
           value: `About ${formatMinutes(model.minutes)} each`,
+          icon: { ios: "clock", android: "schedule" } as const,
         }
       : null,
   ].filter((fact) => fact !== null);
@@ -162,19 +180,55 @@ export default function ModelDetailScreen() {
         className="bg-background"
         contentContainerClassName="w-full max-w-2xl self-center p-4 gap-5"
       >
-        <View
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-        >
-          <ModelTile image={model.image} hex={model.hex} size="fill" />
-          {isLinkOnly && model.url ? (
-            <View className="absolute inset-x-0 bottom-4 items-center">
-              <Typography type="body-sm" color="muted">
-                {hostOf(model.url)}
-              </Typography>
+        {isLinkOnly && !model.image && model.url ? (
+          <View className="aspect-square w-full items-center justify-center gap-3.5 rounded-3xl bg-surface-secondary">
+            <View
+              accessible={false}
+              className="size-[88px] items-center justify-center rounded-3xl border border-border bg-surface"
+            >
+              <SymbolView
+                name={{ ios: "link", android: "link" }}
+                size={32}
+                tintColor={muted}
+                accessible={false}
+              />
             </View>
-          ) : null}
-        </View>
+            <Typography type="body-sm" color="muted">
+              {hostOf(model.url)}
+            </Typography>
+            {isSaved ? (
+              <Host matchContents seedColor={link}>
+                <Button
+                  variant="outlined"
+                  onPress={() =>
+                    addPhoto().catch(() =>
+                      toast.show({
+                        label: "Couldn’t add the photo. Try again.",
+                      }),
+                    )
+                  }
+                >
+                  <Row spacing={6} alignment="center">
+                    <Icon name="camera" size={15} />
+                    <Text>Add a photo</Text>
+                  </Row>
+                </Button>
+              </Host>
+            ) : null}
+          </View>
+        ) : (
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          >
+            <ModelTile
+              image={model.image}
+              hex={model.hex}
+              size="fill"
+              kind={model.url ? "link" : "file"}
+            />
+          </View>
+        )}
 
         <View className="items-start gap-1">
           <Typography.Heading type="h3" accessibilityRole="header">
@@ -213,16 +267,25 @@ export default function ModelDetailScreen() {
             {facts.map((fact, i) => (
               <View
                 key={fact.label}
-                className={`min-h-12 flex-row items-center justify-between gap-3 py-3 ${model.fit || i < facts.length - 1 ? "border-b border-border" : ""}`}
+                className={`min-h-13 flex-row items-center gap-3 py-3 ${model.fit || i < facts.length - 1 ? "border-b border-border" : ""}`}
               >
-                <Typography color="muted">{fact.label}</Typography>
-                <Typography style={{ fontVariant: ["tabular-nums"] }}>
+                <SymbolView
+                  name={fact.icon}
+                  size={18}
+                  tintColor={muted}
+                  accessible={false}
+                />
+                <Typography className="flex-1">{fact.label}</Typography>
+                <Typography
+                  color="muted"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
                   {fact.value}
                 </Typography>
               </View>
             ))}
             {model.fit ? (
-              <View className="min-h-12 flex-row items-center gap-2 py-3">
+              <View className="min-h-13 flex-row items-center gap-3 py-3">
                 <SymbolView
                   name={
                     model.fit.ok
@@ -240,7 +303,9 @@ export default function ModelDetailScreen() {
                   accessible={false}
                 />
                 <Typography
-                  className={model.fit.ok ? "flex-1" : "flex-1 text-warning"}
+                  className={
+                    model.fit.ok ? "flex-1 text-success" : "flex-1 text-warning"
+                  }
                 >
                   {model.fit.message}
                 </Typography>
@@ -251,20 +316,22 @@ export default function ModelDetailScreen() {
       </ScrollView>
 
       <View
-        className="w-full max-w-2xl self-center bg-background px-4 pt-3"
+        className="w-full border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
-        <Host
-          matchContents={{ vertical: true }}
-          seedColor={accent}
-          style={{ width: "100%" }}
-        >
-          <Button variant="filled" onPress={openCart} modifiers={largeButton}>
-            <Text style={{ width: "100%" }} modifiers={fullWidth}>
-              {line ? "Update cart" : "Add to cart"}
-            </Text>
-          </Button>
-        </Host>
+        <View className="w-full max-w-2xl self-center">
+          <Host
+            matchContents={{ vertical: true }}
+            seedColor={accent}
+            style={{ width: "100%" }}
+          >
+            <Button variant="filled" onPress={openCart} modifiers={largeButton}>
+              <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                {line ? "Update cart" : "Add to cart"}
+              </Text>
+            </Button>
+          </Host>
+        </View>
       </View>
     </View>
   );

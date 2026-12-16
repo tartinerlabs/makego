@@ -1,6 +1,6 @@
-import { ModelTile } from "@mobile/components/model-tile";
 import { useSaved } from "@mobile/data/store";
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import {
   Input,
   Label,
@@ -42,7 +42,7 @@ export default function UploadModelScreen() {
   }>();
   const saved = useSaved();
   const { toast } = useToast();
-  const linkColor = useThemeColor("link");
+  const [linkColor, muted] = useThemeColor(["link", "muted"]);
   const [name, setName] = useState(() => nameFromFile(file));
   const canSave = name.trim().length > 0;
 
@@ -82,10 +82,18 @@ export default function UploadModelScreen() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         className="bg-background"
-        contentContainerClassName="w-full max-w-2xl self-center p-4 gap-6"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 gap-5"
       >
-        <View className="w-40 self-center">
-          <ModelTile hex="#e7e5e4" size="fill" kind="file" />
+        <View
+          accessible={false}
+          className="h-[220px] items-center justify-center rounded-3xl bg-surface-secondary"
+        >
+          <SymbolView
+            name={{ ios: "cube", android: "deployed_code" }}
+            size={56}
+            tintColor={muted}
+            accessible={false}
+          />
         </View>
 
         <TextField isRequired>
@@ -99,36 +107,62 @@ export default function UploadModelScreen() {
           />
         </TextField>
 
-        <ListGroup accessibilityLabel="Your file">
-          <ListGroup.Item>
-            <ListGroup.ItemContent>
-              <ListGroup.ItemDescription>
-                From your file
-              </ListGroup.ItemDescription>
-              <ListGroup.ItemTitle numberOfLines={1}>
-                {file}
-              </ListGroup.ItemTitle>
-            </ListGroup.ItemContent>
-            <ListGroup.ItemSuffix>
-              <Typography color="muted" className="tabular-nums">
-                {fileSize(Number(bytes))}
-              </Typography>
-            </ListGroup.ItemSuffix>
-          </ListGroup.Item>
-          <Separator className="mx-4" />
-          <ListGroup.Item>
-            <ListGroup.ItemContent>
-              <ListGroup.ItemDescription>
-                Size and fit
-              </ListGroup.ItemDescription>
-              <ListGroup.ItemTitle>The maker checks them</ListGroup.ItemTitle>
-            </ListGroup.ItemContent>
-          </ListGroup.Item>
-        </ListGroup>
+        <View className="gap-1.5">
+          <Typography type="body-xs" color="muted" className="px-4">
+            From your file
+          </Typography>
+          <ListGroup accessibilityLabel="Your file">
+            <ListGroup.Item>
+              <ListGroup.ItemPrefix>
+                <SymbolView
+                  name={{ ios: "doc", android: "description" }}
+                  size={18}
+                  tintColor={muted}
+                  accessible={false}
+                />
+              </ListGroup.ItemPrefix>
+              <ListGroup.ItemContent>
+                <ListGroup.ItemTitle numberOfLines={1}>
+                  {file}
+                </ListGroup.ItemTitle>
+              </ListGroup.ItemContent>
+              <ListGroup.ItemSuffix>
+                <Typography color="muted" className="tabular-nums">
+                  {fileSize(Number(bytes))}
+                </Typography>
+              </ListGroup.ItemSuffix>
+            </ListGroup.Item>
+            <Separator className="mx-4" />
+            <ListGroup.Item>
+              <ListGroup.ItemPrefix>
+                <SymbolView
+                  name={{ ios: "ruler", android: "straighten" }}
+                  size={18}
+                  tintColor={muted}
+                  accessible={false}
+                />
+              </ListGroup.ItemPrefix>
+              <ListGroup.ItemContent>
+                <ListGroup.ItemTitle>Size and fit</ListGroup.ItemTitle>
+              </ListGroup.ItemContent>
+              <ListGroup.ItemSuffix>
+                <Typography color="muted">The maker checks</Typography>
+              </ListGroup.ItemSuffix>
+            </ListGroup.Item>
+          </ListGroup>
+        </View>
 
-        <Typography type="body-sm" color="muted" className="px-1">
-          Only the maker who accepts your order can download this file.
-        </Typography>
+        <View className="flex-row gap-2 px-1">
+          <SymbolView
+            name={{ ios: "lock", android: "lock" }}
+            size={15}
+            tintColor={muted}
+            accessible={false}
+          />
+          <Typography type="body-sm" color="muted" className="flex-1">
+            Only the maker who accepts your order can download this file.
+          </Typography>
+        </View>
       </ScrollView>
     </View>
   );

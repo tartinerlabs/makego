@@ -20,7 +20,12 @@ export default function CartScreen() {
   const { lines, remove, setQty } = useCart();
   const { profile, isLoaded: isProfileLoaded } = useProfile();
   const insets = useSafeAreaInsets();
-  const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
+  const [accent, link, muted, foreground] = useThemeColor([
+    "accent",
+    "link",
+    "muted",
+    "foreground",
+  ]);
   const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
 
   // Each line carries its model, so it stays even if removed from Saved.
@@ -48,7 +53,11 @@ export default function CartScreen() {
         <EmptyState>
           <EmptyState.Header>
             <EmptyState.Media variant="icon">
-              <SymbolView name="cart" size={26} tintColor={muted} />
+              <SymbolView
+                name={{ ios: "cart", android: "shopping_cart" }}
+                size={26}
+                tintColor={muted}
+              />
             </EmptyState.Media>
             <EmptyState.Title className="font-semibold">
               Your cart is empty
@@ -176,39 +185,48 @@ export default function CartScreen() {
           </Card.Body>
         </Card>
 
-        <Card accessibilityLabel="What happens next">
-          <Card.Body className="gap-3">
-            <View className="flex-row items-baseline justify-between gap-2">
-              <Typography weight="semibold">Price</Typography>
-              <Typography type="body-sm" color="muted">
-                Confirmed by the maker
-              </Typography>
-            </View>
-            <Typography type="body-sm" color="muted">
-              One maker prints everything in your cart. They tell you the price
-              before they start, and you don’t pay anything now.
+        <View
+          accessible
+          accessibilityLabel="Price comes from the maker. They quote one total when they accept, plus a S$ 1.30 service fee. You pay only if you agree, before they start printing."
+          className="flex-row gap-3 rounded-2xl bg-surface-secondary p-4"
+        >
+          <SymbolView
+            name={{ ios: "doc.plaintext", android: "receipt_long" }}
+            size={20}
+            tintColor={foreground}
+          />
+          <View className="flex-1 gap-0.5">
+            <Typography weight="semibold">
+              Price comes from the maker
             </Typography>
-          </Card.Body>
-        </Card>
+            <Typography type="body-sm" color="muted">
+              They quote one total when they accept, plus a S$ 1.30 service fee.
+              You pay only if you agree, before they start printing.
+            </Typography>
+          </View>
+        </View>
       </ScrollView>
 
       <View
         className="border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
-        <View className="w-full max-w-2xl self-center flex-row items-center gap-3">
+        <View className="w-full max-w-2xl self-center gap-2">
           <Typography
             type="body-sm"
             color="muted"
-            className="flex-1"
+            className="text-center"
             style={{ fontVariant: ["tabular-nums"] }}
           >
             {`${items.length} ${items.length === 1 ? "model" : "models"}, ${pieces} ${pieces === 1 ? "piece" : "pieces"}`}
           </Typography>
-          <Host matchContents seedColor={accent}>
+          <Host
+            matchContents={{ vertical: true }}
+            seedColor={accent}
+            style={{ width: "100%" }}
+          >
             <Button
               variant="filled"
-              label="Choose makers"
               modifiers={largeButton}
               disabled={!isProfileLoaded}
               onPress={() =>
@@ -220,7 +238,16 @@ export default function CartScreen() {
                       params: { next: "choose" },
                     })
               }
-            />
+            >
+              <Text
+                style={{ width: "100%" }}
+                modifiers={
+                  Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+                }
+              >
+                Choose makers
+              </Text>
+            </Button>
           </Host>
         </View>
       </View>

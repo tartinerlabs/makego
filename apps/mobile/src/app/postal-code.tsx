@@ -139,11 +139,7 @@ function PostalCodeForm({
       >
         <View className="gap-2">
           <Typography.Heading type="h2" accessibilityRole="header">
-            Where will you{" "}
-            <Typography.Heading type="h2" className="text-link">
-              collect
-            </Typography.Heading>
-            ?
+            Where will you collect?
           </Typography.Heading>
           <Typography.Paragraph color="muted">
             Makers are people near you with a 3D printer. We sort them by how
@@ -152,7 +148,12 @@ function PostalCodeForm({
         </View>
 
         <View className="gap-2">
-          <Typography type="body-sm" weight="medium" color="muted">
+          <Typography
+            type="body-xs"
+            weight="semibold"
+            color="muted"
+            className="uppercase tracking-wider"
+          >
             Postal code
           </Typography>
           <View className="flex-row items-center gap-2">

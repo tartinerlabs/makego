@@ -1,15 +1,11 @@
 import { Button, Host, Text } from "@expo/ui";
-import {
-  contentShape,
-  controlSize,
-  frame,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
+import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { useGoogleLogin } from "@mobile/lib/login";
 import brand from "@repo/brand";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { openBrowserAsync } from "expo-web-browser";
-import { Typography, useThemeColor } from "heroui-native";
+import { PressableFeedback, Typography, useThemeColor } from "heroui-native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,7 +17,7 @@ export default function LoginScreen() {
   const isCart = reason === "cart";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const [accent, link] = useThemeColor(["accent", "link"]);
+  const [accent, foreground] = useThemeColor(["accent", "foreground"]);
   // Close only if this sheet is still showing: the screen that opened it may
   // already have moved on once the session appeared.
   const [isPending, login] = useGoogleLogin(() => {
@@ -30,26 +26,34 @@ export default function LoginScreen() {
 
   return (
     <View
-      className="gap-4 bg-background px-4 pt-6"
+      className="gap-4 bg-background px-4 pt-4"
       style={{ paddingBottom: insets.bottom + 8 }}
     >
-      <View className="gap-2 px-2">
-        <Typography.Heading type="h3" accessibilityRole="header">
-          {isCart ? "Log in to send " : "Log in to "}
-          <Typography.Heading type="h3" className="text-link">
-            {isCart ? "requests" : brand.name}
+      <View className="flex-row items-start gap-3">
+        <View className="flex-1 gap-1.5">
+          <Typography.Heading type="h3" accessibilityRole="header">
+            {isCart ? "Log in to send requests" : `Log in to ${brand.name}`}
           </Typography.Heading>
-        </Typography.Heading>
-        <Typography color="muted">
-          {isCart
-            ? "Your saved models come with you. New here? This creates your account."
-            : "Log in to order prints. Your saved models come with you."}
-        </Typography>
-        {isCart ? (
-          <Typography color="muted">
-            Makers see your first name only after they accept.
+          <Typography type="body-sm" color="muted">
+            {isCart
+              ? "Your saved models come with you. Makers see your first name only after they accept."
+              : "Log in to order prints. Your saved models come with you."}
           </Typography>
-        ) : null}
+        </View>
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={() => router.back()}
+          className="size-11 items-center justify-center rounded-full bg-surface-secondary"
+        >
+          <SymbolView
+            name={{ ios: "xmark", android: "close" }}
+            size={16}
+            weight="semibold"
+            tintColor={foreground}
+            accessible={false}
+          />
+        </PressableFeedback>
       </View>
 
       <Host
@@ -69,13 +73,13 @@ export default function LoginScreen() {
               Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
             }
           >
-            {isPending ? "Logging in…" : "Log in with Google"}
+            {isPending ? "Logging in…" : "Continue with Google"}
           </Text>
         </Button>
       </Host>
 
       <Typography color="muted" className="px-2 text-center text-sm">
-        By logging in you agree to the{" "}
+        By continuing you agree to the{" "}
         <Typography
           className="text-sm text-link"
           accessibilityRole="link"
@@ -93,26 +97,6 @@ export default function LoginScreen() {
         </Typography>
         .
       </Typography>
-
-      <View className="items-center">
-        <Host matchContents seedColor={link}>
-          <Button variant="text" onPress={() => router.back()}>
-            <Text
-              textStyle={{ color: link, fontWeight: "600" }}
-              modifiers={
-                Platform.OS === "ios"
-                  ? [
-                      frame({ minHeight: 44, minWidth: 88 }),
-                      contentShape(shapes.rectangle()),
-                    ]
-                  : []
-              }
-            >
-              Not now
-            </Text>
-          </Button>
-        </Host>
-      </View>
     </View>
   );
 }

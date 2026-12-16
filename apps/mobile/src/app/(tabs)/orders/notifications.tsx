@@ -45,14 +45,6 @@ function when(iso: string, now: number) {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
-const iconFor = {
-  accepted: { ios: "checkmark.circle", android: "check_circle" },
-  photo: { ios: "photo", android: "photo" },
-  ready: { ios: "shippingbox", android: "inventory_2" },
-  expired: { ios: "clock", android: "schedule" },
-  released: { ios: "arrow.uturn.left.circle", android: "undo" },
-} as const;
-
 /** The customer's in-app notifications, from their orders. */
 export default function NotificationsScreen() {
   const trpc = useTRPC();
@@ -147,13 +139,15 @@ export default function NotificationsScreen() {
   const section = (title: string, group: typeof items) =>
     group.length > 0 ? (
       <View className="gap-2">
-        <Typography.Heading
-          type="h5"
+        <Typography
+          type="body-sm"
+          weight="semibold"
+          color="muted"
           accessibilityRole="header"
           className="mx-1"
         >
           {title}
-        </Typography.Heading>
+        </Typography>
         <ListGroup accessibilityLabel={`${title} notifications`}>
           {group.map((item, index) => {
             const time = when(item.at, now);
@@ -172,28 +166,25 @@ export default function NotificationsScreen() {
                     .join(", ")}
                   onPress={() => open(item)}
                 >
-                  <ListGroup.ItemPrefix>
-                    <SymbolView
-                      name={iconFor[item.kind]}
-                      size={22}
-                      tintColor={item.read ? muted : accent}
+                  <ListGroup.ItemPrefix className="self-start pt-2">
+                    <View
+                      className={`size-2 rounded-full ${item.read ? "bg-transparent" : "bg-link"}`}
                     />
                   </ListGroup.ItemPrefix>
                   <ListGroup.ItemContent className="gap-0.5">
-                    <ListGroup.ItemDescription className="font-mono">
+                    <ListGroup.ItemDescription className="font-mono text-xs">
                       {item.code}
                     </ListGroup.ItemDescription>
-                    <ListGroup.ItemTitle>{item.text}</ListGroup.ItemTitle>
+                    <ListGroup.ItemTitle
+                      className={item.read ? "font-normal" : "font-semibold"}
+                    >
+                      {item.text}
+                    </ListGroup.ItemTitle>
                   </ListGroup.ItemContent>
-                  <ListGroup.ItemSuffix>
-                    <View className="items-end gap-1">
-                      <Typography type="body-sm" color="muted">
-                        {time}
-                      </Typography>
-                      {item.read ? null : (
-                        <View className="size-2 rounded-full bg-accent" />
-                      )}
-                    </View>
+                  <ListGroup.ItemSuffix className="self-start pt-0.5">
+                    <Typography type="body-xs" color="muted">
+                      {time}
+                    </Typography>
                   </ListGroup.ItemSuffix>
                 </ListGroup.Item>
               </Fragment>

@@ -361,7 +361,9 @@ export default function OrderChatScreen() {
                   accessibilityLabel={bubbleLabel}
                 >
                   {m.photo ? (
-                    <View className="h-40 w-56 overflow-hidden rounded-3xl bg-surface-secondary">
+                    <View
+                      className={`size-56 overflow-hidden rounded-3xl bg-surface-secondary ${mine ? "rounded-br-md" : "rounded-bl-md"}`}
+                    >
                       <Image
                         source={m.photo}
                         contentFit="cover"
@@ -373,7 +375,7 @@ export default function OrderChatScreen() {
                   ) : null}
                   {m.text ? (
                     <View
-                      className={`rounded-3xl px-3.5 py-2.5 ${mine ? "bg-accent" : "border border-border bg-surface"}`}
+                      className={`rounded-3xl px-3.5 py-2.5 ${mine ? "rounded-br-md bg-accent" : "rounded-bl-md border border-border bg-surface"}`}
                     >
                       <Typography.Paragraph
                         className={mine ? "text-accent-foreground" : undefined}
@@ -394,7 +396,7 @@ export default function OrderChatScreen() {
         </ScrollView>
 
         <View
-          className="border-t border-border bg-surface px-3 pt-2"
+          className="border-t border-border bg-background px-3 pt-2"
           style={{ paddingBottom: (keyboardShown ? 0 : insets.bottom) + 8 }}
         >
           {photoKey ? (
@@ -426,28 +428,37 @@ export default function OrderChatScreen() {
             </View>
           ) : null}
           <View className="w-full max-w-2xl self-center flex-row items-center gap-2">
-            <Host matchContents seedColor={accent}>
-              {Platform.OS === "ios" ? (
-                <Button
-                  variant="text"
-                  onPress={addPhoto}
-                  modifiers={[
-                    controlSize("large"),
-                    accessibilityLabel(
-                      photoKey ? "Change photo" : "Add a photo",
-                    ),
-                  ]}
-                >
-                  <Icon name="photo" />
-                </Button>
-              ) : (
-                <Button
-                  variant="text"
-                  label={photoKey ? "Change photo" : "Add a photo"}
-                  onPress={addPhoto}
-                />
-              )}
-            </Host>
+            {/* A round grey photo button on iOS, as on the board. */}
+            <View
+              className={
+                Platform.OS === "ios"
+                  ? "size-11 items-center justify-center rounded-full bg-default"
+                  : undefined
+              }
+            >
+              <Host matchContents seedColor={accent}>
+                {Platform.OS === "ios" ? (
+                  <Button
+                    variant="text"
+                    onPress={addPhoto}
+                    modifiers={[
+                      controlSize("large"),
+                      accessibilityLabel(
+                        photoKey ? "Change photo" : "Add a photo",
+                      ),
+                    ]}
+                  >
+                    <Icon name="photo" />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="text"
+                    label={photoKey ? "Change photo" : "Add a photo"}
+                    onPress={addPhoto}
+                  />
+                )}
+              </Host>
+            </View>
             <Host
               matchContents={{ vertical: true }}
               seedColor={accent}

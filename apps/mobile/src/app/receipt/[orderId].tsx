@@ -7,14 +7,27 @@ import { ScrollView, View } from "react-native";
 const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
   return (
     <ListGroup.Item>
       <ListGroup.ItemContent>
-        <ListGroup.ItemDescription>{label}</ListGroup.ItemDescription>
+        <ListGroup.ItemTitle>{label}</ListGroup.ItemTitle>
       </ListGroup.ItemContent>
       <ListGroup.ItemSuffix>
-        <Typography className="tabular-nums">{value}</Typography>
+        <Typography
+          color="muted"
+          className={mono ? "font-mono" : "tabular-nums"}
+        >
+          {value}
+        </Typography>
       </ListGroup.ItemSuffix>
     </ListGroup.Item>
   );
@@ -43,7 +56,7 @@ export default function ReceiptScreen() {
       className="bg-background"
       contentContainerClassName="w-full max-w-2xl self-center p-4 gap-6"
     >
-      <View className="items-center gap-1 pt-2">
+      <View className="gap-1 px-1 pt-2">
         <Typography
           type="h1"
           weight="bold"
@@ -52,12 +65,12 @@ export default function ReceiptScreen() {
         >
           {payment.total}
         </Typography>
-        <Typography type="body-sm" color="muted" className="text-center">
+        <Typography type="body-sm" color="muted">
           Paid with {payment.method} on {payment.at}
         </Typography>
       </View>
 
-      <ListGroup accessibilityLabel="What you ordered">
+      <ListGroup accessibilityLabel="What you paid for">
         {order.lines.map((line, index) => (
           <Fragment key={`${line.name}-${line.material}-${line.colour}`}>
             {index > 0 ? <Separator className="mx-4" /> : null}
@@ -71,36 +84,25 @@ export default function ReceiptScreen() {
             </ListGroup.Item>
           </Fragment>
         ))}
-      </ListGroup>
-
-      <ListGroup accessibilityLabel="Price">
         {order.price ? (
-          <Row label="Maker’s price" value={order.price.total} />
+          <>
+            <Separator className="mx-4" />
+            <Row
+              label={
+                order.owner
+                  ? `${order.owner.name.replace(/\s+\S\.$/, "")}’s price`
+                  : "Maker’s price"
+              }
+              value={order.price.total}
+            />
+          </>
         ) : null}
         <Separator className="mx-4" />
         <Row label="Service fee" value={order.serviceFee} />
-        <Separator className="mx-4" />
-        <ListGroup.Item>
-          <ListGroup.ItemContent>
-            <ListGroup.ItemTitle>Total</ListGroup.ItemTitle>
-          </ListGroup.ItemContent>
-          <ListGroup.ItemSuffix>
-            <Typography weight="semibold" className="tabular-nums">
-              {payment.total}
-            </Typography>
-          </ListGroup.ItemSuffix>
-        </ListGroup.Item>
       </ListGroup>
 
       <ListGroup accessibilityLabel="Details">
-        <ListGroup.Item>
-          <ListGroup.ItemContent>
-            <ListGroup.ItemDescription>Order</ListGroup.ItemDescription>
-          </ListGroup.ItemContent>
-          <ListGroup.ItemSuffix>
-            <Typography className="font-mono">{order.code}</Typography>
-          </ListGroup.ItemSuffix>
-        </ListGroup.Item>
+        <Row label="Order" value={order.code} mono />
         {order.owner ? (
           <>
             <Separator className="mx-4" />
@@ -111,18 +113,7 @@ export default function ReceiptScreen() {
           </>
         ) : null}
         <Separator className="mx-4" />
-        <ListGroup.Item>
-          <ListGroup.ItemContent>
-            <ListGroup.ItemDescription>
-              Receipt number
-            </ListGroup.ItemDescription>
-          </ListGroup.ItemContent>
-          <ListGroup.ItemSuffix>
-            <Typography className="font-mono">
-              {payment.receiptNumber}
-            </Typography>
-          </ListGroup.ItemSuffix>
-        </ListGroup.Item>
+        <Row label="Receipt number" value={payment.receiptNumber} mono />
       </ListGroup>
     </ScrollView>
   );

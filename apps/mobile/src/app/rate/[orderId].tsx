@@ -5,6 +5,7 @@ import {
   frame,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
+import { ModelTile } from "@mobile/components/model-tile";
 import { ratingTags } from "@mobile/data/mock";
 import { useOrders } from "@mobile/data/store";
 import type { RatingTag } from "@mobile/data/types";
@@ -71,7 +72,7 @@ export default function RateScreen() {
     });
 
   const notNow = (
-    <View className="items-center">
+    <View className="items-end">
       <Host matchContents seedColor={link}>
         <Button variant="text" onPress={() => router.back()}>
           <Text
@@ -95,9 +96,10 @@ export default function RateScreen() {
   if (!order || !canRate) {
     return (
       <View
-        className="gap-4 bg-background px-4 pt-6"
+        className="gap-4 bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 8 }}
       >
+        {notNow}
         <View className="gap-2 px-2">
           <Typography.Heading type="h3" accessibilityRole="header">
             {order?.rating ? "Already rated" : "Can’t rate this order"}
@@ -108,29 +110,39 @@ export default function RateScreen() {
               : "You can rate your maker once you’ve collected your prints."}
           </Typography>
         </View>
-        {notNow}
       </View>
     );
   }
 
+  const lead =
+    order.lines.find((line) => order.title.startsWith(line.name)) ??
+    order.lines[0];
+
   return (
     <View
-      className="gap-5 bg-background px-4 pt-6"
+      className="gap-6 bg-background px-4 pt-3"
       style={{ paddingBottom: insets.bottom + 8 }}
     >
-      <View className="gap-1 px-2">
-        <Typography type="body-sm" color="muted">
-          Collected from {ownerFirstName}
-        </Typography>
-        <Typography.Heading type="h3" accessibilityRole="header">
-          {order.title}
-        </Typography.Heading>
+      {notNow}
+
+      <View className="flex-row items-center gap-3 px-2">
+        {lead ? (
+          <ModelTile image={lead.image} hex={lead.hex} size={72} />
+        ) : null}
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Typography type="body-sm" color="muted">
+            Collected from {ownerFirstName}
+          </Typography>
+          <Typography weight="semibold">{order.title}</Typography>
+        </View>
       </View>
 
-      <View className="gap-3 px-2">
-        <Typography weight="semibold">How did it go?</Typography>
+      <View className="gap-4 px-2">
+        <Typography.Heading type="h2" accessibilityRole="header">
+          How did it go?
+        </Typography.Heading>
         <View
-          className="flex-row gap-2"
+          className="flex-row justify-between"
           accessibilityRole="radiogroup"
           accessibilityLabel="Stars"
         >
@@ -142,7 +154,7 @@ export default function RateScreen() {
                 accessibilityRole="radio"
                 accessibilityLabel={`${value} ${value === 1 ? "star" : "stars"}`}
                 accessibilityState={{ checked: value === stars }}
-                hitSlop={4}
+                className="size-[52px] items-center justify-center"
                 onPress={() => setStars(value)}
               >
                 <SymbolView
@@ -151,7 +163,7 @@ export default function RateScreen() {
                       ? { ios: "star.fill", android: "star" }
                       : { ios: "star", android: "star_border" }
                   }
-                  size={36}
+                  size={40}
                   tintColor={filled ? accent : muted}
                 />
               </PressableFeedback>
@@ -185,8 +197,8 @@ export default function RateScreen() {
         />
       </TextField>
 
-      <View className="gap-2">
-        <Typography type="body-sm" color="muted" className="px-2">
+      <View className="gap-3">
+        <Typography type="body-sm" color="muted" align="center">
           Only the Tinkroo team sees this.
         </Typography>
         <Host
@@ -205,7 +217,6 @@ export default function RateScreen() {
             </Text>
           </Button>
         </Host>
-        {notNow}
       </View>
     </View>
   );

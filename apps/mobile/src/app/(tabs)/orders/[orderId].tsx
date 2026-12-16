@@ -28,6 +28,7 @@ import {
   ScrollView,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Steps: Requested, Accepted, Paid, Printing, Ready, Collected.
 const currentStep: Record<OrderStatus, number> = {
@@ -59,7 +60,9 @@ export default function OrderDetailScreen() {
   const accent = useThemeColor("accent");
   const mutedColor = useThemeColor("muted");
   const linkColor = useThemeColor("link");
+  const successColor = useThemeColor("success");
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     orders,
     isPending,
@@ -257,13 +260,101 @@ export default function OrderDetailScreen() {
         }),
       );
 
-  return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      className="bg-background"
-      contentContainerClassName="w-full max-w-2xl self-center p-4 gap-4"
+  // Accepted with a price, not paid yet (PriceQuote board).
+  const awaiting = order.awaitingPayment && !!order.price;
+  // Paid or accepted, until it's ready (NewPaid board). The pickup code shows at ready.
+  const inProgress =
+    !awaiting &&
+    !!owner &&
+    (order.status === "accepted" || order.status === "printing");
+  // The order's own header with its title and summary, for the other statuses.
+  const plainHeader = !awaiting && !inProgress && !(ready && owner);
+
+  const progress = collected ? null : (
+    <View className="gap-2">
+      <Typography.Heading type="h5" accessibilityRole="header" className="px-1">
+        Progress
+      </Typography.Heading>
+      <Timeline size="sm" density="compact">
+        {order.timeline.map((item, index) => {
+          const done = index < step;
+          const current = index === step;
+          const expects =
+            !item.date && item.label === "Ready to collect" && order.readyBy
+              ? `${ownerFirstName} expects ${order.readyBy}`
+              : undefined;
+          return (
+            <Timeline.Item
+              key={item.label}
+              status={done ? "success" : current ? "current" : "muted"}
+            >
+              <Timeline.Rail />
+              <Timeline.Content accessibilityState={{ selected: current }}>
+                <Timeline.Title
+                  className={done || current ? undefined : "text-muted"}
+                >
+                  {item.label}
+                </Timeline.Title>
+                {item.date || expects ? (
+                  <Timeline.Description>
+                    {item.date ?? expects}
+                  </Timeline.Description>
+                ) : null}
+              </Timeline.Content>
+            </Timeline.Item>
+          );
+        })}
+      </Timeline>
+    </View>
+  );
+
+  const footer = awaiting ? (
+    <View className="gap-1">
+      <Host
+        matchContents={{ vertical: true }}
+        seedColor={accent}
+        style={{ width: "100%" }}
+      >
+        <Button variant="filled" onPress={openPay} modifiers={large}>
+          <Text style={{ width: "100%" }} modifiers={fullWidth}>
+            {`Pay ${order.total}`}
+          </Text>
+        </Button>
+      </Host>
+      <Host
+        matchContents={{ vertical: true }}
+        seedColor={linkColor}
+        style={{ width: "100%" }}
+      >
+        <Button variant="text" onPress={confirmDecline}>
+          <Text style={{ width: "100%" }} modifiers={fullWidth}>
+            Decline and choose another maker
+          </Text>
+        </Button>
+      </Host>
+    </View>
+  ) : hasPickup && ready ? (
+    <Host
+      matchContents={{ vertical: true }}
+      seedColor={accent}
+      style={{ width: "100%" }}
     >
-      <Stack.Screen options={{ title: order.title }} />
+      <Button variant="filled" onPress={collect} modifiers={large}>
+        <Text style={{ width: "100%" }} modifiers={fullWidth}>
+          I’ve collected everything
+        </Text>
+      </Button>
+    </Host>
+  ) : null;
+
+  return (
+    <View className="flex-1 bg-background">
+      <Stack.Screen
+        options={{
+          title: order.code,
+          headerTitleStyle: { fontFamily: "GeistMono_400Regular" },
+        }}
+      />
       {cancellable.includes(order.status) ? (
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
@@ -277,708 +368,781 @@ export default function OrderDetailScreen() {
           </Stack.Toolbar.Menu>
         </Stack.Toolbar>
       ) : null}
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="flex-1"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 gap-4"
+      >
+        {plainHeader ? (
+          <View className="items-start gap-2">
+            <StatusChip
+              status={order.status}
+              awaitingPayment={order.awaitingPayment}
+            />
+            <Typography.Heading type="h3" accessibilityRole="header">
+              {order.title}
+            </Typography.Heading>
+            <Typography.Paragraph color="muted">
+              {models} {plural(models, "model")} · {pieces}{" "}
+              {plural(pieces, "piece")} · {materials}
+            </Typography.Paragraph>
+          </View>
+        ) : null}
 
-      <View className="items-start gap-2">
-        <StatusChip
-          status={order.status}
-          awaitingPayment={order.awaitingPayment}
-        />
-        <Typography.Heading type="h3" accessibilityRole="header">
-          {order.title}
-        </Typography.Heading>
-        <Typography.Paragraph color="muted">
-          {models} {plural(models, "model")} · {pieces}{" "}
-          {plural(pieces, "piece")} · {materials}
-        </Typography.Paragraph>
-      </View>
-
-      {ready && owner && order.pickup ? (
-        <Card>
-          <Card.Body className="gap-3">
-            <View className="gap-1">
-              <Card.Title>Your prints are ready in {owner.area}</Card.Title>
-              <Card.Description>
-                {ownerFirstName} has them waiting for you.
-              </Card.Description>
-            </View>
-            <Surface
-              variant="secondary"
-              className="flex-row items-center justify-between gap-3"
-            >
-              <Typography type="body-sm" color="muted" className="flex-1">
-                Show this pickup code
-              </Typography>
+        {awaiting ? (
+          <View className="gap-1.5">
+            <View className="flex-row items-center gap-1.5">
+              <View className="size-2 rounded-full bg-link" />
               <Typography
-                type="h2"
-                className="font-mono tracking-widest"
-                accessibilityLabel={pickupCodeLabel}
+                type="body-sm"
+                weight="semibold"
+                className="text-link"
               >
-                {order.pickup.collectionCode}
+                Waiting for your payment
               </Typography>
-            </Surface>
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {order.status === "requested" && order.candidates ? (
-        <Card>
-          <Card.Body className="gap-4">
-            <View className="gap-1">
-              <Card.Title>
-                Request sent to {order.candidates.length}{" "}
-                {round > 1 ? "new " : ""}
-                {plural(order.candidates.length, "maker")}
-              </Card.Title>
-              <Card.Description>
-                Sent {order.sentAt}
-                {round > 1
-                  ? order.releasedBy
-                    ? `, after ${order.releasedBy} released it`
-                    : ", after no one accepted your first request"
-                  : ""}
-                . {order.candidates.length === 1 ? "They" : "Each of them"} can
-                print {allModels} {plural(models, "model")}.
-                {order.candidates.length === 1
-                  ? ""
-                  : " The first to accept prints the whole order."}
-              </Card.Description>
             </View>
+            <Typography.Heading type="h2" accessibilityRole="header">
+              {order.readyBy
+                ? `${ownerFirstName} can have it ready by ${order.readyBy}`
+                : `${ownerFirstName} accepted your order`}
+            </Typography.Heading>
+          </View>
+        ) : null}
 
-            <View className="gap-2">
-              <View className="flex-row items-center justify-between">
-                <Typography weight="medium">
-                  Expires in {order.expiresIn}
+        {inProgress ? (
+          <View className="gap-1.5">
+            {order.payment ? (
+              <View className="flex-row items-center gap-1.5">
+                <SymbolView
+                  name="checkmark.circle.fill"
+                  size={16}
+                  tintColor={successColor}
+                />
+                <Typography
+                  type="body-sm"
+                  weight="semibold"
+                  className="text-success"
+                >
+                  Paid {order.payment.total}
                 </Typography>
-                <Typography color="muted">{order.expiresAt}</Typography>
               </View>
-              <ProgressBar
-                value={hoursLeft}
-                maxValue={REQUEST_WINDOW_HOURS}
-                size="sm"
-                accessibilityLabel={`Time left on this request: ${hoursLeft} hours`}
-              >
-                <ProgressBar.Track>
-                  <ProgressBar.Fill />
-                </ProgressBar.Track>
-              </ProgressBar>
-            </View>
+            ) : (
+              <View className="items-start">
+                <StatusChip status={order.status} />
+              </View>
+            )}
+            <Typography.Heading type="h2" accessibilityRole="header">
+              {order.status === "printing"
+                ? `${ownerFirstName} is printing your order`
+                : order.payment
+                  ? `${ownerFirstName} starts printing next`
+                  : `${ownerFirstName} accepted your order`}
+            </Typography.Heading>
+            <Typography.Paragraph type="body-sm" color="muted">
+              We’ll tell you when it’s ready to collect. Your pickup code shows
+              up then.
+            </Typography.Paragraph>
+          </View>
+        ) : null}
 
-            <ListGroup
-              variant="secondary"
-              accessibilityLabel="Makers you asked"
+        {ready && owner ? (
+          <View className="gap-1 rounded-3xl bg-success-soft p-5">
+            <View className="flex-row items-center gap-1.5">
+              <View className="size-2 rounded-full bg-success" />
+              <Typography
+                type="body-sm"
+                weight="semibold"
+                className="text-success-soft-foreground"
+              >
+                Ready to collect
+              </Typography>
+            </View>
+            <Typography.Heading type="h2" accessibilityRole="header">
+              Your prints are ready in {owner.area}
+            </Typography.Heading>
+            {order.pickup?.window ? (
+              <Typography
+                type="body-sm"
+                className="text-success-soft-foreground"
+              >
+                {ownerFirstName} will be home {order.pickup.window}
+              </Typography>
+            ) : null}
+            {order.pickup?.collectionCode ? (
+              <View className="mt-3 flex-row items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5">
+                <Typography type="body-sm" color="muted" className="flex-1">
+                  Show this pickup code
+                </Typography>
+                <Typography
+                  type="h2"
+                  className="font-mono tracking-widest"
+                  accessibilityLabel={pickupCodeLabel}
+                >
+                  {order.pickup.collectionCode}
+                </Typography>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {order.status === "requested" && order.candidates ? (
+          <Card>
+            <Card.Body className="gap-4">
+              <View className="gap-1">
+                <Card.Title>
+                  Request sent to {order.candidates.length}{" "}
+                  {round > 1 ? "new " : ""}
+                  {plural(order.candidates.length, "maker")}
+                </Card.Title>
+                <Card.Description>
+                  Sent {order.sentAt}
+                  {round > 1
+                    ? order.releasedBy
+                      ? `, after ${order.releasedBy} released it`
+                      : ", after no one accepted your first request"
+                    : ""}
+                  . {order.candidates.length === 1 ? "They" : "Each of them"}{" "}
+                  can print {allModels} {plural(models, "model")}.
+                  {order.candidates.length === 1
+                    ? ""
+                    : " The first to accept prints the whole order."}
+                </Card.Description>
+              </View>
+
+              <View className="gap-2">
+                <View className="flex-row items-center justify-between">
+                  <Typography weight="medium">
+                    Expires in {order.expiresIn}
+                  </Typography>
+                  <Typography color="muted">{order.expiresAt}</Typography>
+                </View>
+                <ProgressBar
+                  value={hoursLeft}
+                  maxValue={REQUEST_WINDOW_HOURS}
+                  size="sm"
+                  accessibilityLabel={`Time left on this request: ${hoursLeft} hours`}
+                >
+                  <ProgressBar.Track>
+                    <ProgressBar.Fill />
+                  </ProgressBar.Track>
+                </ProgressBar>
+              </View>
+
+              <ListGroup
+                variant="secondary"
+                accessibilityLabel="Makers you asked"
+              >
+                {order.candidates.map((candidate, index) => {
+                  const candidateOwner = candidate.owner;
+                  const declined = candidate.state === "declined";
+                  return (
+                    <Fragment key={candidateOwner.id}>
+                      {index > 0 ? <Separator className="mx-4" /> : null}
+                      <ListGroup.Item>
+                        <ListGroup.ItemPrefix>
+                          <Avatar size="sm" alt={candidateOwner.name}>
+                            <Avatar.Fallback>
+                              {candidateOwner.initials}
+                            </Avatar.Fallback>
+                          </Avatar>
+                        </ListGroup.ItemPrefix>
+                        <ListGroup.ItemContent>
+                          <ListGroup.ItemTitle>
+                            {candidateOwner.name}
+                          </ListGroup.ItemTitle>
+                          <ListGroup.ItemDescription>
+                            {candidateOwner.area} · {candidateOwner.distance}
+                          </ListGroup.ItemDescription>
+                          {candidate.note ? (
+                            <ListGroup.ItemDescription>
+                              “{candidate.note}”
+                            </ListGroup.ItemDescription>
+                          ) : null}
+                        </ListGroup.ItemContent>
+                        <ListGroup.ItemSuffix>
+                          <Chip
+                            size="sm"
+                            variant={declined ? "tertiary" : "soft"}
+                            color={declined ? "danger" : "default"}
+                          >
+                            <Chip.Label>
+                              {declined ? "Declined" : "Waiting"}
+                            </Chip.Label>
+                          </Chip>
+                        </ListGroup.ItemSuffix>
+                      </ListGroup.Item>
+                    </Fragment>
+                  );
+                })}
+              </ListGroup>
+
+              <Typography.Paragraph type="body-sm" color="muted">
+                If no one accepts by then, you can choose up to {maxOwners}{" "}
+                other makers.
+              </Typography.Paragraph>
+            </Card.Body>
+          </Card>
+        ) : null}
+
+        {order.status === "expired" ? (
+          <Card>
+            <Card.Body className="gap-4">
+              <View className="gap-1">
+                <Card.Title>No one accepted in 24 h</Card.Title>
+                <Card.Description>
+                  Your request to {askedList} ended on {order.expiredAt}. Your
+                  cart of {models} {plural(models, "model")} and their options
+                  are saved. Choose makers again to send it out.
+                </Card.Description>
+              </View>
+              <Host
+                matchContents={{ vertical: true }}
+                seedColor={accent}
+                style={{ width: "100%" }}
+              >
+                <Button
+                  variant="filled"
+                  onPress={chooseOwnersAgain}
+                  modifiers={large}
+                >
+                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                    Choose makers again
+                  </Text>
+                </Button>
+              </Host>
+            </Card.Body>
+          </Card>
+        ) : null}
+
+        {order.status === "released" && order.releasedBy ? (
+          <Card>
+            <Card.Body className="gap-4">
+              <View className="gap-1">
+                <Card.Title>{order.releasedBy} released your order</Card.Title>
+                <Card.Description>
+                  {order.releasedBy} couldn’t finish it and released the whole
+                  order on {order.releasedAt}. Your files and options haven’t
+                  changed. Choose up to {maxOwners} new makers who can print{" "}
+                  {allModels} {plural(models, "model")}.
+                </Card.Description>
+              </View>
+              {order.releaseReason ? (
+                <Surface variant="secondary" className="gap-1">
+                  <Typography type="body-sm" color="muted">
+                    {order.releasedBy}’s reason
+                  </Typography>
+                  <Typography>“{order.releaseReason}”</Typography>
+                </Surface>
+              ) : null}
+              <Typography.Paragraph type="body-sm" color="muted">
+                {order.releasedBy} won’t be in your list for this order.
+              </Typography.Paragraph>
+              <Host
+                matchContents={{ vertical: true }}
+                seedColor={accent}
+                style={{ width: "100%" }}
+              >
+                <Button
+                  variant="filled"
+                  onPress={chooseOwnersAgain}
+                  modifiers={large}
+                >
+                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                    Choose new makers
+                  </Text>
+                </Button>
+              </Host>
+            </Card.Body>
+          </Card>
+        ) : null}
+
+        {awaiting && order.price ? (
+          <>
+            <Card accessibilityLabel="Price">
+              <Card.Body>
+                {order.lines.map((line, index) => (
+                  <Fragment
+                    key={`${line.name}-${line.material}-${line.colour}`}
+                  >
+                    {index > 0 ? <Separator /> : null}
+                    <View
+                      className="flex-row items-center gap-2.5 py-2"
+                      accessible
+                      accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, ${line.qty} ${plural(line.qty, "piece")}`}
+                    >
+                      <View
+                        className="size-2.5 rounded-full border border-border"
+                        style={{ backgroundColor: line.hex }}
+                      />
+                      <View className="min-w-0 flex-1">
+                        <Typography>{line.name}</Typography>
+                        <Typography type="body-sm" color="muted">
+                          {line.material}, {line.colour}, {line.qty}{" "}
+                          {plural(line.qty, "piece")}
+                        </Typography>
+                      </View>
+                    </View>
+                  </Fragment>
+                ))}
+                <Separator />
+                <View className="flex-row justify-between gap-3 py-3">
+                  <Typography>{ownerFirstName}’s price</Typography>
+                  <Typography className="tabular-nums">
+                    {order.price.total}
+                  </Typography>
+                </View>
+                {order.price.note ? (
+                  <Surface variant="secondary" className="mb-3 gap-0.5">
+                    <Typography type="body-xs" weight="semibold" color="muted">
+                      Note from {ownerFirstName}
+                    </Typography>
+                    <Typography type="body-sm">{order.price.note}</Typography>
+                  </Surface>
+                ) : null}
+                <Separator />
+                <View className="flex-row justify-between gap-3 py-2.5">
+                  <Typography type="body-sm" color="muted">
+                    Service fee
+                  </Typography>
+                  <Typography
+                    type="body-sm"
+                    color="muted"
+                    className="tabular-nums"
+                  >
+                    {order.serviceFee}
+                  </Typography>
+                </View>
+                <Separator />
+                <View className="flex-row items-baseline justify-between gap-3 pt-3">
+                  <Typography weight="semibold">Total</Typography>
+                  <Typography type="h2" weight="bold" className="tabular-nums">
+                    {order.total}
+                  </Typography>
+                </View>
+              </Card.Body>
+            </Card>
+            <View className="flex-row gap-2.5 px-1">
+              <SymbolView
+                name="checkmark.shield"
+                size={18}
+                tintColor={mutedColor}
+              />
+              <Typography type="body-sm" color="muted" className="flex-1">
+                Full refund if {ownerFirstName} can’t finish.
+                {order.payBy
+                  ? ` Pay by ${order.payBy} to keep this date; after that the request goes back to you.`
+                  : ""}
+              </Typography>
+            </View>
+          </>
+        ) : null}
+
+        {inProgress ? progress : null}
+
+        {inProgress && owner ? (
+          <ListGroup accessibilityLabel="Your maker">
+            <ListGroup.Item
+              accessibilityRole="button"
+              accessibilityLabel={
+                order.unread
+                  ? `Message ${ownerFirstName}, ${order.unread} unread`
+                  : `Message ${ownerFirstName}`
+              }
+              onPress={openChat}
             >
-              {order.candidates.map((candidate, index) => {
-                const candidateOwner = candidate.owner;
-                const declined = candidate.state === "declined";
-                return (
-                  <Fragment key={candidateOwner.id}>
-                    {index > 0 ? <Separator className="mx-4" /> : null}
-                    <ListGroup.Item>
+              <ListGroup.ItemPrefix>
+                <SymbolView
+                  name="bubble.left"
+                  size={20}
+                  tintColor={mutedColor}
+                />
+              </ListGroup.ItemPrefix>
+              <ListGroup.ItemContent>
+                <ListGroup.ItemTitle>
+                  Message {ownerFirstName}
+                </ListGroup.ItemTitle>
+              </ListGroup.ItemContent>
+              {order.unread ? (
+                <Typography
+                  type="body-sm"
+                  weight="semibold"
+                  className="text-link"
+                >
+                  {order.unread} new
+                </Typography>
+              ) : null}
+              <ListGroup.ItemSuffix />
+            </ListGroup.Item>
+            {order.payment ? (
+              <>
+                <Separator className="mx-4" />
+                <ListGroup.Item
+                  accessibilityRole="button"
+                  accessibilityLabel={`Receipt, paid ${order.payment.total} with ${order.payment.method}`}
+                  onPress={openReceipt}
+                >
+                  <ListGroup.ItemPrefix>
+                    <SymbolView
+                      name="doc.text"
+                      size={20}
+                      tintColor={mutedColor}
+                    />
+                  </ListGroup.ItemPrefix>
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemTitle>Receipt</ListGroup.ItemTitle>
+                  </ListGroup.ItemContent>
+                  <ListGroup.ItemSuffix />
+                </ListGroup.Item>
+              </>
+            ) : null}
+          </ListGroup>
+        ) : null}
+
+        {collected && owner ? (
+          <Card>
+            <Card.Body className="gap-4">
+              <Typography.Paragraph>
+                You picked up {allModels} {plural(models, "model")} ({pieces}{" "}
+                {plural(pieces, "piece")}) from {ownerFirstName} on{" "}
+                {order.collectedAt}.
+              </Typography.Paragraph>
+              <Typography.Paragraph type="body-sm" color="muted">
+                {ownerFirstName}’s postal code is hidden again.{" "}
+                {chatDeleted
+                  ? `Your chat was deleted on ${order.chat?.deletedOn}.`
+                  : `Your chat and its photos are deleted on ${order.chat?.deletesOn}.`}
+              </Typography.Paragraph>
+              {order.chat && !chatDeleted ? (
+                <Host
+                  matchContents={{ vertical: true }}
+                  seedColor={accent}
+                  style={{ width: "100%" }}
+                >
+                  <Button variant="outlined" onPress={openChat}>
+                    <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                      Open chat
+                    </Text>
+                  </Button>
+                </Host>
+              ) : null}
+            </Card.Body>
+          </Card>
+        ) : null}
+
+        {owner && !collected && !awaiting && !inProgress ? (
+          <ListGroup accessibilityLabel="Your maker and where to collect">
+            <ListGroup.Item>
+              <ListGroup.ItemPrefix>
+                <Avatar alt={owner.name}>
+                  <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
+                </Avatar>
+              </ListGroup.ItemPrefix>
+              <ListGroup.ItemContent>
+                <ListGroup.ItemTitle>{owner.name}</ListGroup.ItemTitle>
+                <ListGroup.ItemDescription>
+                  {owner.area}
+                </ListGroup.ItemDescription>
+              </ListGroup.ItemContent>
+              {hasPickup ? (
+                <Host
+                  matchContents
+                  seedColor={accent}
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    order.unread
+                      ? `Message ${ownerFirstName}, ${order.unread} unread`
+                      : `Message ${ownerFirstName}`
+                  }
+                >
+                  <Button
+                    variant="outlined"
+                    label={
+                      order.unread ? `Message · ${order.unread}` : "Message"
+                    }
+                    onPress={openChat}
+                  />
+                </Host>
+              ) : null}
+            </ListGroup.Item>
+
+            {hasPickup && order.pickup ? (
+              <>
+                <Separator className="mx-4" />
+                <ListGroup.Item
+                  accessibilityRole="link"
+                  accessibilityLabel={`Open ${mapsQuery} in Maps`}
+                  onPress={openMaps}
+                >
+                  <ListGroup.ItemPrefix>
+                    <SymbolView
+                      name="mappin.and.ellipse"
+                      size={20}
+                      tintColor={mutedColor}
+                    />
+                  </ListGroup.ItemPrefix>
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemDescription>
+                      Postal code
+                    </ListGroup.ItemDescription>
+                    <ListGroup.ItemTitle className="tabular-nums">
+                      {mapsQuery}
+                    </ListGroup.ItemTitle>
+                  </ListGroup.ItemContent>
+                  <ListGroup.ItemSuffix>
+                    <View className="flex-row items-center gap-0.5">
+                      <Typography weight="medium" className="text-link">
+                        Open in Maps
+                      </Typography>
+                      <SymbolView
+                        name="arrow.up.right"
+                        size={14}
+                        tintColor={linkColor}
+                      />
+                    </View>
+                  </ListGroup.ItemSuffix>
+                </ListGroup.Item>
+                {ready ? (
+                  <>
+                    <Separator className="mx-4" />
+                    <ListGroup.Item
+                      accessibilityRole="button"
+                      accessibilityLabel={`Change pickup time with ${ownerFirstName}`}
+                      onPress={openReschedule}
+                    >
                       <ListGroup.ItemPrefix>
-                        <Avatar size="sm" alt={candidateOwner.name}>
-                          <Avatar.Fallback>
-                            {candidateOwner.initials}
-                          </Avatar.Fallback>
-                        </Avatar>
+                        <SymbolView
+                          name="calendar"
+                          size={20}
+                          tintColor={mutedColor}
+                        />
                       </ListGroup.ItemPrefix>
                       <ListGroup.ItemContent>
                         <ListGroup.ItemTitle>
-                          {candidateOwner.name}
+                          Change pickup time
                         </ListGroup.ItemTitle>
-                        <ListGroup.ItemDescription>
-                          {candidateOwner.area} · {candidateOwner.distance}
-                        </ListGroup.ItemDescription>
-                        {candidate.note ? (
-                          <ListGroup.ItemDescription>
-                            “{candidate.note}”
-                          </ListGroup.ItemDescription>
-                        ) : null}
                       </ListGroup.ItemContent>
-                      <ListGroup.ItemSuffix>
-                        <Chip
-                          size="sm"
-                          variant={declined ? "tertiary" : "soft"}
-                          color={declined ? "danger" : "default"}
-                        >
-                          <Chip.Label>
-                            {declined ? "Declined" : "Waiting"}
-                          </Chip.Label>
-                        </Chip>
-                      </ListGroup.ItemSuffix>
+                      <ListGroup.ItemSuffix />
                     </ListGroup.Item>
-                  </Fragment>
-                );
-              })}
-            </ListGroup>
-
-            <Typography.Paragraph type="body-sm" color="muted">
-              If no one accepts by then, you can choose up to {maxOwners} other
-              makers.
-            </Typography.Paragraph>
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {order.status === "expired" ? (
-        <Card>
-          <Card.Body className="gap-4">
-            <View className="gap-1">
-              <Card.Title>No one accepted in 24 h</Card.Title>
-              <Card.Description>
-                Your request to {askedList} ended on {order.expiredAt}. Your
-                cart of {models} {plural(models, "model")} and their options are
-                saved. Choose makers again to send it out.
-              </Card.Description>
-            </View>
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ width: "100%" }}
-            >
-              <Button
-                variant="filled"
-                onPress={chooseOwnersAgain}
-                modifiers={large}
-              >
-                <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                  Choose makers again
-                </Text>
-              </Button>
-            </Host>
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {order.status === "released" && order.releasedBy ? (
-        <Card>
-          <Card.Body className="gap-4">
-            <View className="gap-1">
-              <Card.Title>{order.releasedBy} released your order</Card.Title>
-              <Card.Description>
-                {order.releasedBy} couldn’t finish it and released the whole
-                order on {order.releasedAt}. Your files and options haven’t
-                changed. Choose up to {maxOwners} new makers who can print{" "}
-                {allModels} {plural(models, "model")}.
-              </Card.Description>
-            </View>
-            {order.releaseReason ? (
-              <Surface variant="secondary" className="gap-1">
-                <Typography type="body-sm" color="muted">
-                  {order.releasedBy}’s reason
-                </Typography>
-                <Typography>“{order.releaseReason}”</Typography>
-              </Surface>
+                  </>
+                ) : null}
+                {ready && canReport ? (
+                  <>
+                    <Separator className="mx-4" />
+                    <ListGroup.Item
+                      accessibilityRole="button"
+                      onPress={openReport}
+                    >
+                      <ListGroup.ItemPrefix>
+                        <SymbolView
+                          name="exclamationmark.bubble"
+                          size={20}
+                          tintColor={mutedColor}
+                        />
+                      </ListGroup.ItemPrefix>
+                      <ListGroup.ItemContent>
+                        <ListGroup.ItemTitle>
+                          Report a problem
+                        </ListGroup.ItemTitle>
+                      </ListGroup.ItemContent>
+                      <ListGroup.ItemSuffix />
+                    </ListGroup.Item>
+                  </>
+                ) : null}
+                <Separator className="mx-4" />
+                <View className="px-4 py-3">
+                  <Typography.Paragraph type="body-sm" color="muted">
+                    Agree the exact spot and time in chat. {ownerFirstName}{" "}
+                    never sees your address.
+                  </Typography.Paragraph>
+                </View>
+              </>
             ) : null}
-            <Typography.Paragraph type="body-sm" color="muted">
-              {order.releasedBy} won’t be in your list for this order.
-            </Typography.Paragraph>
-            <Host
-              matchContents={{ vertical: true }}
-              seedColor={accent}
-              style={{ width: "100%" }}
-            >
-              <Button
-                variant="filled"
-                onPress={chooseOwnersAgain}
-                modifiers={large}
-              >
-                <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                  Choose new makers
-                </Text>
-              </Button>
-            </Host>
-          </Card.Body>
-        </Card>
-      ) : null}
+          </ListGroup>
+        ) : null}
 
-      {order.awaitingPayment && order.price ? (
-        <Card>
-          <Card.Body className="gap-4">
-            <View className="gap-1">
-              <Card.Title>Check the price and pay</Card.Title>
-              <Card.Description>
-                {order.readyBy
-                  ? `${ownerFirstName} can have it ready by ${order.readyBy}.`
-                  : `${ownerFirstName} accepted your order.`}
-              </Card.Description>
-            </View>
-            <View className="gap-2">
-              <View className="flex-row justify-between gap-3">
-                <Typography>{ownerFirstName}’s price</Typography>
-                <Typography className="tabular-nums">
-                  {order.price.total}
-                </Typography>
-              </View>
-              {order.price.note ? (
-                <Surface variant="secondary" className="gap-1">
-                  <Typography type="body-sm" color="muted">
-                    Note from {ownerFirstName}
-                  </Typography>
-                  <Typography>{order.price.note}</Typography>
-                </Surface>
-              ) : null}
-              <View className="flex-row justify-between gap-3">
-                <Typography color="muted">Service fee</Typography>
-                <Typography color="muted" className="tabular-nums">
-                  {order.serviceFee}
-                </Typography>
-              </View>
-              <Separator />
-              <View className="flex-row justify-between gap-3">
-                <Typography weight="semibold">Total</Typography>
-                <Typography weight="semibold" className="tabular-nums">
-                  {order.total}
-                </Typography>
-              </View>
-            </View>
-            <Typography type="body-sm" color="muted">
-              Full refund if {ownerFirstName} can’t finish.
-              {order.payBy
-                ? ` Pay by ${order.payBy} to keep this date; after that the request goes back to you.`
-                : ""}
-            </Typography>
-            <View className="gap-1">
-              <Host
-                matchContents={{ vertical: true }}
-                seedColor={accent}
-                style={{ width: "100%" }}
-              >
-                <Button variant="filled" onPress={openPay} modifiers={large}>
-                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                    {`Pay ${order.total}`}
-                  </Text>
-                </Button>
-              </Host>
-              <Host
-                matchContents={{ vertical: true }}
-                seedColor={linkColor}
-                style={{ width: "100%" }}
-              >
-                <Button variant="text" onPress={confirmDecline}>
-                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                    Decline and choose another maker
-                  </Text>
-                </Button>
-              </Host>
-            </View>
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {(order.status === "accepted" || order.status === "printing") &&
-      !order.awaitingPayment &&
-      order.pickup ? (
-        <Card>
-          <Card.Body className="gap-3">
-            <View className="gap-1">
-              <Card.Title>
-                {order.status === "printing"
-                  ? `${ownerFirstName} is printing your order`
-                  : order.payment
-                    ? `Paid ${order.payment.total}. ${ownerFirstName} starts printing next`
-                    : `${ownerFirstName} accepted your order`}
-              </Card.Title>
-              <Card.Description>
-                {order.readyBy
-                  ? `${ownerFirstName} can have it ready by ${order.readyBy}. `
-                  : ""}
-                When it’s ready, {ownerFirstName} hands over all {pieces}{" "}
-                {plural(pieces, "piece")} together.
-              </Card.Description>
-            </View>
-            <Surface
-              variant="secondary"
-              className="flex-row items-center justify-between gap-3"
-            >
-              <Typography type="body-sm" color="muted" className="flex-1">
-                Your pickup code
+        {awaiting ? null : (
+          <View className="gap-2">
+            <View className="flex-row items-baseline justify-between px-1">
+              <Typography.Heading type="h5" accessibilityRole="header">
+                {collected ? "What you collected" : "In this order"}
+              </Typography.Heading>
+              <Typography type="body-sm" color="muted">
+                {models} {plural(models, "model")} · {pieces}{" "}
+                {plural(pieces, "piece")}
               </Typography>
-              <Typography
-                type="h2"
-                className="font-mono tracking-widest"
-                accessibilityLabel={pickupCodeLabel}
-              >
-                {order.pickup.collectionCode}
-              </Typography>
-            </Surface>
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {collected && owner ? (
-        <Card>
-          <Card.Body className="gap-4">
-            <Typography.Paragraph>
-              You picked up {allModels} {plural(models, "model")} ({pieces}{" "}
-              {plural(pieces, "piece")}) from {ownerFirstName} on{" "}
-              {order.collectedAt}.
-            </Typography.Paragraph>
-            <Typography.Paragraph type="body-sm" color="muted">
-              {ownerFirstName}’s postal code is hidden again.{" "}
-              {chatDeleted
-                ? `Your chat was deleted on ${order.chat?.deletedOn}.`
-                : `Your chat and its photos are deleted on ${order.chat?.deletesOn}.`}
-            </Typography.Paragraph>
-            {order.chat && !chatDeleted ? (
-              <Host
-                matchContents={{ vertical: true }}
-                seedColor={accent}
-                style={{ width: "100%" }}
-              >
-                <Button variant="outlined" onPress={openChat}>
-                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                    Open chat
-                  </Text>
-                </Button>
-              </Host>
-            ) : null}
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {owner && !collected ? (
-        <ListGroup accessibilityLabel="Your maker and where to collect">
-          <ListGroup.Item>
-            <ListGroup.ItemPrefix>
-              <Avatar alt={owner.name}>
-                <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
-              </Avatar>
-            </ListGroup.ItemPrefix>
-            <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>{owner.name}</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>
-                {owner.area} · {owner.printer}
-              </ListGroup.ItemDescription>
-            </ListGroup.ItemContent>
-            {hasPickup ? (
-              <Host
-                matchContents
-                seedColor={accent}
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={
-                  order.unread
-                    ? `Message ${ownerFirstName}, ${order.unread} unread`
-                    : `Message ${ownerFirstName}`
-                }
-              >
-                <Button
-                  variant="outlined"
-                  label={order.unread ? `Message · ${order.unread}` : "Message"}
-                  onPress={openChat}
-                />
-              </Host>
-            ) : null}
-          </ListGroup.Item>
-
-          {hasPickup && order.pickup ? (
-            <>
-              <Separator className="mx-4" />
-              <ListGroup.Item
-                accessibilityRole="link"
-                accessibilityLabel={`Open ${mapsQuery} in Maps`}
-                onPress={openMaps}
-              >
-                <ListGroup.ItemPrefix>
-                  <SymbolView
-                    name="mappin.and.ellipse"
-                    size={20}
-                    tintColor={mutedColor}
-                  />
-                </ListGroup.ItemPrefix>
-                <ListGroup.ItemContent>
-                  <ListGroup.ItemDescription>
-                    Postal code
-                  </ListGroup.ItemDescription>
-                  <ListGroup.ItemTitle className="tabular-nums">
-                    {mapsQuery}
-                  </ListGroup.ItemTitle>
-                </ListGroup.ItemContent>
-                <ListGroup.ItemSuffix>
-                  <View className="flex-row items-center gap-0.5">
-                    <Typography weight="medium" className="text-link">
-                      Open in Maps
-                    </Typography>
-                    <SymbolView
-                      name="arrow.up.right"
-                      size={14}
-                      tintColor={linkColor}
-                    />
-                  </View>
-                </ListGroup.ItemSuffix>
-              </ListGroup.Item>
-              {order.pickup.window ? (
-                <>
-                  <Separator className="mx-4" />
-                  <ListGroup.Item>
-                    <ListGroup.ItemPrefix>
-                      <SymbolView
-                        name="clock"
-                        size={20}
-                        tintColor={mutedColor}
-                      />
-                    </ListGroup.ItemPrefix>
-                    <ListGroup.ItemContent>
-                      <ListGroup.ItemDescription>
-                        {ownerFirstName} will be home
-                      </ListGroup.ItemDescription>
-                      <ListGroup.ItemTitle>
-                        {order.pickup.window}
-                      </ListGroup.ItemTitle>
-                    </ListGroup.ItemContent>
-                  </ListGroup.Item>
-                </>
-              ) : null}
-              {ready ? (
-                <>
-                  <Separator className="mx-4" />
+            </View>
+            <ListGroup>
+              {order.lines.map((line, index) => (
+                <Fragment key={`${line.name}-${line.material}-${line.colour}`}>
+                  {index > 0 ? <Separator className="mx-4" /> : null}
                   <ListGroup.Item
-                    accessibilityRole="button"
-                    accessibilityLabel={`Change pickup time with ${ownerFirstName}`}
-                    onPress={openReschedule}
+                    accessible
+                    accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, quantity ${line.qty}${line.size ? `, ${line.size}` : ""}`}
                   >
                     <ListGroup.ItemPrefix>
-                      <SymbolView
-                        name="calendar"
-                        size={20}
-                        tintColor={mutedColor}
-                      />
+                      <ModelTile image={line.image} hex={line.hex} size={56} />
                     </ListGroup.ItemPrefix>
                     <ListGroup.ItemContent>
-                      <ListGroup.ItemTitle>
-                        Change pickup time
-                      </ListGroup.ItemTitle>
+                      <ListGroup.ItemTitle>{line.name}</ListGroup.ItemTitle>
+                      <ListGroup.ItemDescription>
+                        {line.material} · {line.colour} · ×{line.qty}
+                      </ListGroup.ItemDescription>
+                      {line.size ? (
+                        <ListGroup.ItemDescription className="font-mono">
+                          {line.size}
+                        </ListGroup.ItemDescription>
+                      ) : null}
                     </ListGroup.ItemContent>
-                    <ListGroup.ItemSuffix />
                   </ListGroup.Item>
-                </>
-              ) : null}
-              <Separator className="mx-4" />
-              <View className="px-4 py-3">
-                <Typography.Paragraph type="body-sm" color="muted">
-                  Agree the exact spot and time in chat. {ownerFirstName} never
-                  sees your address.
-                </Typography.Paragraph>
-              </View>
-            </>
-          ) : null}
-        </ListGroup>
-      ) : null}
-
-      <View className="gap-2">
-        <View className="flex-row items-baseline justify-between px-1">
-          <Typography.Heading type="h5" accessibilityRole="header">
-            {collected ? "What you collected" : "In this order"}
-          </Typography.Heading>
-          <Typography type="body-sm" color="muted">
-            {models} {plural(models, "model")} · {pieces}{" "}
-            {plural(pieces, "piece")}
-          </Typography>
-        </View>
-        <ListGroup>
-          {order.lines.map((line, index) => (
-            <Fragment key={`${line.name}-${line.material}-${line.colour}`}>
-              {index > 0 ? <Separator className="mx-4" /> : null}
-              <ListGroup.Item
-                accessible
-                accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, quantity ${line.qty}${line.size ? `, ${line.size}` : ""}`}
-              >
-                <ListGroup.ItemPrefix>
-                  <ModelTile image={line.image} hex={line.hex} size={56} />
-                </ListGroup.ItemPrefix>
-                <ListGroup.ItemContent>
-                  <ListGroup.ItemTitle>{line.name}</ListGroup.ItemTitle>
-                  <ListGroup.ItemDescription>
-                    {line.material} · {line.colour} · ×{line.qty}
-                  </ListGroup.ItemDescription>
-                  {line.size ? (
-                    <ListGroup.ItemDescription>
-                      {line.size}
-                    </ListGroup.ItemDescription>
-                  ) : null}
-                </ListGroup.ItemContent>
-              </ListGroup.Item>
-            </Fragment>
-          ))}
-        </ListGroup>
-        {order.grams != null && order.minutes != null ? (
-          <View className="flex-row justify-between px-1">
-            <Typography type="body-sm" color="muted">
-              Filament and print time
-            </Typography>
-            <Typography type="body-sm" color="muted">
-              {order.grams} g · {formatMinutes(order.minutes)}
-            </Typography>
-          </View>
-        ) : order.lines.some((line) => line.url) ? (
-          <Typography type="body-sm" color="muted" className="px-1">
-            The maker checks the size and print time from the link.
-          </Typography>
-        ) : null}
-      </View>
-
-      {order.price && !order.awaitingPayment ? (
-        <ListGroup accessibilityLabel="Price">
-          <ListGroup.Item>
-            <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Price</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>
-                {ownerFirstName ? `${ownerFirstName}’s price` : "Maker’s price"}
-              </ListGroup.ItemDescription>
-            </ListGroup.ItemContent>
-            <ListGroup.ItemSuffix>
-              <Typography weight="semibold" className="tabular-nums">
-                {order.price.total}
-              </Typography>
-            </ListGroup.ItemSuffix>
-          </ListGroup.Item>
-          {order.price.note ? (
-            <>
-              <Separator className="mx-4" />
-              <View className="gap-1 px-4 py-3">
+                </Fragment>
+              ))}
+            </ListGroup>
+            {order.grams != null && order.minutes != null ? (
+              <View className="flex-row justify-between px-1">
                 <Typography type="body-sm" color="muted">
-                  Note from {ownerFirstName ?? "the Maker"}
+                  Filament and print time
                 </Typography>
-                <Typography>{order.price.note}</Typography>
+                <Typography type="body-sm" color="muted" className="font-mono">
+                  {order.grams} g · {formatMinutes(order.minutes)}
+                </Typography>
               </View>
-            </>
-          ) : null}
-          {order.payment ? (
-            <>
-              <Separator className="mx-4" />
-              <ListGroup.Item
-                accessibilityRole="button"
-                accessibilityLabel={`Paid ${order.payment.total} with ${order.payment.method}. Open receipt`}
-                onPress={openReceipt}
-              >
-                <ListGroup.ItemContent>
-                  <ListGroup.ItemTitle>
-                    Paid {order.payment.total}
-                  </ListGroup.ItemTitle>
-                  <ListGroup.ItemDescription>
-                    Includes the {order.serviceFee} service fee ·{" "}
-                    {order.payment.when}
-                  </ListGroup.ItemDescription>
-                </ListGroup.ItemContent>
-                <ListGroup.ItemSuffix>
-                  <Typography weight="medium" className="text-link">
-                    Receipt
+            ) : order.lines.some((line) => line.url) ? (
+              <Typography type="body-sm" color="muted" className="px-1">
+                The maker checks the size and print time from the link.
+              </Typography>
+            ) : null}
+          </View>
+        )}
+
+        {order.price && !awaiting && !inProgress ? (
+          <ListGroup accessibilityLabel="Price">
+            <ListGroup.Item>
+              <ListGroup.ItemContent>
+                <ListGroup.ItemTitle>Price</ListGroup.ItemTitle>
+                <ListGroup.ItemDescription>
+                  {ownerFirstName
+                    ? `${ownerFirstName}’s price`
+                    : "Maker’s price"}
+                </ListGroup.ItemDescription>
+              </ListGroup.ItemContent>
+              <ListGroup.ItemSuffix>
+                <Typography weight="semibold" className="tabular-nums">
+                  {order.price.total}
+                </Typography>
+              </ListGroup.ItemSuffix>
+            </ListGroup.Item>
+            {order.price.note ? (
+              <>
+                <Separator className="mx-4" />
+                <View className="gap-1 px-4 py-3">
+                  <Typography type="body-sm" color="muted">
+                    Note from {ownerFirstName ?? "the maker"}
                   </Typography>
-                </ListGroup.ItemSuffix>
-              </ListGroup.Item>
-            </>
-          ) : null}
-        </ListGroup>
-      ) : null}
-
-      {order.report ? (
-        <Card>
-          <Card.Body className="gap-1">
-            <Card.Title>You reported a problem</Card.Title>
-            <Card.Description>
-              Sent {order.report.at}. We reply within 1 working day.{" "}
-              {ownerFirstName} isn’t paid while this is open.
-            </Card.Description>
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {collected ? null : (
-        <View className="gap-2">
-          <Typography.Heading
-            type="h5"
-            accessibilityRole="header"
-            className="px-1"
-          >
-            Progress
-          </Typography.Heading>
-          <Timeline size="sm" density="compact">
-            {order.timeline.map((item, index) => {
-              const done = index < step;
-              const current = index === step;
-              return (
-                <Timeline.Item
-                  key={item.label}
-                  status={done ? "success" : current ? "current" : "muted"}
+                  <Typography>{order.price.note}</Typography>
+                </View>
+              </>
+            ) : null}
+            {order.payment ? (
+              <>
+                <Separator className="mx-4" />
+                <ListGroup.Item
+                  accessibilityRole="button"
+                  accessibilityLabel={`Paid ${order.payment.total} with ${order.payment.method}. Open receipt`}
+                  onPress={openReceipt}
                 >
-                  <Timeline.Rail />
-                  <Timeline.Content accessibilityState={{ selected: current }}>
-                    <Timeline.Title
-                      className={done || current ? undefined : "text-muted"}
-                    >
-                      {item.label}
-                    </Timeline.Title>
-                    {item.date ? (
-                      <Timeline.Description>{item.date}</Timeline.Description>
-                    ) : null}
-                  </Timeline.Content>
-                </Timeline.Item>
-              );
-            })}
-          </Timeline>
-        </View>
-      )}
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemTitle>
+                      Paid {order.payment.total}
+                    </ListGroup.ItemTitle>
+                    <ListGroup.ItemDescription>
+                      Includes the {order.serviceFee} service fee ·{" "}
+                      {order.payment.when}
+                    </ListGroup.ItemDescription>
+                  </ListGroup.ItemContent>
+                  <ListGroup.ItemSuffix>
+                    <Typography weight="medium" className="text-link">
+                      Receipt
+                    </Typography>
+                  </ListGroup.ItemSuffix>
+                </ListGroup.Item>
+              </>
+            ) : null}
+          </ListGroup>
+        ) : null}
 
-      {hasPickup && ready ? (
-        <View className="pt-2">
-          <Host
-            matchContents={{ vertical: true }}
-            seedColor={accent}
-            style={{ width: "100%" }}
-          >
-            <Button variant="filled" onPress={collect} modifiers={large}>
-              <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                I’ve collected everything
-              </Text>
-            </Button>
-          </Host>
-        </View>
-      ) : null}
+        {order.report ? (
+          <Card>
+            <Card.Body className="gap-1">
+              <Card.Title>You reported a problem</Card.Title>
+              <Card.Description>
+                Sent {order.report.at}. We reply within 1 working day.{" "}
+                {ownerFirstName} isn’t paid while this is open.
+              </Card.Description>
+            </Card.Body>
+          </Card>
+        ) : null}
 
-      {collected && owner ? (
-        <View className="gap-3">
-          <Typography type="body-sm" color="muted" className="px-1">
-            Printed by {owner.name}, {owner.area}
-            {order.rating
-              ? `. You rated ${ownerFirstName} ${order.rating.stars} out of 5.`
-              : ""}
-          </Typography>
-          {order.rating ? null : (
+        {inProgress || awaiting ? null : progress}
+
+        {collected && owner ? (
+          <View className="gap-3">
+            <Typography type="body-sm" color="muted" className="px-1">
+              Printed by {owner.name}, {owner.area}
+              {order.rating
+                ? `. You rated ${ownerFirstName} ${order.rating.stars} out of 5.`
+                : ""}
+            </Typography>
+            {order.rating ? null : (
+              <Host
+                matchContents={{ vertical: true }}
+                seedColor={accent}
+                style={{ width: "100%" }}
+              >
+                <Button variant="outlined" onPress={openRate} modifiers={large}>
+                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                    {`Rate ${ownerFirstName}`}
+                  </Text>
+                </Button>
+              </Host>
+            )}
             <Host
               matchContents={{ vertical: true }}
               seedColor={accent}
               style={{ width: "100%" }}
             >
-              <Button variant="outlined" onPress={openRate} modifiers={large}>
+              <Button
+                variant="filled"
+                onPress={addToCartAgain}
+                modifiers={large}
+              >
                 <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                  {`Rate ${ownerFirstName}`}
+                  Add these to cart again
                 </Text>
               </Button>
             </Host>
-          )}
-          <Host
-            matchContents={{ vertical: true }}
-            seedColor={accent}
-            style={{ width: "100%" }}
-          >
-            <Button variant="filled" onPress={addToCartAgain} modifiers={large}>
-              <Text style={{ width: "100%" }} modifiers={fullWidth}>
-                Add these to cart again
-              </Text>
-            </Button>
-          </Host>
-        </View>
-      ) : null}
+          </View>
+        ) : null}
 
-      {canReport ? (
-        <View className="items-center">
-          <Host matchContents seedColor={linkColor}>
-            <Button variant="text" onPress={openReport}>
-              <Text textStyle={{ color: linkColor }}>Report a problem</Text>
-            </Button>
-          </Host>
+        {canReport && !ready ? (
+          <View className="items-center">
+            <Host matchContents seedColor={linkColor}>
+              <Button variant="text" onPress={openReport}>
+                <Text textStyle={{ color: linkColor }}>Report a problem</Text>
+              </Button>
+            </Host>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      {footer ? (
+        <View
+          className="border-t border-border bg-background px-4 pt-3"
+          style={{ paddingBottom: insets.bottom + 12 }}
+        >
+          <View className="w-full max-w-2xl self-center">{footer}</View>
         </View>
       ) : null}
-    </ScrollView>
+    </View>
   );
 }

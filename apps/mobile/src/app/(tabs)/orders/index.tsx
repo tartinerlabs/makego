@@ -97,19 +97,20 @@ function NeedsYouCard({ order }: { order: Order }) {
           ) : (
             <View className="h-[150px] bg-default" />
           )}
-          <View className="absolute left-3 top-3">
+        </View>
+        <View className="flex-row items-center gap-3">
+          <View className="min-w-0 flex-1 items-start gap-1">
             <StatusChip
               status={order.status}
               awaitingPayment={order.awaitingPayment}
             />
-          </View>
-        </View>
-        <View className="flex-row items-center gap-3">
-          <View className="min-w-0 flex-1 gap-0.5">
             <Typography weight="semibold">{order.title}</Typography>
             <Typography.Paragraph type="body-sm" color="muted">
               {order.summary}
             </Typography.Paragraph>
+            <Typography type="body-xs" color="muted" className="font-mono">
+              {order.code}
+            </Typography>
           </View>
           {order.unread ? <UnreadBadge count={order.unread} /> : null}
         </View>
@@ -139,7 +140,6 @@ function NotificationsButton() {
 /** Grouped list of compact rows with a photo, title, status and summary. */
 function OrderList({ orders, label }: { orders: Order[]; label: string }) {
   const router = useRouter();
-  const accentColor = useThemeColor("accent");
 
   return (
     <ListGroup accessibilityLabel={label}>
@@ -174,28 +174,29 @@ function OrderList({ orders, label }: { orders: Order[]; label: string }) {
                 <ListGroup.ItemDescription>
                   {order.summary}
                 </ListGroup.ItemDescription>
+                <ListGroup.ItemDescription className="font-mono text-xs">
+                  {order.code}
+                </ListGroup.ItemDescription>
               </ListGroup.ItemContent>
               {order.unread ? (
                 <UnreadBadge count={order.unread} />
               ) : order.status === "collected" && !order.rating ? (
-                <Host
-                  matchContents
-                  seedColor={accentColor}
-                  accessible
+                <PressableFeedback
                   accessibilityRole="button"
                   accessibilityLabel={`Rate ${order.owner?.name ?? "your maker"}`}
+                  hitSlop={8}
+                  className="min-h-11 justify-center pl-2"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/rate/[orderId]",
+                      params: { orderId: order.id },
+                    })
+                  }
                 >
-                  <Button
-                    variant="outlined"
-                    label="Rate"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/rate/[orderId]",
-                        params: { orderId: order.id },
-                      })
-                    }
-                  />
-                </Host>
+                  <Typography weight="semibold" className="text-link">
+                    Rate
+                  </Typography>
+                </PressableFeedback>
               ) : (
                 <ListGroup.ItemSuffix />
               )}

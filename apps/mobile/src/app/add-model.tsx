@@ -3,7 +3,9 @@ import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
+  ListGroup,
   PressableFeedback,
+  Separator,
   Typography,
   useThemeColor,
   useToast,
@@ -26,43 +28,37 @@ function Option({
   description: string;
   onPress: () => void;
 }) {
-  const [accent, muted] = useThemeColor(["accent", "muted"]);
+  const foreground = useThemeColor("foreground");
   return (
-    <PressableFeedback
+    <ListGroup.Item
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${description}.`}
       onPress={onPress}
-      className="min-h-16 flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-4"
+      className="min-h-16"
     >
-      <View className="size-10 items-center justify-center rounded-full bg-accent-soft">
-        <SymbolView
-          name={icon}
-          size={18}
-          tintColor={accent}
-          accessible={false}
-        />
-      </View>
-      <View className="flex-1 gap-0.5">
-        <Typography weight="semibold">{title}</Typography>
-        <Typography type="body-sm" color="muted">
-          {description}
-        </Typography>
-      </View>
-      <SymbolView
-        name={{ ios: "chevron.right", android: "chevron_right" }}
-        size={13}
-        weight="semibold"
-        tintColor={muted}
-        accessible={false}
-      />
-    </PressableFeedback>
+      <ListGroup.ItemPrefix>
+        <View className="size-10 items-center justify-center rounded-xl bg-surface-secondary">
+          <SymbolView
+            name={icon}
+            size={18}
+            tintColor={foreground}
+            accessible={false}
+          />
+        </View>
+      </ListGroup.ItemPrefix>
+      <ListGroup.ItemContent className="gap-0.5">
+        <ListGroup.ItemTitle>{title}</ListGroup.ItemTitle>
+        <ListGroup.ItemDescription>{description}</ListGroup.ItemDescription>
+      </ListGroup.ItemContent>
+      <ListGroup.ItemSuffix />
+    </ListGroup.Item>
   );
 }
 
 /** The three ways in: paste a link, upload a file, browse ideas. */
 export default function AddModelScreen() {
   const insets = useSafeAreaInsets();
-  const muted = useThemeColor("muted");
+  const foreground = useThemeColor("foreground");
   const { toast } = useToast();
 
   const pickFile = async () => {
@@ -84,48 +80,62 @@ export default function AddModelScreen() {
 
   return (
     <View
-      className="gap-3 bg-background px-4 pt-8"
+      className="gap-4 bg-background px-4 pt-6"
       style={{ paddingBottom: insets.bottom + 12 }}
     >
-      <Typography.Heading type="h3" accessibilityRole="header" className="mb-1">
-        Add a model
-      </Typography.Heading>
+      <View className="flex-row items-center justify-between gap-3">
+        <Typography.Heading type="h3" accessibilityRole="header">
+          Add a model
+        </Typography.Heading>
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={() => router.back()}
+          className="size-11 items-center justify-center rounded-full bg-surface-secondary"
+        >
+          <SymbolView
+            name={{ ios: "xmark", android: "close" }}
+            size={15}
+            weight="semibold"
+            tintColor={foreground}
+            accessible={false}
+          />
+        </PressableFeedback>
+      </View>
 
-      <Option
-        icon={{ ios: "link", android: "link" }}
-        title="Paste a link"
-        description="From Printables, MakerWorld or Thingiverse"
-        onPress={() => router.replace("/paste-link")}
-      />
-      <Option
-        icon={{ ios: "doc.badge.plus", android: "upload_file" }}
-        title="Upload a file"
-        description="STL, 3MF or OBJ from Files"
-        onPress={() =>
-          pickFile().catch(() =>
-            toast.show({ label: "Couldn’t open Files. Try again." }),
-          )
-        }
-      />
-      <Option
-        icon={{ ios: "sparkles", android: "lightbulb" }}
-        title="Browse ideas"
-        description="Models makers recommend printing"
-        onPress={() => router.replace("/browse")}
-      />
+      <ListGroup accessibilityLabel="Ways to add a model">
+        <Option
+          icon={{ ios: "link", android: "link" }}
+          title="Paste a link"
+          description="From Printables, MakerWorld or Thingiverse"
+          onPress={() => router.replace("/paste-link")}
+        />
+        <Separator className="mx-4" />
+        <Option
+          icon={{ ios: "doc.badge.plus", android: "upload_file" }}
+          title="Upload a file"
+          description="STL, 3MF or OBJ from Files"
+          onPress={() =>
+            pickFile().catch(() =>
+              toast.show({ label: "Couldn’t open Files. Try again." }),
+            )
+          }
+        />
+        <Separator className="mx-4" />
+        <Option
+          icon={{ ios: "sparkles", android: "lightbulb" }}
+          title="Browse ideas"
+          description="Models makers recommend printing"
+          onPress={() => router.replace("/browse")}
+        />
+      </ListGroup>
 
       <PressableFeedback
         accessibilityRole="button"
         accessibilityHint="Shows how to share a model from another app"
         onPress={() => router.replace("/how-to-share")}
-        className="min-h-11 flex-row items-center gap-2 px-1"
+        className="min-h-11 justify-center px-1"
       >
-        <SymbolView
-          name={{ ios: "square.and.arrow.up", android: "share" }}
-          size={16}
-          tintColor={muted}
-          accessible={false}
-        />
         <Typography type="body-sm" color="muted" className="flex-1">
           Tip: on a model&apos;s page, tap Share and pick {brand.name}.
         </Typography>

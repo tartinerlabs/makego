@@ -8,13 +8,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   Avatar,
-  Card,
-  Separator,
+  PressableFeedback,
   Typography,
   useThemeColor,
 } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
-import { Fragment } from "react";
 import { ActivityIndicator, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -32,7 +30,11 @@ export default function MakerProfileScreen() {
   }>();
   const trpc = useTRPC();
   const insets = useSafeAreaInsets();
-  const [accent, muted] = useThemeColor(["accent", "muted"]);
+  const [accent, muted, foreground] = useThemeColor([
+    "accent",
+    "muted",
+    "foreground",
+  ]);
   const maker = useQuery(trpc.makers.byId.queryOptions({ id: makerId }));
 
   if (maker.isLoading) {
@@ -93,20 +95,22 @@ export default function MakerProfileScreen() {
   const printers = owner.printers ?? [];
   const stock = owner.stock ?? [];
 
+  // Zeros read as a warning; a maker with no orders yet is just new.
   const stats = [
-    { value: String(owner.prints), label: "orders done" },
-    ...(owner.yearsExperience !== undefined
-      ? [
-          {
-            value: String(owner.yearsExperience),
-            label: owner.yearsExperience === 1 ? "year making" : "years making",
-          },
-        ]
-      : []),
+    owner.prints > 0
+      ? { value: String(owner.prints), label: "orders done" }
+      : { value: "New maker", label: "first orders soon" },
     ...(owner.makerSince
-      ? [{ value: owner.makerSince, label: "on Tinkroo since" }]
+      ? [{ value: owner.makerSince, label: "making since" }]
       : []),
   ];
+  // One row of swatches for every material, as the board shows it.
+  const swatches = [
+    ...new Map(
+      stock.flatMap((item) => item.colours).map((c) => [c.id, c]),
+    ).values(),
+  ];
+  const materials = stock.map((item) => item.material).join(" and ");
 
   // Back to Choose makers with the choice; that screen keeps the selection.
   const choose = (picked: boolean) =>
@@ -123,32 +127,47 @@ export default function MakerProfileScreen() {
     <View className="flex-1 bg-background">
       <ScrollView
         className="bg-background"
-        contentContainerClassName="w-full max-w-2xl self-center gap-5 p-4 pt-6"
+        contentContainerClassName="w-full max-w-2xl self-center gap-4 p-4 pt-6"
       >
-        <View className="flex-row items-center gap-4">
+        <View className="flex-row items-center gap-3.5">
           <Avatar size="lg" alt={name}>
             <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
           </Avatar>
           <View className="flex-1 gap-0.5">
-            <Typography.Heading type="h4" accessibilityRole="header">
+            <Typography.Heading type="h3" accessibilityRole="header">
               {name}
             </Typography.Heading>
             <Typography type="body-sm" color="muted">
-              {owner.area} · {owner.distance} away
+              {owner.area}, {owner.distance} away
             </Typography>
           </View>
+          <PressableFeedback
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={() => router.back()}
+            className="size-11 items-center justify-center rounded-full bg-surface-secondary"
+          >
+            <SymbolView
+              name={{ ios: "xmark", android: "close" }}
+              size={16}
+              weight="semibold"
+              tintColor={foreground}
+              accessible={false}
+            />
+          </PressableFeedback>
         </View>
 
-        <View className="flex-row gap-3">
-          {stats.map((stat) => (
+        <View className="flex-row border-y border-border py-3.5">
+          {stats.map((stat, index) => (
             <View
               key={stat.label}
               accessible
-              accessibilityLabel={`${stat.value} ${stat.label}`}
-              className="flex-1 gap-0.5 rounded-2xl bg-surface-secondary p-3"
+              accessibilityLabel={`${stat.value}, ${stat.label}`}
+              className={`flex-1 gap-0.5 ${index > 0 ? "border-l border-border pl-3.5" : ""}`}
             >
               <Typography
-                weight="semibold"
+                weight="bold"
+                className="text-lg"
                 style={{ fontVariant: ["tabular-nums"] }}
               >
                 {stat.value}
@@ -160,81 +179,59 @@ export default function MakerProfileScreen() {
           ))}
         </View>
 
+        {printers.length > 0 ? (
+          <View className="gap-2">
+            <Typography type="body-sm" weight="semibold">
+              {printers.length === 1 ? "Printer" : "Printers"}
+            </Typography>
+            {printers.map((printer, index) => (
+              <View
+                key={`${printer.name}-${index}`}
+                accessible
+                accessibilityLabel={`${printer.name}, prints up to ${printer.size}`}
+                className="flex-row items-center gap-2.5"
+              >
+                <Typography className="flex-1">{printer.name}</Typography>
+                <Typography
+                  type="body-sm"
+                  color="muted"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {printer.size}
+                </Typography>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {swatches.length > 0 ? (
+          <View
+            accessible
+            accessibilityLabel={`${materials} in ${swatches.map((c) => c.name).join(", ")}`}
+            className="gap-2"
+          >
+            <Typography type="body-sm" weight="semibold">
+              {materials} in
+            </Typography>
+            <View className="flex-row flex-wrap gap-2">
+              {swatches.map((colour) => (
+                <View
+                  key={colour.id}
+                  className="size-[22px] rounded-full border border-border"
+                  // The filament's own colour (data, not a theme colour).
+                  style={{ backgroundColor: colour.hex }}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {owner.hours ? (
           <View className="gap-1">
-            <Typography type="body-sm" weight="medium" color="muted">
+            <Typography type="body-sm" weight="semibold">
               Opening hours
             </Typography>
             <Typography>{owner.hours}</Typography>
-          </View>
-        ) : null}
-
-        {printers.length > 0 ? (
-          <View className="gap-2">
-            <Typography type="body-sm" weight="medium" color="muted">
-              {printers.length === 1 ? "Printer" : "Printers"}
-            </Typography>
-            <Card accessibilityLabel={`${shortName}’s printers`}>
-              <Card.Body className="gap-3">
-                {printers.map((printer, index) => (
-                  <Fragment key={`${printer.name}-${index}`}>
-                    {index > 0 ? <Separator /> : null}
-                    <View className="gap-0.5">
-                      <Typography weight="medium">{printer.name}</Typography>
-                      <Typography
-                        type="body-sm"
-                        color="muted"
-                        accessibilityLabel={`Prints up to ${printer.size}`}
-                        style={{ fontVariant: ["tabular-nums"] }}
-                      >
-                        Up to {printer.size}
-                      </Typography>
-                    </View>
-                  </Fragment>
-                ))}
-              </Card.Body>
-            </Card>
-          </View>
-        ) : null}
-
-        {stock.length > 0 ? (
-          <View className="gap-2">
-            <Typography type="body-sm" weight="medium" color="muted">
-              Materials and colours in stock
-            </Typography>
-            <Card accessibilityLabel="Materials and colours in stock">
-              <Card.Body className="gap-3">
-                {stock.map((item, index) => (
-                  <Fragment key={item.material}>
-                    {index > 0 ? <Separator /> : null}
-                    <View
-                      accessible
-                      accessibilityLabel={`${item.material}: ${item.colours.map((c) => c.name).join(", ")}`}
-                      className="gap-2"
-                    >
-                      <Typography weight="medium">{item.material}</Typography>
-                      <View className="flex-row flex-wrap gap-x-3 gap-y-1.5">
-                        {item.colours.map((colour) => (
-                          <View
-                            key={colour.id}
-                            className="flex-row items-center gap-1.5"
-                          >
-                            <View
-                              className="size-2.5 rounded-full border border-border"
-                              // The filament's own colour (data, not a theme colour).
-                              style={{ backgroundColor: colour.hex }}
-                            />
-                            <Typography type="body-sm" color="muted">
-                              {colour.name}
-                            </Typography>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-                  </Fragment>
-                ))}
-              </Card.Body>
-            </Card>
           </View>
         ) : null}
 

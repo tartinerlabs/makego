@@ -92,7 +92,7 @@ function MakerRow({
   /** Opens the maker's profile. Shows an info button when set. */
   onShowProfile?: () => void;
 }) {
-  const [accent, link] = useThemeColor(["accent", "link"]);
+  const [link, accentForeground] = useThemeColor(["link", "accent-foreground"]);
   const name = owner.displayName ?? owner.name;
   const isLocked = reason !== undefined;
   const isOff = isLocked || isDisabled;
@@ -143,17 +143,22 @@ function MakerRow({
           />
         </PressableFeedback>
       ) : null}
-      <View accessible={false} className="w-6 items-end">
-        {isSelected ? (
-          <SymbolView
-            name="checkmark"
-            size={18}
-            weight="semibold"
-            tintColor={accent}
-            accessible={false}
-          />
-        ) : null}
-      </View>
+      {isLocked ? null : (
+        <View
+          accessible={false}
+          className={`size-7 items-center justify-center rounded-full ${isSelected ? "bg-accent" : "border-2 border-muted"}`}
+        >
+          {isSelected ? (
+            <SymbolView
+              name={{ ios: "checkmark", android: "check" }}
+              size={14}
+              weight="bold"
+              tintColor={accentForeground}
+              accessible={false}
+            />
+          ) : null}
+        </View>
+      )}
     </ListGroup.Item>
   );
 }
@@ -196,11 +201,12 @@ export default function ChooseOwnersScreen() {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
-  const [accent, muted, link, foreground] = useThemeColor([
+  const [accent, muted, link, foreground, accentForeground] = useThemeColor([
     "accent",
     "muted",
     "link",
     "default-foreground",
+    "accent-foreground",
   ]);
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
   // The cart as the API takes it: one line per model. Size and estimates go
@@ -297,34 +303,42 @@ export default function ChooseOwnersScreen() {
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         <View
           accessible={false}
-          className="h-64 flex-row items-center justify-center gap-3"
+          className="h-72 flex-row items-center justify-center"
         >
           {sent.tiles.map((tile, index) => (
-            <ModelTile
+            <View
               key={`${tile.image ?? tile.hex}-${index}`}
-              image={tile.image}
-              hex={tile.hex}
-              size={140}
-            />
+              className="rounded-2xl shadow-lg"
+              style={{
+                transform: [
+                  { rotate: index === 0 ? "-8deg" : "7deg" },
+                  { translateY: index === 0 ? -8 : 8 },
+                ],
+                marginLeft: index > 0 ? -4 : 0,
+              }}
+            >
+              <ModelTile image={tile.image} hex={tile.hex} size={140} />
+            </View>
           ))}
+          <View className="absolute bottom-6 size-14 items-center justify-center rounded-full border-4 border-background bg-accent">
+            <SymbolView
+              name={{ ios: "checkmark", android: "check" }}
+              size={24}
+              weight="bold"
+              tintColor={accentForeground}
+              accessible={false}
+            />
+          </View>
         </View>
 
         <View className="w-full max-w-2xl self-center flex-1 items-center gap-2 px-6 pt-4">
-          <View className="flex-row items-center gap-2">
-            <SymbolView
-              name="checkmark.circle.fill"
-              size={26}
-              tintColor={accent}
-              accessible={false}
-            />
-            <Typography.Heading
-              type="h2"
-              align="center"
-              accessibilityRole="header"
-            >
-              Request sent
-            </Typography.Heading>
-          </View>
+          <Typography.Heading
+            type="h1"
+            align="center"
+            accessibilityRole="header"
+          >
+            Request sent
+          </Typography.Heading>
           <Typography color="muted" align="center">
             {joinNames(sent.names)} {sent.names.length === 1 ? "has" : "have"}{" "}
             24 hours to accept. The first one who does prints your order.

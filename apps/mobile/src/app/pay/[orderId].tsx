@@ -31,7 +31,12 @@ export default function PayScreen() {
   const insets = useSafeAreaInsets();
   const { toast } = useToast();
   // The wallet button is black on light and white on dark, as Apple and Google ask.
-  const [accent, walletText] = useThemeColor(["accent", "background"]);
+  const [accent, walletText, foreground, muted] = useThemeColor([
+    "accent",
+    "background",
+    "foreground",
+    "muted",
+  ]);
   const [paying, setPaying] = useState<Method>();
   const order = orders.find((o) => o.id === orderId);
   const wallet: Method = Platform.OS === "ios" ? "apple_pay" : "google_pay";
@@ -83,26 +88,38 @@ export default function PayScreen() {
 
   return (
     <View
-      className="gap-6 bg-background px-4 pt-6"
+      className="gap-4 bg-background px-4 pt-6"
       style={{ paddingBottom: insets.bottom + 8 }}
     >
-      <View className="items-center gap-1 px-2">
-        <Typography type="body-sm" color="muted">
-          Pay {ownerFirstName} ·{" "}
-          <Typography type="body-sm" color="muted" className="font-mono">
+      <View className="flex-row items-center justify-between gap-3">
+        <Typography.Heading type="h3" accessibilityRole="header">
+          Pay {ownerFirstName}
+        </Typography.Heading>
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={() => router.back()}
+          className="size-11 items-center justify-center rounded-full bg-default"
+        >
+          <SymbolView
+            name={{ ios: "xmark", android: "close" }}
+            size={16}
+            tintColor={foreground}
+          />
+        </PressableFeedback>
+      </View>
+
+      <View className="flex-row items-baseline justify-between gap-3 border-y border-border py-3.5">
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Typography weight="semibold" className="font-mono">
             {order.code}
           </Typography>
-        </Typography>
-        <Typography
-          type="h1"
-          weight="bold"
-          className="tabular-nums"
-          accessibilityRole="header"
-        >
+          <Typography type="body-sm" color="muted">
+            {detail}
+          </Typography>
+        </View>
+        <Typography type="h3" weight="bold" className="tabular-nums">
           {order.total}
-        </Typography>
-        <Typography type="body-sm" color="muted">
-          {detail}
         </Typography>
       </View>
 
@@ -152,10 +169,17 @@ export default function PayScreen() {
         </Host>
       </View>
 
-      <Typography type="body-sm" color="muted" className="px-2 text-center">
-        Paid through our payment partner. {ownerFirstName} is paid after you
-        collect. Full refund if they can’t finish.
-      </Typography>
+      <View className="flex-row gap-2">
+        <SymbolView
+          name={{ ios: "lock", android: "lock" }}
+          size={16}
+          tintColor={muted}
+        />
+        <Typography type="body-sm" color="muted" className="flex-1">
+          Paid through our payment partner. {ownerFirstName} is paid after you
+          collect. Full refund if they can’t finish.
+        </Typography>
+      </View>
     </View>
   );
 }
