@@ -9,8 +9,10 @@
 import * as data from "@web/lib/data";
 import type {
   ActionResult,
+  MakerPrices,
   MaterialId,
   NewOrderInput,
+  Quote,
   TravelRange,
 } from "@web/lib/data/types";
 import { refresh, revalidatePath } from "next/cache";
@@ -48,8 +50,12 @@ export async function confirmCollectedAction(id: string) {
 
 // ---------- owner: requests ----------
 
-export async function acceptRequestAction(id: string, readyOn: string) {
-  return done(data.acceptRequest(id, readyOn));
+export async function acceptRequestAction(
+  id: string,
+  readyOn: string,
+  quote: Quote,
+) {
+  return done(data.acceptRequest(id, readyOn, quote));
 }
 
 export async function declineRequestAction(id: string, reason?: string) {
@@ -134,4 +140,8 @@ export async function updatePickupLocationAction(input: {
   area?: string;
 }) {
   return done(data.updatePickupLocation(input));
+}
+
+export async function savePricesAction(prices: MakerPrices) {
+  return done(data.savePrices(prices));
 }

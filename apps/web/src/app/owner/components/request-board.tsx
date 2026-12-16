@@ -7,7 +7,7 @@ import {
   dismissRequestAction,
   undoDeclineRequestAction,
 } from "@web/lib/actions";
-import type { ReadyOnOption, Request } from "@web/lib/data/types";
+import type { MakerPrices, ReadyOnOption, Request } from "@web/lib/data/types";
 import { formatKm, formatMinutes } from "@web/lib/format";
 import { Clock, Inbox, MapPin, Pause, Users } from "lucide-react";
 import Link from "next/link";
@@ -21,6 +21,7 @@ type Shared = {
   readyOn: Record<string, ReadyOnOption[]>;
   postalCode: string;
   ownerArea: string;
+  prices?: MakerPrices;
   now: number;
 };
 
@@ -117,6 +118,7 @@ function RequestCard({
   readyOn,
   postalCode,
   ownerArea,
+  prices,
   now,
   onDeclined,
 }: Shared & { request: Request; onDeclined: () => void }) {
@@ -235,6 +237,7 @@ function RequestCard({
               readyOn={readyOn[r.id] ?? []}
               postalCode={postalCode}
               ownerArea={ownerArea}
+              prices={prices}
               now={now}
               label="Accept"
               fullWidth

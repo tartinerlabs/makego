@@ -2,7 +2,7 @@ import { Alert, Breadcrumbs, Card } from "@heroui/react";
 import { StatusChip } from "@web/components/status-chip";
 import { getJob, getOwnerProfile, getPickupWindowOptions } from "@web/lib/data";
 import type { Job } from "@web/lib/data/types";
-import { formatDateTime, formatDay } from "@web/lib/format";
+import { formatDateTime, formatDay, formatSgd } from "@web/lib/format";
 import { notFound } from "next/navigation";
 import { CustomerCard } from "./customer-card";
 import { FilesCard } from "./files-card";
@@ -49,6 +49,16 @@ async function StatusCard({ job }: { job: Job }) {
             You told {customer.firstName} it would be ready by{" "}
             {nums(formatDay(job.readyOn))}.
           </p>
+        )}
+        {job.quote && (
+          <div className="text-sm">
+            Your total: {nums(formatSgd(job.quote.totalCents))}
+            {job.quote.note && (
+              <p className="mt-1 text-[13px] text-muted">
+                Your note to the customer: {job.quote.note}
+              </p>
+            )}
+          </div>
         )}
         {job.status === "accepted" && <StartPrintingButton jobId={job.id} />}
         {inProgress && (

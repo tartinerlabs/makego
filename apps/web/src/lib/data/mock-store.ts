@@ -12,11 +12,13 @@
 
 import type {
   Colour,
+  MakerPrices,
   Material,
   MaterialId,
   OrderEvent,
   OrderStatus,
   PrinterModel,
+  Quote,
   TravelRange,
 } from "./types";
 
@@ -114,6 +116,8 @@ export type OwnerRow = {
   /** New-request emails. Browser notifications are per browser, not stored here. */
   emailAlerts: boolean;
   stock: { material: MaterialId; spools: number; colourIds: string[] }[];
+  /** Unset until the maker saves the prices step. */
+  prices?: MakerPrices;
   /** Planning area anchor plus a fixed offset, for the customer's map. Never an address. */
   areaCenter?: { latitude: number; longitude: number };
 };
@@ -168,6 +172,8 @@ export type OrderRow = {
   acceptedAt?: string;
   /** ISO date the owner said it will be ready. */
   readyOn?: string;
+  /** The accepted owner's total. Cleared on release. */
+  quote?: Quote;
   printingAt?: string;
   readyAt?: string;
   pickupWindow?: string;
@@ -684,6 +690,7 @@ const orders: OrderRow[] = [
     id: "MG-1041",
     customerId: "u_ruchern",
     ownerId: "u_junhao",
+    quote: { totalCents: 5840 },
     title: "Phone stand",
     lines: [
       {
@@ -724,6 +731,7 @@ const orders: OrderRow[] = [
     id: "MG-1038",
     customerId: "u_ruchern",
     ownerId: "u_siti",
+    quote: { totalCents: 2350 },
     title: "Replacement fridge knob and 2 more",
     lines: [
       {
@@ -785,6 +793,7 @@ const orders: OrderRow[] = [
     id: "MG-1029",
     customerId: "u_ruchern",
     ownerId: "u_siti",
+    quote: { totalCents: 1800 },
     title: "Under-desk headphone hook and 2 more",
     lines: [
       {
@@ -829,6 +838,7 @@ const orders: OrderRow[] = [
     id: "MG-1021",
     customerId: "u_ruchern",
     ownerId: "u_siti",
+    quote: { totalCents: 1250 },
     title: "Miniature knights and 1 more",
     lines: [
       {
@@ -944,6 +954,7 @@ const orders: OrderRow[] = [
     id: "MG-1048",
     customerId: "u_meixin",
     ownerId: "u_marcus",
+    quote: { totalCents: 3200 },
     title: "Bike light mount",
     lines: [
       {
@@ -978,6 +989,7 @@ const orders: OrderRow[] = [
     id: "MG-1046",
     customerId: "u_aisha",
     ownerId: "u_junhao",
+    quote: { totalCents: 2780 },
     title: "Desk cable tray and 1 more",
     lines: [
       {
@@ -1026,6 +1038,7 @@ const orders: OrderRow[] = [
     id: "MG-1045",
     customerId: "u_weiling",
     ownerId: "u_junhao",
+    quote: { totalCents: 1960 },
     title: "Cable clips, set of 6",
     lines: [
       {
@@ -1114,6 +1127,7 @@ const orders: OrderRow[] = [
     id: "MG-1040",
     customerId: "u_aisha",
     ownerId: "u_junhao",
+    quote: { totalCents: 2100 },
     title: "Camera strap clips",
     lines: [
       {
@@ -1150,6 +1164,7 @@ const orders: OrderRow[] = [
     id: "MG-1027",
     customerId: "u_aisha",
     ownerId: "u_junhao",
+    quote: { totalCents: 1500 },
     title: "Gridfinity baseplate",
     lines: [
       {
@@ -1191,6 +1206,7 @@ const orders: OrderRow[] = [
     id: "MG-1022",
     customerId: "u_meixin",
     ownerId: "u_junhao",
+    quote: { totalCents: 900 },
     title: "Camera cold-shoe mount",
     lines: [
       {
@@ -1589,13 +1605,13 @@ type Store = {
   chats: ChatRow[];
 };
 
-const globalStore = globalThis as unknown as { __tinkrooMockV4?: Store };
+const globalStore = globalThis as unknown as { __tinkrooMockV5?: Store };
 
-globalStore.__tinkrooMockV4 ??= structuredClone({
+globalStore.__tinkrooMockV5 ??= structuredClone({
   users,
   owners,
   orders,
   chats,
 });
 
-export const db: Store = globalStore.__tinkrooMockV4;
+export const db: Store = globalStore.__tinkrooMockV5;

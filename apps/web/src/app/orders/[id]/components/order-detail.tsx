@@ -14,7 +14,7 @@ import {
 import { ModelLink } from "@web/components/model-link";
 import { StatusChip } from "@web/components/status-chip";
 import { getMyOrder, getOrderOptions, type Order } from "@web/lib/data";
-import { formatDateTime, formatDimensions } from "@web/lib/format";
+import { formatDateTime, formatDimensions, formatSgd } from "@web/lib/format";
 import { Check, Clock, Lock, MapPin } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -113,6 +113,9 @@ export async function OrderDetail({
         <aside className="flex min-w-0 flex-col gap-6">
           <ModelCard order={order} />
           {order.owner ? <OwnerCard owner={order.owner} /> : null}
+          {order.quote ? (
+            <PriceCard quote={order.quote} name={order.owner?.name} />
+          ) : null}
         </aside>
       </div>
     </>
@@ -354,6 +357,42 @@ function OwnerCard({ owner }: { owner: NonNullable<Order["owner"]> }) {
             prints
           </p>
         </div>
+      </Card.Content>
+    </Card>
+  );
+}
+
+function PriceCard({
+  quote,
+  name,
+}: {
+  quote: NonNullable<Order["quote"]>;
+  name?: string;
+}) {
+  return (
+    <Card aria-labelledby="price-h">
+      <Card.Header>
+        <Card.Title id="price-h" aria-level={2}>
+          Price
+        </Card.Title>
+      </Card.Header>
+      <Card.Content className="gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-sm text-muted">
+            {name ? `${name}'s price` : "Maker's price"}
+          </span>
+          <span className="text-[22px] font-semibold tabular-nums">
+            {formatSgd(quote.totalCents)}
+          </span>
+        </div>
+        {quote.note ? (
+          <div className="rounded-xl bg-background px-3.5 py-3 text-sm">
+            <p className="mb-0.5 text-[13px] text-muted">
+              Note from {name ?? "the Maker"}
+            </p>
+            <p>{quote.note}</p>
+          </div>
+        ) : null}
       </Card.Content>
     </Card>
   );

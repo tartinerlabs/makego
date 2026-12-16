@@ -5,6 +5,7 @@ import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PickupCard } from "./components/pickup-card";
+import { PricesCard } from "./components/prices-card";
 import { PrinterCard } from "./components/printer-card";
 import { ProfileHeader } from "./components/profile-header";
 import { StockCard } from "./components/stock-card";
@@ -69,6 +70,7 @@ async function ProfileSections() {
           printsDone={profile.printsDone}
         />
       </div>
+      <PricesCard prices={profile.prices} materials={options.materials} />
       <Card id="alerts" className="scroll-mt-6">
         <AlertSettings emailAlerts={profile.emailAlerts} />
       </Card>

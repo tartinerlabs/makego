@@ -4,18 +4,28 @@ import {
   Alert,
   Button,
   Description,
+  FieldError,
   Label,
+  Link,
   Modal,
+  NumberField,
+  TextArea,
+  TextField,
   useOverlayState,
 } from "@heroui/react";
 import { RadioButtonGroup } from "@heroui-pro/react";
 import { ModelLink } from "@web/components/model-link";
 import { acceptRequestAction } from "@web/lib/actions";
-import type { ReadyOnOption, Request } from "@web/lib/data/types";
-import { formatDay, formatKm, formatMinutes } from "@web/lib/format";
+import type {
+  MakerPrices,
+  MaterialId,
+  ReadyOnOption,
+  Request,
+} from "@web/lib/data/types";
+import { formatDay, formatKm, formatMinutes, formatSgd } from "@web/lib/format";
 import { Link as LinkIcon, MapPin, RotateCcw, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { expiresIn, MATERIAL_NAME, plural, weekday } from "./request-format";
 
 /** Outcomes the page shows by itself once it refreshes (the request turns into a cleared card). */
@@ -30,6 +40,7 @@ export function AcceptRequestButton({
   readyOn,
   postalCode,
   ownerArea,
+  prices,
   now,
   label,
   fullWidth,
@@ -38,6 +49,8 @@ export function AcceptRequestButton({
   readyOn: ReadyOnOption[];
   postalCode: string;
   ownerArea: string;
+  /** The maker's saved rates, a guide for the total. Unset until setup's prices step. */
+  prices?: MakerPrices;
   now: number;
   label: string;
   fullWidth?: boolean;
@@ -46,6 +59,10 @@ export function AcceptRequestButton({
   const modal = useOverlayState();
   const suggested = readyOn.find((d) => d.suggested) ?? readyOn[0];
   const [day, setDay] = useState(suggested?.isoDate ?? "");
+  const [total, setTotal] = useState<number>();
+  const [totalError, setTotalError] = useState<string>();
+  const totalPrefixId = useId();
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const { models, pieces } = request;
@@ -54,19 +71,59 @@ export function AcceptRequestButton({
   const known = request.lines.every(
     (l) => l.grams !== undefined && l.minutes !== undefined,
   );
+  const totalCents =
+    total !== undefined && !Number.isNaN(total) && total >= 0.01
+      ? Math.round(total * 100)
+      : undefined;
   const acceptLabel =
-    models > 1 ? `Accept all ${models} models` : "Accept order";
+    totalCents !== undefined
+      ? `Accept for ${formatSgd(totalCents)}`
+      : models > 1
+        ? `Accept all ${models} models`
+        : "Accept order";
+  // This order's facts, to check against the rates
+  const gramsBy = new Map<MaterialId, number>();
+  for (const l of request.lines) {
+    if (l.grams !== undefined)
+      gramsBy.set(l.material, (gramsBy.get(l.material) ?? 0) + l.grams);
+  }
+  const longest = request.lines.every((l) => l.minutesEach !== undefined)
+    ? Math.max(...request.lines.map((l) => l.minutesEach ?? 0))
+    : undefined;
+  const facts = [
+    ...(known
+      ? [...gramsBy].map(([m, g]) => `${MATERIAL_NAME[m]} ${g} g`)
+      : []),
+    known && request.minutes !== undefined
+      ? `${formatMinutes(request.minutes)} in all`
+      : undefined,
+    longest !== undefined
+      ? `longest print ${formatMinutes(longest)}`
+      : undefined,
+  ].filter(Boolean);
 
   const open = () => {
     setDay(suggested?.isoDate ?? "");
+    setTotal(undefined);
+    setTotalError(undefined);
+    setNote("");
     setError(undefined);
     modal.open();
   };
 
   const accept = () => {
+    // The field commits on blur or Enter, so check here rather than disabling Accept while typing
+    if (totalCents === undefined) {
+      setTotalError("Enter your total for this order.");
+      return;
+    }
+    setTotalError(undefined);
     setError(undefined);
     startTransition(async () => {
-      const result = await acceptRequestAction(request.id, day);
+      const result = await acceptRequestAction(request.id, day, {
+        totalCents,
+        note: note.trim() || undefined,
+      });
       if (result.ok) {
         modal.close();
         router.push(`/owner?accepted=${encodeURIComponent(request.id)}`);
@@ -165,6 +222,76 @@ export function AcceptRequestButton({
                 </p>
               </div>
 
+              <NumberField
+                value={total ?? Number.NaN}
+                onChange={(v) => {
+                  setTotal(v);
+                  setTotalError(undefined);
+                }}
+                minValue={0.01}
+                maxValue={10000}
+                isInvalid={Boolean(totalError)}
+                aria-describedby={totalPrefixId}
+                formatOptions={{
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }}
+                isRequired
+                isDisabled={isPending}
+              >
+                <Label>Your total for this order</Label>
+                <NumberField.Group className="grid-cols-[auto_1fr]">
+                  <span id={totalPrefixId} className="pl-3 text-muted">
+                    S$
+                  </span>
+                  <NumberField.Input className="font-mono tabular-nums" />
+                </NumberField.Group>
+                <Description>
+                  One price for everything. The customer sees it before you
+                  start printing.
+                </Description>
+                <FieldError>{totalError}</FieldError>
+              </NumberField>
+
+              <div className="rounded-[10px] bg-background px-3.5 py-3 text-sm">
+                {prices ? (
+                  <>
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <span className="font-medium">Your rates</span>
+                      <Link href="/owner/onboarding?step=prices">
+                        Edit rates
+                      </Link>
+                    </div>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+                      {rateRows(prices).map(([k, v]) => (
+                        <div key={k} className="contents">
+                          <dt className="text-muted">{k}</dt>
+                          <dd className="tabular-nums">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {facts.length > 0 && (
+                      <p className="mt-2 text-[13px] text-default-soft-foreground tabular-nums">
+                        This order: {facts.join(" · ")}.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-default-soft-foreground">
+                    You haven't set your rates yet.{" "}
+                    <Link href="/owner/onboarding?step=prices">Edit rates</Link>
+                  </p>
+                )}
+              </div>
+
+              <TextField value={note} onChange={setNote} isDisabled={isPending}>
+                <Label>Note for the customer (optional)</Label>
+                <TextArea rows={2} maxLength={300} />
+                <Description>
+                  Say what's in the price, like design changes or finishing.
+                </Description>
+              </TextField>
+
               <RadioButtonGroup
                 value={day}
                 onChange={setDay}
@@ -242,7 +369,7 @@ export function AcceptRequestButton({
                   <span>
                     If you can't finish it, you can release the whole order with
                     a reason. It all goes back to the customer to choose another
-                    owner.
+                    maker.
                   </span>
                 </li>
               </ul>
@@ -272,4 +399,21 @@ export function AcceptRequestButton({
       </Modal.Backdrop>
     </>
   );
+}
+
+/** The maker's saved rates as label and value rows. */
+function rateRows(p: MakerPrices) {
+  return [
+    ["Minimum order", formatSgd(p.minOrderCents)],
+    ["Setup fee", formatSgd(p.setupFeeCents)],
+    ...(Object.entries(p.perGramCents) as [MaterialId, number][]).map(
+      ([m, c]) => [MATERIAL_NAME[m], `${formatSgd(c)} / g`],
+    ),
+    ["Over 10 h", `${formatSgd(p.longPrintPerHourCents)} / h`],
+    ["Multi-colour", `${formatSgd(p.multiColourPerModelCents)} / model`],
+    ["Urgent", `${p.urgentPercent}% extra`],
+    ...(p.bulk
+      ? [["Bulk", `${p.bulk.pieces} for ${formatSgd(p.bulk.totalCents)}`]]
+      : []),
+  ];
 }

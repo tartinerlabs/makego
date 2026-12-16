@@ -136,6 +136,8 @@ export type Order = {
   /** Most owners the customer can choose when choosing again. */
   maxOwners?: number;
   collectedAt?: string;
+  /** The maker's total from acceptance, e.g. "S$ 12.50", and their note. */
+  price?: { total: string; note?: string };
   chat?: OrderChat;
   timeline: { label: string; date?: string }[];
   unread?: number;

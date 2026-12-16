@@ -35,6 +35,7 @@ async function RequestData({
       readyOn={readyOn}
       postalCode={profile.postalCode}
       ownerArea={profile.area}
+      prices={profile.prices}
       now={Date.now()}
     />
   );

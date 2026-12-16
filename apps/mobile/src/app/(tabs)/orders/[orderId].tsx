@@ -658,6 +658,35 @@ export default function OrderDetailScreen() {
         ) : null}
       </View>
 
+      {order.price ? (
+        <ListGroup accessibilityLabel="Price">
+          <ListGroup.Item>
+            <ListGroup.ItemContent>
+              <ListGroup.ItemTitle>Price</ListGroup.ItemTitle>
+              <ListGroup.ItemDescription>
+                {ownerFirstName ? `${ownerFirstName}’s price` : "Maker’s price"}
+              </ListGroup.ItemDescription>
+            </ListGroup.ItemContent>
+            <ListGroup.ItemSuffix>
+              <Typography weight="semibold" className="tabular-nums">
+                {order.price.total}
+              </Typography>
+            </ListGroup.ItemSuffix>
+          </ListGroup.Item>
+          {order.price.note ? (
+            <>
+              <Separator className="mx-4" />
+              <View className="gap-1 px-4 py-3">
+                <Typography type="body-sm" color="muted">
+                  Note from {ownerFirstName ?? "the Maker"}
+                </Typography>
+                <Typography>{order.price.note}</Typography>
+              </View>
+            </>
+          ) : null}
+        </ListGroup>
+      ) : null}
+
       {collected ? null : (
         <View className="gap-2">
           <Typography.Heading

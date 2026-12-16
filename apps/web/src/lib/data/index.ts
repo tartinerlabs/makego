@@ -36,6 +36,7 @@ import type {
   JobStep,
   LineCheck,
   Maker,
+  MakerPrices,
   MaterialId,
   NearbyMakers,
   NewOrderInput,
@@ -52,6 +53,7 @@ import type {
   OwnerProfile,
   OwnerSummary,
   PrinterModel,
+  Quote,
   ReadyOnOption,
   Request,
   TravelRange,
@@ -280,6 +282,7 @@ function toOrder(row: OrderRow): Order {
     events: row.events,
     owner: row.ownerId ? ownerSummary(row.ownerId) : undefined,
     expectedReadyOn: row.readyOn,
+    quote: row.ownerId && row.quote ? { ...row.quote } : undefined,
     pickup: withOwner
       ? {
           postalCode: ownerRow(row.ownerId as string).postalCode ?? "",
@@ -575,6 +578,7 @@ function toJob(row: OrderRow): Job {
     acceptedAt:
       (release ? release.acceptedAt : row.acceptedAt) ?? row.createdAt,
     readyOn: row.readyOn ?? "",
+    quote: !release && row.quote ? { ...row.quote } : undefined,
     printingAt: release ? release.printingAt : row.printingAt,
     readyAt: release ? undefined : row.readyAt,
     pickupWindow: release ? undefined : row.pickupWindow,
@@ -724,6 +728,7 @@ export async function getOwnerProfile(): Promise<OwnerProfile> {
       spools: s.spools,
       colours: s.colourIds.map((id) => COLOURS[id]),
     })),
+    prices: o.prices && structuredClone(o.prices),
   };
 }
 
@@ -731,13 +736,15 @@ function onboarding(o: OwnerRow): OwnerOnboarding {
   const printer = !!o.printer && !!o.buildVolumeMm;
   const filament = o.stock.some((s) => s.colourIds.length > 0);
   const pickup = !!o.postalCode && !!o.area;
-  const doneCount = [printer, filament, pickup].filter(Boolean).length;
+  const prices = !!o.prices;
+  const doneCount = [printer, filament, pickup, prices].filter(Boolean).length;
   return {
     printer,
     filament,
     pickup,
+    prices,
     doneCount,
-    canGoLive: doneCount === 3,
+    canGoLive: doneCount === 4,
     acceptingJobs: o.acceptingJobs,
   };
 }
@@ -795,6 +802,13 @@ export async function getPickupWindowOptions(): Promise<string[]> {
 // ---------- writes (called only from ../actions.ts) ----------
 
 const ok = { ok: true, data: undefined } as const;
+
+/** Highest total a maker can give for one order: S$ 10,000. */
+const MAX_TOTAL_CENTS = 1_000_000;
+/** Longest note a maker can add to their total. */
+const NOTE_MAX = 300;
+/** Highest single rate: S$ 1,000. */
+const MAX_RATE_CENTS = 100_000;
 
 const fail = (code: ActionErrorCode, error: string): ActionResult<never> => ({
   ok: false,
@@ -1165,6 +1179,7 @@ export async function confirmCollected(id: string): Promise<ActionResult> {
 export async function acceptRequest(
   id: string,
   readyOn: string,
+  quote: Quote,
 ): Promise<ActionResult<{ id: string }>> {
   sweepExpired();
   const row = db.orders.find((o) => o.id === id);
@@ -1184,6 +1199,18 @@ export async function acceptRequest(
     return fail("invalid_state", "You declined this request.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(readyOn))
     return fail("invalid_input", "Choose when it will be ready.");
+  if (
+    !Number.isInteger(quote.totalCents) ||
+    quote.totalCents <= 0 ||
+    quote.totalCents > MAX_TOTAL_CENTS
+  )
+    return fail(
+      "invalid_input",
+      "Enter your total for this order, up to S$ 10,000.",
+    );
+  const note = quote.note?.trim();
+  if (note && note.length > NOTE_MAX)
+    return fail("invalid_input", `Keep the note under ${NOTE_MAX} characters.`);
   const owner = ownerRow(CURRENT_OWNER_ID);
   const reason = cantPrint(row, owner);
   if (reason) return fail("no_stock", `${reason}.`);
@@ -1192,6 +1219,7 @@ export async function acceptRequest(
   row.ownerId = CURRENT_OWNER_ID;
   row.acceptedAt = at;
   row.readyOn = readyOn;
+  row.quote = { totalCents: quote.totalCents, note: note || undefined };
   row.collectionCode = String(1000 + Math.floor(Math.random() * 9000));
   // Only owners still waiting are cleared; a decline stays a decline
   for (const c of row.candidates)
@@ -1362,6 +1390,7 @@ export async function releaseJob(
     row.askedBefore.push(CURRENT_OWNER_ID);
   row.ownerId = undefined;
   row.readyOn = undefined;
+  row.quote = undefined;
   row.collectionCode = undefined;
   row.printedLineIds = [];
   // The next owner starts their own steps
@@ -1412,7 +1441,7 @@ export async function setAcceptingJobs(on: boolean): Promise<ActionResult> {
   if (on && !onboarding(owner).canGoLive)
     return fail(
       "invalid_state",
-      "Finish your printer, filament and pickup area first.",
+      "Finish your printer, filament, pickup area and prices first.",
     );
   owner.acceptingJobs = on;
   return ok;
@@ -1496,4 +1525,62 @@ export async function updatePickupLocation(input: {
   owner.postalCode = postalCode;
   owner.area = area;
   return { ok: true, data: { area } };
+}
+
+/** The prices step. Every rate is required except bulk; per gram, every material in stock. */
+export async function savePrices(prices: MakerPrices): Promise<ActionResult> {
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  const rate = (cents: number) =>
+    Number.isInteger(cents) && cents >= 0 && cents <= MAX_RATE_CENTS;
+  if (
+    ![
+      prices.minOrderCents,
+      prices.setupFeeCents,
+      prices.longPrintPerHourCents,
+      prices.multiColourPerModelCents,
+    ].every(rate)
+  )
+    return fail("invalid_input", "Enter every price, from S$ 0 to S$ 1,000.");
+  const stocked = owner.stock
+    .filter((s) => s.colourIds.length > 0)
+    .map((s) => s.material);
+  const perGramCents: MakerPrices["perGramCents"] = {};
+  for (const material of stocked) {
+    const cents = prices.perGramCents[material];
+    if (cents === undefined || !rate(cents) || cents === 0) {
+      const name = MATERIALS.find((m) => m.id === material)?.name ?? material;
+      return fail("invalid_input", `Enter your price per gram for ${name}.`);
+    }
+    perGramCents[material] = cents;
+  }
+  if (
+    !Number.isInteger(prices.urgentPercent) ||
+    prices.urgentPercent < 0 ||
+    prices.urgentPercent > 200
+  )
+    return fail("invalid_input", "Enter an urgent extra from 0% to 200%.");
+  const bulk = prices.bulk;
+  if (
+    bulk &&
+    (!Number.isInteger(bulk.pieces) ||
+      bulk.pieces < 2 ||
+      bulk.pieces > 1000 ||
+      !Number.isInteger(bulk.totalCents) ||
+      bulk.totalCents <= 0 ||
+      bulk.totalCents > MAX_TOTAL_CENTS)
+  )
+    return fail(
+      "invalid_input",
+      "For a bulk price, enter at least 2 pieces and a price.",
+    );
+  owner.prices = {
+    minOrderCents: prices.minOrderCents,
+    setupFeeCents: prices.setupFeeCents,
+    perGramCents,
+    longPrintPerHourCents: prices.longPrintPerHourCents,
+    multiColourPerModelCents: prices.multiColourPerModelCents,
+    urgentPercent: prices.urgentPercent,
+    bulk: bulk && { pieces: bulk.pieces, totalCents: bulk.totalCents },
+  };
+  return ok;
 }

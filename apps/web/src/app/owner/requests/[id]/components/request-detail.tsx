@@ -22,7 +22,12 @@ import {
   declineRequestAction,
   undoDeclineRequestAction,
 } from "@web/lib/actions";
-import type { LineCheck, ReadyOnOption, Request } from "@web/lib/data/types";
+import type {
+  LineCheck,
+  MakerPrices,
+  ReadyOnOption,
+  Request,
+} from "@web/lib/data/types";
 import { formatDimensions, formatKm, formatMinutes } from "@web/lib/format";
 import {
   Check,
@@ -42,12 +47,14 @@ export function RequestDetail({
   readyOn,
   postalCode,
   ownerArea,
+  prices,
   now,
 }: {
   request: Request;
   readyOn: ReadyOnOption[];
   postalCode: string;
   ownerArea: string;
+  prices?: MakerPrices;
   now: number;
 }) {
   const router = useRouter();
@@ -253,6 +260,7 @@ export function RequestDetail({
                   readyOn={readyOn}
                   postalCode={postalCode}
                   ownerArea={ownerArea}
+                  prices={prices}
                   now={now}
                   label={
                     r.models > 1 ? `Accept all ${r.models} models` : "Accept"

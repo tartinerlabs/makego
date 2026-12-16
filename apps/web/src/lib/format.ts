@@ -43,6 +43,11 @@ export function formatDimensions([w, d, h]: [number, number, number]) {
   return `${w} × ${d} × ${h} mm`;
 }
 
+/** "S$ 12.50" (en-SG writes S$ as "$", so the prefix is added by hand) */
+export function formatSgd(cents: number) {
+  return `S$ ${(cents / 100).toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 /** "3 h 20 m" */
 export function formatMinutes(minutes: number) {
   const h = Math.floor(minutes / 60);

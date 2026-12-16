@@ -11,6 +11,7 @@ import {
   getOwnerProfile,
   getPrinterModels,
 } from "@web/lib/data";
+import { formatSgd } from "@web/lib/format";
 import { Check, Clock, MapPin, Package } from "lucide-react";
 import type { Metadata } from "next";
 import NextLink from "next/link";
@@ -18,11 +19,12 @@ import { type ReactNode, Suspense } from "react";
 import { FilamentForm } from "./components/filament-form";
 import { GoLiveCard } from "./components/go-live-card";
 import { PickupForm } from "./components/pickup-form";
+import { PricesForm } from "./components/prices-form";
 import { PrinterForm } from "./components/printer-form";
 
 export const metadata: Metadata = { title: "Print for people near you" };
 
-const SETUP_STEPS = ["printer", "filament", "pickup"] as const;
+const SETUP_STEPS = ["printer", "filament", "pickup", "prices"] as const;
 type SetupStep = (typeof SETUP_STEPS)[number];
 
 const STEP_COPY: Record<
@@ -48,6 +50,13 @@ const STEP_COPY: Record<
     active:
       "Customers collect from you in person. We use this to sort you by distance.",
     cta: "Add pickup area",
+  },
+  prices: {
+    title: "Your prices",
+    help: "Your guide when you price an order. Customers only see the one total you give.",
+    active:
+      "Your guide when you price an order. Customers don't see these rates, only the one total you give when you accept. Change them any time in Profile.",
+    cta: "Add prices",
   },
 };
 
@@ -114,6 +123,20 @@ async function Onboarding({ searchParams }: Props) {
         next={nextHref("pickup")}
       />
     ),
+    prices: (
+      <PricesForm
+        materials={profile.stock
+          .filter((s) => s.colours.length > 0)
+          .map((s) => ({
+            id: s.material,
+            name:
+              options.materials.find((m) => m.id === s.material)?.name ??
+              s.material,
+          }))}
+        prices={profile.prices}
+        next={nextHref("prices")}
+      />
+    ),
   };
 
   return (
@@ -126,14 +149,14 @@ async function Onboarding({ searchParams }: Props) {
               id="setup-h"
               className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]"
             >
-              Set up three things
+              Set up four things
             </h1>
           ) : (
             <h2
               id="setup-h"
               className="text-xl font-semibold tracking-[-0.02em]"
             >
-              Set up three things
+              Set up four things
             </h2>
           )}
           <span className="text-sm text-muted">
@@ -141,7 +164,7 @@ async function Onboarding({ searchParams }: Props) {
               <DoneCount state={state} />
             ) : (
               <>
-                About <span className="font-mono tabular-nums">3</span> minutes
+                About <span className="font-mono tabular-nums">4</span> minutes
               </>
             )}
           </span>
@@ -150,8 +173,8 @@ async function Onboarding({ searchParams }: Props) {
           <ProgressBar
             aria-label="Setup progress"
             value={state.doneCount}
-            maxValue={3}
-            valueLabel={`${state.doneCount} of 3 done`}
+            maxValue={4}
+            valueLabel={`${state.doneCount} of 4 done`}
             size="sm"
           >
             <ProgressBar.Track>
@@ -200,7 +223,7 @@ async function Onboarding({ searchParams }: Props) {
         area={profile.area}
         // How they'll hear about requests, once they're about to go live
         emailAlerts={
-          state.canGoLive || active === "pickup" ? profile.emailAlerts : null
+          state.canGoLive || active === "prices" ? profile.emailAlerts : null
         }
       />
     </>
@@ -259,7 +282,7 @@ function DoneCount({ state }: { state: OwnerOnboarding }) {
   return (
     <>
       <span className="font-mono tabular-nums">{state.doneCount}</span> of{" "}
-      <span className="font-mono tabular-nums">3</span> done
+      <span className="font-mono tabular-nums">4</span> done
     </>
   );
 }
@@ -367,7 +390,17 @@ function summary(
         return `${name} (${n} ${n === 1 ? "colour" : "colours"})`;
       })
       .join(" · ");
-  return `${profile.area} · ${profile.postalCode}`;
+  if (step === "pickup") return `${profile.area} · ${profile.postalCode}`;
+  const prices = profile.prices;
+  if (!prices) return "";
+  return [
+    `Min ${formatSgd(prices.minOrderCents)}`,
+    `Setup ${formatSgd(prices.setupFeeCents)}`,
+    ...Object.entries(prices.perGramCents).map(
+      ([id, cents = 0]) =>
+        `${materials.find((m) => m.id === id)?.name ?? id} ${formatSgd(cents)}/g`,
+    ),
+  ].join(" · ");
 }
 
 function OnboardingSkeleton() {
@@ -375,7 +408,7 @@ function OnboardingSkeleton() {
     <div aria-hidden="true" className="flex flex-col gap-4">
       <Skeleton className="h-9 w-72 rounded-lg" />
       <Skeleton className="h-1.5 w-full rounded-full" />
-      {[0, 1, 2].map((i) => (
+      {[0, 1, 2, 3].map((i) => (
         <Card key={i} className="flex-row items-center gap-4">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="flex flex-1 flex-col gap-2">

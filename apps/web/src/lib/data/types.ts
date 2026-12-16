@@ -170,6 +170,8 @@ export type Order = OrderTotals & {
   owner?: OwnerSummary;
   /** Set by the owner when accepting (ISO date). */
   expectedReadyOn?: string;
+  /** The maker's total, from acceptance on. */
+  quote?: Quote;
   /** From acceptance on: the owner's postal code; the window once Ready. */
   pickup?: { postalCode: string; window?: string };
   /** Shown to the customer from acceptance on; the owner types it in at handover. */
@@ -269,6 +271,8 @@ export type Job = OrderTotals & {
   acceptedAt: string;
   /** The date the owner said it will be ready (ISO date, YYYY-MM-DD). */
   readyOn: string;
+  /** The total this owner gave when accepting. Unset on jobs from before pricing. */
+  quote?: Quote;
   printingAt?: string;
   readyAt?: string;
   /** Chosen when marking ready. */
@@ -343,6 +347,33 @@ export type StockMaterial = {
   colours: Colour[];
 };
 
+/**
+ * A maker's rates, in Singapore cents. A guide for the one total they give when
+ * accepting; customers never see these, only that total.
+ */
+export type MakerPrices = {
+  minOrderCents: number;
+  /** Added once per order. */
+  setupFeeCents: number;
+  /** Per gram, for each material the maker has priced. */
+  perGramCents: Partial<Record<MaterialId, number>>;
+  /** For prints over 10 hours, charged for every hour of the print. */
+  longPrintPerHourCents: number;
+  /** For each model printed in 2 or more colours. */
+  multiColourPerModelCents: number;
+  /** Extra for orders needed sooner than the maker's usual time. */
+  urgentPercent: number;
+  /** Optional lump-sum price for this many copies of one model. */
+  bulk?: { pieces: number; totalCents: number };
+};
+
+/** The maker's total for an order, given when accepting. */
+export type Quote = {
+  totalCents: number;
+  /** What the price includes, for the customer. */
+  note?: string;
+};
+
 export type OwnerProfile = OwnerSummary & {
   acceptingJobs: boolean;
   /** New-request emails. Browser notifications are set per browser. */
@@ -354,6 +385,8 @@ export type OwnerProfile = OwnerSummary & {
   /** Width × depth × height in millimetres. */
   buildVolumeMm: [number, number, number];
   stock: StockMaterial[];
+  /** Unset until the prices step is saved. */
+  prices?: MakerPrices;
 };
 
 /** A printer model offered in setup. */
@@ -368,9 +401,10 @@ export type OwnerOnboarding = {
   printer: boolean;
   filament: boolean;
   pickup: boolean;
-  /** 0–3. */
+  prices: boolean;
+  /** 0–4. */
   doneCount: number;
-  /** All three steps done, so Accept new requests can be turned on. */
+  /** All four steps done, so Accept new requests can be turned on. */
   canGoLive: boolean;
   acceptingJobs: boolean;
 };

@@ -69,6 +69,10 @@ const plural = (count: number, word: string) =>
 /** "Jun Hao T." -> "Jun Hao" */
 const firstName = (name: string) => name.replace(/\s+\S\.$/, "");
 
+/** "S$ 12.50", from whole cents. */
+const sgd = (cents: number) =>
+  `S$ ${(cents / 100).toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 const material = (id: string) => id.toUpperCase() as Material;
 
 /** "about 1 km": whole km only, so it can't pinpoint a home. */
@@ -285,6 +289,10 @@ export function toAppOrder(order: ApiOrder, saved: SavedModel[]): Order | null {
     askedBefore: order.askedBefore.map(toOwner),
     maxOwners: MAX_OWNERS_AGAIN,
     collectedAt: order.collectedAt && weekdayDayTime(order.collectedAt),
+    price: order.quote && {
+      total: sgd(order.quote.totalCents),
+      note: order.quote.note,
+    },
     chat: order.chat && {
       state: order.chat.state,
       messages: [],
