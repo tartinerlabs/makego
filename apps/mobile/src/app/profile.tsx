@@ -1,5 +1,6 @@
 import { FieldGroup, Host, ListItem, Text } from "@expo/ui";
 import { initialsOf } from "@mobile/components/account-button";
+import { useMakerSetup } from "@mobile/components/maker-setup";
 import { ModelTile } from "@mobile/components/model-tile";
 import { models } from "@mobile/data/mock";
 import { useCart, useProfile } from "@mobile/data/store";
@@ -55,6 +56,9 @@ export default function ProfileScreen() {
   // Logged in only when the session carries a user; the client can return
   // an object without one (e.g. when the API is unreachable).
   const session = data?.user ? data : null;
+  // Set up already: the maker card stops asking them to become one
+  const makerState = useMakerSetup(!!session).data?.state;
+  const isMaker = !!(makerState?.canGoLive || makerState?.acceptingJobs);
   const { profile, isLoaded, clear: clearProfile } = useProfile();
   const { clear: clearCart } = useCart();
   const queryClient = useQueryClient();
@@ -219,9 +223,13 @@ export default function ProfileScreen() {
           </ListItem>
         </FieldGroup.Section>
 
-        <FieldGroup.Section title="Become a maker">
+        <FieldGroup.Section title={isMaker ? "Maker" : "Become a maker"}>
           <ListItem
-            supportingText="Print for people near you. You stay a customer too."
+            supportingText={
+              makerState?.acceptingJobs
+                ? "You're taking requests from people near you."
+                : "Print for people near you. You stay a customer too."
+            }
             trailing={
               <View accessible={false} className="flex-row gap-1.5 pl-2">
                 {tiles.map((model) => (
@@ -236,21 +244,16 @@ export default function ProfileScreen() {
             }
           >
             <Text textStyle={{ fontSize: 17, fontWeight: "600" }}>
-              Have a 3D printer?
+              {isMaker ? "You're a maker" : "Have a 3D printer?"}
             </Text>
           </ListItem>
           <ListItem
-            onPress={() => openWeb("/owner/onboarding")}
-            trailing={
-              <SymbolView
-                name={{ ios: "arrow.up.right", android: "open_in_new" }}
-                size={13}
-                weight="semibold"
-                tintColor={link}
-              />
-            }
+            onPress={() => router.push("/maker-setup")}
+            trailing={<Detail />}
           >
-            <Text textStyle={{ color: link }}>Set up on the web</Text>
+            <Text textStyle={{ color: link }}>
+              {isMaker ? "Your maker setup" : "Set up as a maker"}
+            </Text>
           </ListItem>
         </FieldGroup.Section>
 

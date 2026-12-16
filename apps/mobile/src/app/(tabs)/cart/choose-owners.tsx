@@ -24,13 +24,14 @@ import {
   Card,
   colorKit,
   ListGroup,
+  PressableFeedback,
   Separator,
   Typography,
   useThemeColor,
   useToast,
 } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useEffect, useState, useTransition } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -79,6 +80,7 @@ function MakerRow({
   isDisabled = false,
   hint,
   onPress,
+  onShowProfile,
 }: {
   owner: Owner;
   /** Why this maker can't be picked; locks the row. */
@@ -87,27 +89,36 @@ function MakerRow({
   isDisabled?: boolean;
   hint?: string;
   onPress?: () => void;
+  /** Opens the maker's profile. Shows an info button when set. */
+  onShowProfile?: () => void;
 }) {
-  const accent = useThemeColor("accent");
+  const [accent, link] = useThemeColor(["accent", "link"]);
+  const name = owner.displayName ?? owner.name;
   const isLocked = reason !== undefined;
   const isOff = isLocked || isDisabled;
   return (
     <ListGroup.Item
       accessibilityRole="checkbox"
-      accessibilityLabel={`${owner.name}, ${owner.area}, ${owner.distance}, ${owner.printer}${isLocked ? `. Can’t pick: ${reason}` : ""}`}
+      accessibilityLabel={`${name}, ${owner.area}, ${owner.distance}, ${owner.printer}${isLocked ? `. Can’t pick: ${reason}` : ""}`}
       accessibilityHint={hint}
+      accessibilityActions={
+        onShowProfile ? [{ name: "profile", label: "View profile" }] : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "profile") onShowProfile?.();
+      }}
       accessibilityState={{ checked: isSelected, disabled: isOff }}
       disabled={isOff}
       onPress={onPress}
       className={isOff ? "opacity-50" : undefined}
     >
       <ListGroup.ItemPrefix>
-        <Avatar size="md" alt={owner.name}>
+        <Avatar size="md" alt={name}>
           <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
         </Avatar>
       </ListGroup.ItemPrefix>
       <ListGroup.ItemContent>
-        <ListGroup.ItemTitle>{owner.name}</ListGroup.ItemTitle>
+        <ListGroup.ItemTitle>{name}</ListGroup.ItemTitle>
         <ListGroup.ItemDescription>
           {owner.area} · {owner.distance} · {owner.printer}
         </ListGroup.ItemDescription>
@@ -117,6 +128,21 @@ function MakerRow({
           </ListGroup.ItemDescription>
         ) : null}
       </ListGroup.ItemContent>
+      {onShowProfile ? (
+        // VoiceOver reaches this through the row's "View profile" action.
+        <PressableFeedback
+          accessible={false}
+          onPress={onShowProfile}
+          className="size-11 items-center justify-center"
+        >
+          <SymbolView
+            name={{ ios: "info.circle", android: "info" }}
+            size={22}
+            tintColor={link}
+            accessible={false}
+          />
+        </PressableFeedback>
+      ) : null}
       <View accessible={false} className="w-6 items-end">
         {isSelected ? (
           <SymbolView
@@ -148,7 +174,14 @@ const joinNames = (names: string[]) =>
   names.join(", ").replace(/, ([^,]*)$/, " and $1");
 
 export default function ChooseOwnersScreen() {
-  const { orderId } = useLocalSearchParams<{ orderId?: string }>();
+  const { orderId, pick, picked, pickedAt } = useLocalSearchParams<{
+    orderId?: string;
+    /** Set by the maker profile sheet: the maker to pick or untick. */
+    pick?: string;
+    picked?: "1" | "0";
+    /** Changes on each tap in the sheet, so the same choice applies again. */
+    pickedAt?: string;
+  }>();
   const { lines, clear } = useCart();
   const {
     orders,
@@ -190,6 +223,20 @@ export default function ChooseOwnersScreen() {
       ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
       : [];
   const [chosen, setChosen] = useState<string[]>([]);
+  const maxOwners = order?.maxOwners ?? MAX_OWNERS_FIRST_ROUND;
+
+  // A choice made in the maker profile sheet. The sheet only offers it for a
+  // maker who can be picked, and the max still holds.
+  useEffect(() => {
+    if (!pick || !pickedAt) return;
+    setChosen((current) =>
+      picked === "1"
+        ? current.includes(pick) || current.length >= maxOwners
+          ? current
+          : [...current, pick]
+        : current.filter((id) => id !== pick),
+    );
+  }, [pick, picked, pickedAt, maxOwners]);
   /** Snapshot shown after sending, so it survives the cart being cleared. */
   const [sent, setSent] = useState<{
     names: string[];
@@ -479,7 +526,7 @@ export default function ChooseOwnersScreen() {
     );
   }
 
-  const max = order?.maxOwners ?? MAX_OWNERS_FIRST_ROUND;
+  const max = maxOwners;
 
   const items = order
     ? order.lines.map((line) => ({
@@ -520,7 +567,9 @@ export default function ChooseOwnersScreen() {
   const hiddenCount = order?.askedBefore?.length ?? 0;
   const ineligibleOwners = order ? [] : ineligible;
   const askedNames = joinNames(
-    (order?.askedBefore ?? []).map((asked) => firstName(asked.name)),
+    (order?.askedBefore ?? []).map(
+      (asked) => asked.displayName ?? firstName(asked.name),
+    ),
   );
 
   const count = chosen.length;
@@ -539,7 +588,7 @@ export default function ChooseOwnersScreen() {
     startTransition(async () => {
       const names = chosen.flatMap((id) => {
         const owner = eligibleOwners.find((o) => o.id === id);
-        return owner ? [firstName(owner.name)] : [];
+        return owner ? [owner.displayName ?? firstName(owner.name)] : [];
       });
       const tiles = items.slice(0, 2).map(({ image, hex }) => ({ image, hex }));
       try {
@@ -657,7 +706,7 @@ export default function ChooseOwnersScreen() {
                   id: owner.id,
                   coordinates: owner.areaCenter,
                   monogram: owner.initials,
-                  title: `${firstName(owner.name)}, ${owner.area}`,
+                  title: `${owner.displayName ?? firstName(owner.name)}, ${owner.area}`,
                   tintColor: chosen.includes(owner.id) ? accent : muted,
                 },
               ]
@@ -813,6 +862,22 @@ export default function ChooseOwnersScreen() {
                         : undefined
                     }
                     onPress={() => toggle(owner.id)}
+                    onShowProfile={
+                      order
+                        ? undefined
+                        : () =>
+                            router.push({
+                              pathname: "/cart/maker/[makerId]",
+                              params: {
+                                makerId: owner.id,
+                                state: isSelected
+                                  ? "picked"
+                                  : isDisabled
+                                    ? "full"
+                                    : "open",
+                              },
+                            })
+                    }
                   />
                 </Fragment>
               );
@@ -844,7 +909,16 @@ export default function ChooseOwnersScreen() {
                 {ineligibleOwners.map(({ owner, reason }, index) => (
                   <Fragment key={owner.id}>
                     {index > 0 ? <Separator className="mx-4" /> : null}
-                    <MakerRow owner={owner} reason={reason} />
+                    <MakerRow
+                      owner={owner}
+                      reason={reason}
+                      onShowProfile={() =>
+                        router.push({
+                          pathname: "/cart/maker/[makerId]",
+                          params: { makerId: owner.id, state: "locked" },
+                        })
+                      }
+                    />
                   </Fragment>
                 ))}
               </ListGroup>

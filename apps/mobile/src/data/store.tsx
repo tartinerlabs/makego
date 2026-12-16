@@ -1,6 +1,6 @@
 import { colours, models } from "@mobile/data/mock";
 import { toAppOrder } from "@mobile/data/orders";
-import type { CartLine, Order, SavedModel } from "@mobile/data/types";
+import type { CartLine, Order, Rating, SavedModel } from "@mobile/data/types";
 import { linkedModel, parseModelLink } from "@mobile/lib/model-link";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,6 +61,8 @@ type SavedStore = {
   /** Adds a model to Saved. Returns false when it was already there. */
   add: (model: SavedModel) => boolean;
   remove: (modelId: string) => void;
+  /** Renames a saved model, up to 80 characters. A blank name is ignored. */
+  rename: (modelId: string, name: string) => void;
   /** Empties Saved. Only the developer screen uses it. */
   clear: () => void;
   has: (modelId: string) => boolean;
@@ -69,6 +71,9 @@ type SavedStore = {
 };
 
 const SavedContext = createContext<SavedStore | null>(null);
+
+/** Longest model name, as when pasting a link. */
+const MAX_NAME = 80;
 
 export function SavedProvider({ children }: { children: ReactNode }) {
   // A new key: the old "saved-models" held ids of mock models only.
@@ -89,6 +94,13 @@ export function SavedProvider({ children }: { children: ReactNode }) {
     },
     remove: (modelId) =>
       setSaved((current) => current.filter((m) => m.id !== modelId)),
+    rename: (modelId, name) => {
+      const next = name.trim().slice(0, MAX_NAME).trim();
+      if (!next) return;
+      setSaved((current) =>
+        current.map((m) => (m.id === modelId ? { ...m, name: next } : m)),
+      );
+    },
     clear: () => setSaved(() => []),
     has: (modelId) => saved.some((m) => m.id === modelId),
     get: (modelId) =>
@@ -211,7 +223,10 @@ type OrdersStore = {
   resend: (orderId: string, ownerIds: string[]) => Promise<void>;
   /** Refreshes unread counts after the chat was opened. */
   markRead: (orderId: string) => void;
-  sendMessage: (orderId: string, text: string) => Promise<void>;
+  /** Text, a mock photo key from chatPhotos, or both. */
+  sendMessage: (orderId: string, text: string, photo?: string) => Promise<void>;
+  /** Rates the maker of a collected order, once. */
+  rate: (orderId: string, rating: Rating) => Promise<void>;
   /** Adds every line that came from a saved model back to the cart. Returns how many were added. */
   reorder: (orderId: string) => number;
 };
@@ -238,6 +253,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const chooseAgain = useMutation(trpc.orders.chooseAgain.mutationOptions());
   const cancelOrder = useMutation(trpc.orders.cancel.mutationOptions());
   const postMessage = useMutation(trpc.orders.sendMessage.mutationOptions());
+  const rateOrder = useMutation(trpc.orders.rate.mutationOptions());
   const collectOrder = useMutation(
     trpc.orders.confirmCollected.mutationOptions(),
   );
@@ -270,8 +286,18 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     markRead: () => {
       refresh();
     },
-    sendMessage: async (orderId, text) => {
-      orThrow(await postMessage.mutateAsync({ id: orderId, text }));
+    sendMessage: async (orderId, text, photo) => {
+      orThrow(
+        await postMessage.mutateAsync({
+          id: orderId,
+          text: text.trim() || undefined,
+          photo,
+        }),
+      );
+      await refresh();
+    },
+    rate: async (orderId, rating) => {
+      orThrow(await rateOrder.mutateAsync({ id: orderId, ...rating }));
       await refresh();
     },
     reorder: (orderId) => {

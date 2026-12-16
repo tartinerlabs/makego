@@ -1,0 +1,346 @@
+import { Button, FieldGroup, Host, ListItem, Switch, Text } from "@expo/ui";
+import { controlSize } from "@expo/ui/swift-ui/modifiers";
+import {
+  type MakerSetup,
+  SETUP_STEPS,
+  SetupFallback,
+  type SetupStep,
+  STEP_COPY,
+  STEP_HREF,
+  saveFailed,
+  useMakerSetup,
+} from "@mobile/components/maker-setup";
+import { sgd } from "@mobile/data/orders";
+import { authClient } from "@mobile/lib/auth-client";
+import { useTRPC } from "@mobile/lib/trpc";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { router, Stack } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { openBrowserAsync } from "expo-web-browser";
+import { useThemeColor, useToast } from "heroui-native";
+import { EmptyState } from "heroui-native-pro";
+import { useState, useTransition } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native";
+
+/** One line under a finished step, as on the web. */
+function summary(step: SetupStep, { profile, options }: MakerSetup) {
+  const materialName = (id: string) =>
+    options.materials.find((m) => m.id === id)?.name ?? id;
+  if (step === "profile") {
+    const p = profile.profile;
+    if (!p) return "";
+    return [
+      p.displayName,
+      p.kind === "business" ? "Registered business" : "Individual",
+      p.yearsExperience !== undefined &&
+        `${p.yearsExperience} ${p.yearsExperience === 1 ? "year" : "years"} printing`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (step === "printers")
+    return profile.printers
+      .map(
+        (p) =>
+          p.nickname ||
+          (p.brand === "Other" ? p.model : `${p.brand} ${p.model}`),
+      )
+      .join(" · ");
+  if (step === "filament")
+    return profile.stock
+      .filter((s) => s.colours.length > 0)
+      .map((s) => {
+        const n = s.colours.length;
+        return `${materialName(s.material)} (${n} ${n === 1 ? "colour" : "colours"})`;
+      })
+      .join(" · ");
+  if (step === "pickup") return `${profile.area} · ${profile.postalCode}`;
+  const prices = profile.prices;
+  if (!prices) return "";
+  return [
+    `Min ${sgd(prices.minOrderCents)}`,
+    `Setup ${sgd(prices.setupFeeCents)}`,
+    ...Object.entries(prices.perGramCents).map(
+      ([id, cents = 0]) => `${materialName(id)} ${sgd(cents)}/g`,
+    ),
+  ].join(" · ");
+}
+
+/** Printers added without a photo, if any, as on the web. */
+function photosNeeded({ profile }: MakerSetup) {
+  const missing = profile.printers.filter((p) => !p.photos?.printer);
+  if (missing.length === 0) return undefined;
+  const names = missing
+    .map(
+      (p) =>
+        p.nickname || (p.brand === "Other" ? p.model : `${p.brand} ${p.model}`),
+    )
+    .join(", ");
+  return `Add a photo of each printer. Still needed: ${names}.`;
+}
+
+export default function MakerSetupScreen() {
+  const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
+  const { data, isPending: isSessionPending } = authClient.useSession();
+  // Logged in only when the session carries a user.
+  const session = data?.user ? data : null;
+  const setup = useMakerSetup(!!session);
+
+  const close = (
+    <Stack.Toolbar placement="left">
+      <Stack.Toolbar.Button tintColor={link} onPress={() => router.back()}>
+        Close
+      </Stack.Toolbar.Button>
+    </Stack.Toolbar>
+  );
+
+  if (isSessionPending) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background">
+        {close}
+        <ActivityIndicator accessibilityLabel="Loading" />
+      </View>
+    );
+  }
+
+  if (!session) {
+    return (
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="bg-background"
+        contentContainerClassName="w-full max-w-2xl self-center p-4 pt-8"
+      >
+        {close}
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <SymbolView
+                name={{ ios: "person.crop.circle", android: "account_circle" }}
+                size={26}
+                tintColor={muted}
+              />
+            </EmptyState.Media>
+            <EmptyState.Title className="font-semibold">
+              Log in to become a maker
+            </EmptyState.Title>
+            <EmptyState.Description>
+              Your maker setup is kept with your account. You stay a customer
+              too.
+            </EmptyState.Description>
+          </EmptyState.Header>
+          <EmptyState.Content>
+            <Host matchContents seedColor={accent}>
+              <Button
+                variant="filled"
+                label="Log in"
+                modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
+                onPress={() => router.push("/login")}
+              />
+            </Host>
+          </EmptyState.Content>
+        </EmptyState>
+      </ScrollView>
+    );
+  }
+
+  if (!setup.data) {
+    return (
+      <View className="flex-1 bg-background">
+        {close}
+        <SetupFallback setup={setup} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      {close}
+      <Overview setup={setup.data} />
+    </>
+  );
+}
+
+function Overview({ setup }: { setup: MakerSetup }) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [accent, link, success, muted] = useThemeColor([
+    "accent",
+    "link",
+    "success",
+    "muted",
+  ]);
+  const { state, profile } = setup;
+  // Shown at once; put back if saving fails.
+  const [on, setOn] = useState(state.acceptingJobs);
+  const [isPending, startTransition] = useTransition();
+  const { mutateAsync: setAcceptingJobs } = useMutation(
+    trpc.maker.setAcceptingJobs.mutationOptions(),
+  );
+
+  const apply = (next: boolean) => {
+    setOn(next);
+    startTransition(async () => {
+      try {
+        const result = await setAcceptingJobs({ on: next });
+        if (!result.ok) {
+          setOn(!next);
+          Alert.alert(next ? "Not turned on" : "Not turned off", result.error);
+          return;
+        }
+        await queryClient.invalidateQueries({
+          queryKey: trpc.maker.setup.queryKey(),
+        });
+        if (next) toast.show({ label: "You’re taking requests" });
+      } catch (error) {
+        setOn(!next);
+        saveFailed(error, next ? "Not turned on" : "Not turned off");
+      }
+    });
+  };
+
+  // Turning it off asks first, as on the web.
+  const change = (next: boolean) => {
+    if (next) {
+      apply(true);
+      return;
+    }
+    Alert.alert(
+      "Stop accepting new requests?",
+      "Customers won't be able to pick you. Requests already waiting stay until they expire, and jobs you've accepted aren't affected.",
+      [
+        { text: "Keep accepting", style: "cancel" },
+        {
+          text: "Stop accepting",
+          style: "destructive",
+          onPress: () => apply(false),
+        },
+      ],
+    );
+  };
+
+  const openWeb = (path: string) =>
+    openBrowserAsync(`${process.env.EXPO_PUBLIC_API_URL}${path}`).catch(() =>
+      toast.show({ label: "Couldn't open the page" }),
+    );
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title:
+            state.canGoLive || state.acceptingJobs
+              ? "Your maker setup"
+              : "Become a maker",
+        }}
+      />
+      <Host seedColor={accent} style={{ flex: 1 }}>
+        <FieldGroup>
+          <FieldGroup.Section title="Set up five things">
+            {SETUP_STEPS.map((step, i) => {
+              const done = state[step];
+              return (
+                <ListItem
+                  key={step}
+                  onPress={() => router.push(STEP_HREF[step])}
+                  leading={
+                    <SymbolView
+                      name={
+                        done
+                          ? {
+                              ios: "checkmark.circle.fill",
+                              android: "check_circle",
+                            }
+                          : {
+                              ios: `${i + 1}.circle` as "1.circle",
+                              android: "radio_button_unchecked",
+                            }
+                      }
+                      size={26}
+                      tintColor={done ? success : muted}
+                      accessibilityLabel={done ? "Done" : `Step ${i + 1}`}
+                    />
+                  }
+                  supportingText={
+                    done
+                      ? summary(step, setup)
+                      : (step === "printers" && photosNeeded(setup)) ||
+                        `Not set up. ${STEP_COPY[step].help}`
+                  }
+                  trailing={
+                    Platform.OS === "ios" ? (
+                      <SymbolView
+                        name={{
+                          ios: "chevron.right",
+                          android: "chevron_right",
+                        }}
+                        size={13}
+                        weight="semibold"
+                        tintColor={muted}
+                      />
+                    ) : undefined
+                  }
+                >
+                  <Text textStyle={{ fontWeight: "600" }}>
+                    {STEP_COPY[step].title}
+                  </Text>
+                </ListItem>
+              );
+            })}
+            <FieldGroup.SectionFooter>
+              <Text>
+                {`${state.doneCount} of 5 done. About 5 minutes. You stay a customer too: your Saved, Cart and Orders don't change.`}
+              </Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+
+          <FieldGroup.Section>
+            <Switch
+              label="Accept new requests"
+              value={on}
+              disabled={(!state.canGoLive && !on) || isPending}
+              onValueChange={change}
+            />
+            <FieldGroup.SectionFooter>
+              <Text>
+                {state.canGoLive
+                  ? `Turn on to let customers near ${profile.area} pick you. Turn it off any time, like when you're away or your printers are busy.`
+                  : "Turns on after your details, printers, filament, pickup area and prices are set up."}
+              </Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+
+          {state.acceptingJobs ? (
+            <FieldGroup.Section>
+              <ListItem
+                onPress={() => openWeb("/owner")}
+                trailing={
+                  <SymbolView
+                    name={{ ios: "arrow.up.right", android: "open_in_new" }}
+                    size={13}
+                    weight="semibold"
+                    tintColor={link}
+                  />
+                }
+              >
+                <Text textStyle={{ color: link }}>See requests on the web</Text>
+              </ListItem>
+              <FieldGroup.SectionFooter>
+                <Text>
+                  Requests, jobs and your maker profile are on the web for now.
+                  You'll log in there with the same Google account.
+                </Text>
+              </FieldGroup.SectionFooter>
+            </FieldGroup.Section>
+          ) : null}
+        </FieldGroup>
+      </Host>
+    </>
+  );
+}

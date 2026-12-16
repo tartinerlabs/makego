@@ -12,12 +12,12 @@ import { useCart, useProfile } from "@mobile/data/store";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Card, Separator, Typography, useThemeColor } from "heroui-native";
-import { EmptyState } from "heroui-native-pro";
+import { EmptyState, NumberStepper } from "heroui-native-pro";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function CartScreen() {
-  const { lines, remove } = useCart();
+  const { lines, remove, setQty } = useCart();
   const { profile, isLoaded: isProfileLoaded } = useProfile();
   const insets = useSafeAreaInsets();
   const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
@@ -81,6 +81,10 @@ export default function CartScreen() {
         className="bg-background"
         contentContainerClassName="w-full max-w-2xl self-center p-4 gap-4"
       >
+        <Typography.Paragraph color="muted">
+          One maker prints all of it. One pickup, one chat.
+        </Typography.Paragraph>
+
         <Card accessibilityLabel="Models in your cart">
           <Card.Body className="gap-3">
             {items.map(({ line, model, colour }, index) => (
@@ -100,10 +104,25 @@ export default function CartScreen() {
                         {line.material} · {colour.name}
                       </Typography>
                     </View>
-                    <View className="flex-row items-center justify-between gap-2">
-                      <Typography type="body-sm" color="muted">
-                        Qty {line.qty}
-                      </Typography>
+                    <View className="flex-row flex-wrap items-center justify-between gap-2">
+                      <NumberStepper
+                        value={line.qty}
+                        onValueChange={(qty) => setQty(line.modelId, qty)}
+                        minValue={1}
+                        maxValue={20}
+                        accessibilityLabel={`Quantity of ${model.name}`}
+                      >
+                        {/* 38pt buttons; hitSlop brings the touch target to 44pt. */}
+                        <NumberStepper.DecrementButton
+                          accessibilityLabel={`One fewer ${model.name}`}
+                          hitSlop={3}
+                        />
+                        <NumberStepper.Value />
+                        <NumberStepper.IncrementButton
+                          accessibilityLabel={`One more ${model.name}`}
+                          hitSlop={3}
+                        />
+                      </NumberStepper>
                       <View className="flex-row items-center gap-4">
                         <Host
                           matchContents
@@ -177,35 +196,33 @@ export default function CartScreen() {
         className="border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
-        <Host
-          matchContents={{ vertical: true }}
-          seedColor={accent}
-          style={{ width: "100%", maxWidth: 640, alignSelf: "center" }}
-        >
-          <Button
-            variant="filled"
-            modifiers={largeButton}
-            disabled={!isProfileLoaded}
-            onPress={() =>
-              // The first time, ask where they'll collect before listing makers.
-              profile
-                ? router.push("/cart/choose-owners")
-                : router.push({
-                    pathname: "/postal-code",
-                    params: { next: "choose" },
-                  })
-            }
+        <View className="w-full max-w-2xl self-center flex-row items-center gap-3">
+          <Typography
+            type="body-sm"
+            color="muted"
+            className="flex-1"
+            style={{ fontVariant: ["tabular-nums"] }}
           >
-            <Text
-              style={{ width: "100%" }}
-              modifiers={
-                Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
+            {`${items.length} ${items.length === 1 ? "model" : "models"}, ${pieces} ${pieces === 1 ? "piece" : "pieces"}`}
+          </Typography>
+          <Host matchContents seedColor={accent}>
+            <Button
+              variant="filled"
+              label="Choose makers"
+              modifiers={largeButton}
+              disabled={!isProfileLoaded}
+              onPress={() =>
+                // The first time, ask where they'll collect before listing makers.
+                profile
+                  ? router.push("/cart/choose-owners")
+                  : router.push({
+                      pathname: "/postal-code",
+                      params: { next: "choose" },
+                    })
               }
-            >
-              {`Choose makers · ${pieces} ${pieces === 1 ? "item" : "items"}`}
-            </Text>
-          </Button>
-        </Host>
+            />
+          </Host>
+        </View>
       </View>
     </View>
   );

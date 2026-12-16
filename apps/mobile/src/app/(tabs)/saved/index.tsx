@@ -5,16 +5,21 @@ import { ModelTile } from "@mobile/components/model-tile";
 import { ShareSteps } from "@mobile/components/share-steps";
 import { models } from "@mobile/data/mock";
 import { useCart, useSaved } from "@mobile/data/store";
-import { router, Stack } from "expo-router";
+import type { SavedModel } from "@mobile/data/types";
+import brand from "@repo/brand";
+import { Link, router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   Chip,
   PressableFeedback,
   Typography,
   useThemeColor,
+  useToast,
 } from "heroui-native";
 import { useState } from "react";
 import {
+  Alert,
+  Linking,
   Text as NativeText,
   Platform,
   ScrollView,
@@ -24,7 +29,9 @@ import {
 
 export default function SavedScreen() {
   const { lines } = useCart();
-  const { models: savedModels, isLoaded } = useSaved();
+  const saved = useSaved();
+  const { models: savedModels, isLoaded } = saved;
+  const { toast } = useToast();
   const success = useThemeColor("success");
 
   const inCart = new Set(lines.map((line) => line.modelId));
@@ -39,7 +46,51 @@ export default function SavedScreen() {
     rows.push(savedModels.slice(i, i + columns));
   }
 
-  const pasteLink = () => router.push("/paste-link");
+  const addModel = () => router.push("/add-model");
+
+  const openCart = (model: SavedModel) =>
+    router.push({
+      pathname: "/add-to-cart/[modelId]",
+      params: { modelId: model.id },
+    });
+
+  const openSource = (model: SavedModel) =>
+    model.url &&
+    Linking.openURL(model.url).catch(() =>
+      toast.show({ label: `Couldn't open ${model.source}` }),
+    );
+
+  const rename = (model: SavedModel) =>
+    Alert.prompt(
+      "Rename model",
+      undefined,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Save",
+          onPress: (name?: string) => saved.rename(model.id, name ?? ""),
+        },
+      ],
+      "plain-text",
+      model.name,
+    );
+
+  // The cart line keeps its own copy of the model, so it stays.
+  const remove = (model: SavedModel) =>
+    Alert.alert(
+      "Remove from Saved?",
+      inCart.has(model.id)
+        ? "It stays in your cart."
+        : `You can share it to ${brand.name} again any time.`,
+      [
+        { text: "Keep", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => saved.remove(model.id),
+        },
+      ],
+    );
 
   return (
     <>
@@ -47,8 +98,8 @@ export default function SavedScreen() {
         <Stack.Toolbar.Button
           icon="plus"
           separateBackground
-          accessibilityLabel="Add a model by pasting its link"
-          onPress={pasteLink}
+          accessibilityLabel="Add a model"
+          onPress={addModel}
         />
       </AccountToolbar>
 
@@ -58,7 +109,7 @@ export default function SavedScreen() {
         contentContainerClassName={`w-full self-center p-4 gap-4 ${savedModels.length > 1 ? "max-w-5xl" : "max-w-2xl"}`}
       >
         {!isLoaded ? null : savedModels.length === 0 ? (
-          <SavedEmpty onPasteLink={pasteLink} />
+          <SavedEmpty onAddModel={addModel} />
         ) : (
           <View className="gap-5">
             {rows.map((row) => (
@@ -66,81 +117,117 @@ export default function SavedScreen() {
                 {row.map((model) => {
                   const isInCart = inCart.has(model.id);
                   return (
-                    <PressableFeedback
+                    <Link
                       key={model.id}
-                      className="flex-1 gap-2"
-                      accessibilityRole="button"
-                      accessibilityLabel={`${model.name}. ${model.isNew ? "New. " : ""}${model.fit?.message ?? `From ${model.source}.`}${isInCart ? " In cart." : ""}`}
-                      accessibilityHint={
-                        isInCart
-                          ? "Change its options in your cart"
-                          : "Choose material, colour and quantity"
-                      }
-                      onPress={() =>
-                        router.push({
-                          pathname: "/add-to-cart/[modelId]",
-                          params: { modelId: model.id },
-                        })
-                      }
+                      href={{
+                        pathname: "/model/[modelId]",
+                        params: { modelId: model.id },
+                      }}
+                      asChild
                     >
-                      <View>
-                        <ModelTile
-                          image={model.image}
-                          hex={model.hex}
-                          size="fill"
-                        />
-                        <View
-                          pointerEvents="none"
-                          accessible={false}
-                          importantForAccessibility="no-hide-descendants"
-                          className="absolute inset-x-2 top-2 flex-row justify-between"
+                      <Link.Trigger>
+                        <PressableFeedback
+                          className="flex-1 gap-2 rounded-2xl"
+                          accessibilityRole="button"
+                          accessibilityLabel={`${model.name}. ${model.isNew ? "New. " : ""}${isInCart ? "In cart." : (model.fit?.message ?? `From ${model.source}.`)}`}
+                          accessibilityHint="Shows the model's details. Touch and hold for more actions."
                         >
-                          {model.isNew ? (
-                            <Chip size="sm" variant="primary" color="accent">
-                              <Chip.Label>New</Chip.Label>
-                            </Chip>
-                          ) : (
-                            <View />
-                          )}
-                          {isInCart ? (
-                            <Chip size="sm" variant="secondary" color="default">
-                              <SymbolView
-                                name={{ ios: "checkmark", android: "check" }}
-                                size={12}
-                                weight="bold"
-                                tintColor={success}
-                              />
-                              <Chip.Label>In cart</Chip.Label>
-                            </Chip>
-                          ) : null}
-                        </View>
-                      </View>
-                      <View className="gap-0.5 px-0.5">
-                        <Typography type="body-sm" weight="semibold">
-                          {model.name}
-                        </Typography>
-                        {model.fit ? (
-                          <View className="flex-row items-start gap-1.5">
-                            <View
-                              className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
+                          <View>
+                            <ModelTile
+                              image={model.image}
+                              hex={model.hex}
+                              size="fill"
                             />
-                            <Typography
-                              type="body-xs"
-                              color={model.fit.ok ? "muted" : undefined}
-                              className={
-                                model.fit.ok ? "flex-1" : "flex-1 text-warning"
-                              }
+                            <View
+                              pointerEvents="none"
+                              accessible={false}
+                              importantForAccessibility="no-hide-descendants"
+                              className="absolute inset-x-2 top-2 flex-row justify-between"
                             >
-                              {model.fit.message}
-                            </Typography>
+                              {model.isNew ? (
+                                <Chip
+                                  size="sm"
+                                  variant="primary"
+                                  color="accent"
+                                >
+                                  <Chip.Label>New</Chip.Label>
+                                </Chip>
+                              ) : (
+                                <View />
+                              )}
+                            </View>
                           </View>
-                        ) : (
-                          <Typography type="body-xs" color="muted">
-                            {model.source}
-                          </Typography>
-                        )}
-                      </View>
-                    </PressableFeedback>
+                          <View className="gap-0.5 px-0.5">
+                            <Typography type="body-sm" weight="semibold">
+                              {model.name}
+                            </Typography>
+                            {isInCart ? (
+                              <View className="flex-row items-center gap-1">
+                                <SymbolView
+                                  name={{ ios: "checkmark", android: "check" }}
+                                  size={11}
+                                  weight="bold"
+                                  tintColor={success}
+                                  accessible={false}
+                                />
+                                <Typography type="body-xs" color="muted">
+                                  In cart
+                                </Typography>
+                              </View>
+                            ) : model.fit ? (
+                              <View className="flex-row items-start gap-1.5">
+                                <View
+                                  className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
+                                />
+                                <Typography
+                                  type="body-xs"
+                                  color={model.fit.ok ? "muted" : undefined}
+                                  className={
+                                    model.fit.ok
+                                      ? "flex-1"
+                                      : "flex-1 text-warning"
+                                  }
+                                >
+                                  {model.fit.message}
+                                </Typography>
+                              </View>
+                            ) : (
+                              <Typography type="body-xs" color="muted">
+                                {model.source}
+                              </Typography>
+                            )}
+                          </View>
+                        </PressableFeedback>
+                      </Link.Trigger>
+                      <Link.Menu>
+                        <Link.MenuAction
+                          icon="cart"
+                          onPress={() => openCart(model)}
+                        >
+                          {isInCart ? "Change in cart" : "Add to cart"}
+                        </Link.MenuAction>
+                        <Link.MenuAction
+                          icon="pencil"
+                          onPress={() => rename(model)}
+                        >
+                          Rename
+                        </Link.MenuAction>
+                        <Link.MenuAction
+                          icon="safari"
+                          hidden={!model.url}
+                          onPress={() => openSource(model)}
+                        >
+                          {`Open on ${model.source}`}
+                        </Link.MenuAction>
+                        <Link.MenuAction
+                          icon="trash"
+                          destructive
+                          onPress={() => remove(model)}
+                        >
+                          Remove from Saved
+                        </Link.MenuAction>
+                      </Link.Menu>
+                    </Link>
                   );
                 })}
                 {/* Keep a short last row's photos the same size. */}
@@ -163,7 +250,7 @@ const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
 const largeButton = Platform.OS === "ios" ? [controlSize("large")] : [];
 
 /** Nothing saved yet: show what Saved is for and how to fill it. */
-function SavedEmpty({ onPasteLink }: { onPasteLink: () => void }) {
+function SavedEmpty({ onAddModel }: { onAddModel: () => void }) {
   const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
   const [first, second] = models;
   const [showSites, setShowSites] = useState(false);
@@ -245,10 +332,10 @@ function SavedEmpty({ onPasteLink }: { onPasteLink: () => void }) {
         seedColor={accent}
         style={{ width: "100%" }}
       >
-        <Button variant="filled" onPress={onPasteLink} modifiers={largeButton}>
+        <Button variant="filled" onPress={onAddModel} modifiers={largeButton}>
           <Row spacing={6} alignment="center" modifiers={fullWidth}>
-            <Icon name="link" size={16} />
-            <Text>Paste a link</Text>
+            <Icon name="plus" size={16} />
+            <Text>Add a model</Text>
           </Row>
         </Button>
       </Host>

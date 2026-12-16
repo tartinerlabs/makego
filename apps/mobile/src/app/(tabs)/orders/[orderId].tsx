@@ -199,9 +199,19 @@ export default function OrderDetailScreen() {
   const pickupCodeLabel = order.pickup?.collectionCode
     ? `Pickup code ${order.pickup.collectionCode.split("").join(" ")}`
     : "";
+  const openRate = () =>
+    router.push({ pathname: "/rate/[orderId]", params: { orderId: order.id } });
+  const openReschedule = () =>
+    router.push({
+      pathname: "/orders/reschedule/[orderId]",
+      params: { orderId: order.id },
+    });
   const collect = () =>
     confirmCollected(order.id)
-      .then(() => toast.show({ label: "Marked as collected" }))
+      .then(() => {
+        toast.show({ label: "Marked as collected" });
+        openRate();
+      })
       .catch(() =>
         toast.show({
           label: "Couldn't mark the order as collected. Try again.",
@@ -243,9 +253,12 @@ export default function OrderDetailScreen() {
       {ready && owner && order.pickup ? (
         <Card>
           <Card.Body className="gap-3">
-            <Card.Title>
-              Your prints are waiting with {ownerFirstName}
-            </Card.Title>
+            <View className="gap-1">
+              <Card.Title>Your prints are ready in {owner.area}</Card.Title>
+              <Card.Description>
+                {ownerFirstName} has them waiting for you.
+              </Card.Description>
+            </View>
             <Surface
               variant="secondary"
               className="flex-row items-center justify-between gap-3"
@@ -447,6 +460,9 @@ export default function OrderDetailScreen() {
                   : `${ownerFirstName} accepted your order`}
               </Card.Title>
               <Card.Description>
+                {order.readyBy
+                  ? `${ownerFirstName} can have it ready by ${order.readyBy}. `
+                  : ""}
                 When it’s ready, {ownerFirstName} hands over all {pieces}{" "}
                 {plural(pieces, "piece")} together.
               </Card.Description>
@@ -591,6 +607,30 @@ export default function OrderDetailScreen() {
                         {order.pickup.window}
                       </ListGroup.ItemTitle>
                     </ListGroup.ItemContent>
+                  </ListGroup.Item>
+                </>
+              ) : null}
+              {ready ? (
+                <>
+                  <Separator className="mx-4" />
+                  <ListGroup.Item
+                    accessibilityRole="button"
+                    accessibilityLabel={`Change pickup time with ${ownerFirstName}`}
+                    onPress={openReschedule}
+                  >
+                    <ListGroup.ItemPrefix>
+                      <SymbolView
+                        name="calendar"
+                        size={20}
+                        tintColor={mutedColor}
+                      />
+                    </ListGroup.ItemPrefix>
+                    <ListGroup.ItemContent>
+                      <ListGroup.ItemTitle>
+                        Change pickup time
+                      </ListGroup.ItemTitle>
+                    </ListGroup.ItemContent>
+                    <ListGroup.ItemSuffix />
                   </ListGroup.Item>
                 </>
               ) : null}
@@ -743,7 +783,23 @@ export default function OrderDetailScreen() {
         <View className="gap-3">
           <Typography type="body-sm" color="muted" className="px-1">
             Printed by {owner.name}, {owner.area}
+            {order.rating
+              ? `. You rated ${ownerFirstName} ${order.rating.stars} out of 5.`
+              : ""}
           </Typography>
+          {order.rating ? null : (
+            <Host
+              matchContents={{ vertical: true }}
+              seedColor={accent}
+              style={{ width: "100%" }}
+            >
+              <Button variant="outlined" onPress={openRate} modifiers={large}>
+                <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                  {`Rate ${ownerFirstName}`}
+                </Text>
+              </Button>
+            </Host>
+          )}
           <Host
             matchContents={{ vertical: true }}
             seedColor={accent}

@@ -1,0 +1,16 @@
+import { Stack } from "expo-router";
+
+/** The Maker setup, presented from Account. Requests and jobs stay on the web. */
+export default function MakerSetupLayout() {
+  return (
+    <Stack>
+      <Stack.Screen name="index" options={{ title: "Become a maker" }} />
+      <Stack.Screen name="profile" options={{ title: "About you" }} />
+      <Stack.Screen name="printers" options={{ title: "Your printers" }} />
+      <Stack.Screen name="printer/[printerId]" options={{ title: "Printer" }} />
+      <Stack.Screen name="filament" options={{ title: "Filament in stock" }} />
+      <Stack.Screen name="pickup" options={{ title: "Pickup area" }} />
+      <Stack.Screen name="prices" options={{ title: "Your prices" }} />
+    </Stack>
+  );
+}

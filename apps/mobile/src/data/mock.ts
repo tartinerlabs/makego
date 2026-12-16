@@ -3,6 +3,7 @@ import type {
   Material,
   Order,
   Owner,
+  RatingTag,
   SavedModel,
 } from "@mobile/data/types";
 
@@ -307,7 +308,23 @@ export const linePhotos: Record<string, string> = {
 export const chatPhotos: Record<string, string> = {
   "knob-shaft": photo("photo-1684770114368-6e01b4f8741a"),
   "test-ring": photo("photo-1758387836566-6a342434f5b4"),
+  bed: photo("photo-1603539444875-76e7684265f6"),
+  // Photos the customer can send until the app picks real ones.
+  "old-part": photo("photo-1784116740374-d11f491a5999"),
+  "desk-space": photo("photo-1644874286981-c21d8f43e2f2"),
 };
+
+/** Mock photo keys the customer can attach in chat, until there is a photo picker. */
+export const customerChatPhotoKeys = ["old-part", "desk-space"] as const;
+
+/** Quick tags on the rating sheet, in order. */
+export const ratingTags: { id: RatingTag; label: string }[] = [
+  { id: "clean", label: "Clean prints" },
+  { id: "on-time", label: "On time" },
+  { id: "easy-pickup", label: "Easy pickup" },
+  { id: "quick-replies", label: "Quick replies" },
+  { id: "well-packed", label: "Well packed" },
+];
 
 export const statusLabel: Record<Order["status"], string> = {
   requested: "Requested",

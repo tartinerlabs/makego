@@ -9,6 +9,15 @@ export default function CartLayout() {
         options={{ title: "Cart", headerLargeTitle: true }}
       />
       <Stack.Screen name="choose-owners" options={{ title: "Choose makers" }} />
+      <Stack.Screen
+        name="maker/[makerId]"
+        options={{
+          presentation: "formSheet",
+          headerShown: false,
+          sheetAllowedDetents: [0.6, 1],
+          sheetGrabberVisible: true,
+        }}
+      />
     </Stack>
   );
 }

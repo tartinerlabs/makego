@@ -35,9 +35,9 @@ export default function LoginScreen() {
     >
       <View className="gap-2 px-2">
         <Typography.Heading type="h3" accessibilityRole="header">
-          {isCart ? "Log in to start your " : "Log in to "}
+          {isCart ? "Log in to send " : "Log in to "}
           <Typography.Heading type="h3" className="text-link">
-            {isCart ? "cart" : brand.name}
+            {isCart ? "requests" : brand.name}
           </Typography.Heading>
         </Typography.Heading>
         <Typography color="muted">
@@ -45,6 +45,11 @@ export default function LoginScreen() {
             ? "Your saved models come with you. New here? This creates your account."
             : "Log in to order prints. Your saved models come with you."}
         </Typography>
+        {isCart ? (
+          <Typography color="muted">
+            Makers see your first name only after they accept.
+          </Typography>
+        ) : null}
       </View>
 
       <Host

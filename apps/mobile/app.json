@@ -46,6 +46,14 @@
       ],
       "expo-maps",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Tinkroo uses your photos so you can show us your printer when you sign up as a Maker.",
+          "cameraPermission": "Tinkroo uses your camera so you can take a photo of your printer when you sign up as a Maker.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-sharing",
         {
           "ios": {

@@ -70,10 +70,16 @@ const plural = (count: number, word: string) =>
 const firstName = (name: string) => name.replace(/\s+\S\.$/, "");
 
 /** "S$ 12.50", from whole cents. */
-const sgd = (cents: number) =>
+export const sgd = (cents: number) =>
   `S$ ${(cents / 100).toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const material = (id: string) => id.toUpperCase() as Material;
+
+/** "Jun 2026" */
+const monthYear = (iso: string) => {
+  const d = sg(iso);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
 
 /** "about 1 km": whole km only, so it can't pinpoint a home. */
 export const toOwner = (maker: Maker): Owner => ({
@@ -85,6 +91,18 @@ export const toOwner = (maker: Maker): Owner => ({
   printer: maker.printer,
   prints: maker.printsDone,
   areaCenter: maker.areaCenter,
+  displayName: maker.displayName,
+  yearsExperience: maker.yearsExperience,
+  hours: maker.hours,
+  printers: maker.printers.map((p) => ({
+    name: p.brand === "Other" ? p.model : `${p.brand} ${p.model}`,
+    size: `${p.buildVolumeMm.join(" × ")} mm`,
+  })),
+  stock: maker.stock.map((s) => ({
+    material: material(s.material),
+    colours: s.colours,
+  })),
+  makerSince: monthYear(maker.makerSince),
 });
 
 const STEPS = ["Accepted", "Printing", "Ready to collect", "Collected"];
@@ -166,9 +184,16 @@ function summary(
     case "collected":
       return `${counts} · ${order.collectedAt ? day(order.collectedAt) : ""}`;
     default: {
-      const owner = order.owner
-        ? `${order.owner.name}, ${order.owner.area}`
-        : "";
+      // Accepted or printing: who has it and when it will be ready.
+      const readyBy =
+        order.status !== "ready" && order.expectedReadyOn
+          ? weekdayDay(order.expectedReadyOn)
+          : undefined;
+      const owner = !order.owner
+        ? ""
+        : readyBy
+          ? `${firstName(order.owner.name)}, ready ${readyBy}`
+          : `${order.owner.name}, ${order.owner.area}`;
       if (lines.length === 1) {
         const [line] = lines;
         return `${line.material} · ${line.colour} · ×${line.qty} · ${owner}`;
@@ -292,6 +317,15 @@ export function toAppOrder(order: ApiOrder, saved: SavedModel[]): Order | null {
     price: order.quote && {
       total: sgd(order.quote.totalCents),
       note: order.quote.note,
+    },
+    readyBy:
+      order.expectedReadyOn && (status === "accepted" || status === "printing")
+        ? weekdayDay(order.expectedReadyOn)
+        : undefined,
+    rating: order.rating && {
+      stars: order.rating.stars,
+      tags: order.rating.tags,
+      comment: order.rating.comment,
     },
     chat: order.chat && {
       state: order.chat.state,

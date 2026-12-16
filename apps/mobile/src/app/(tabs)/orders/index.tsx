@@ -6,8 +6,10 @@ import { StatusChip } from "@mobile/components/status-chip";
 import { statusLabel } from "@mobile/data/mock";
 import { useOrders } from "@mobile/data/store";
 import type { Order } from "@mobile/data/types";
+import { useTRPC } from "@mobile/lib/trpc";
+import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   Card,
@@ -113,9 +115,28 @@ function NeedsYouCard({ order }: { order: Order }) {
   );
 }
 
+/** The bell in the header, marked while there are unread notifications. */
+function NotificationsButton() {
+  const trpc = useTRPC();
+  const router = useRouter();
+  const { data } = useQuery(trpc.notifications.list.queryOptions());
+  const unread = data?.filter((n) => !n.read).length ?? 0;
+  return (
+    <Stack.Toolbar.Button
+      icon={unread > 0 ? "bell.badge" : "bell"}
+      separateBackground
+      accessibilityLabel={
+        unread > 0 ? `Notifications, ${unread} new` : "Notifications"
+      }
+      onPress={() => router.push("/orders/notifications")}
+    />
+  );
+}
+
 /** Grouped list of compact rows with a photo, title, status and summary. */
 function OrderList({ orders, label }: { orders: Order[]; label: string }) {
   const router = useRouter();
+  const accentColor = useThemeColor("accent");
 
   return (
     <ListGroup accessibilityLabel={label}>
@@ -150,6 +171,25 @@ function OrderList({ orders, label }: { orders: Order[]; label: string }) {
               </ListGroup.ItemContent>
               {order.unread ? (
                 <UnreadBadge count={order.unread} />
+              ) : order.status === "collected" && !order.rating ? (
+                <Host
+                  matchContents
+                  seedColor={accentColor}
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rate ${order.owner?.name ?? "your maker"}`}
+                >
+                  <Button
+                    variant="outlined"
+                    label="Rate"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/rate/[orderId]",
+                        params: { orderId: order.id },
+                      })
+                    }
+                  />
+                </Host>
               ) : (
                 <ListGroup.ItemSuffix />
               )}
@@ -226,7 +266,9 @@ export default function OrdersScreen() {
         className="bg-background"
         contentContainerClassName="w-full max-w-2xl self-center p-4 pt-8"
       >
-        <AccountToolbar />
+        <AccountToolbar>
+          <NotificationsButton />
+        </AccountToolbar>
         <EmptyState>
           <EmptyState.Header>
             <EmptyState.Media variant="icon">
@@ -267,7 +309,9 @@ export default function OrdersScreen() {
       className="bg-background"
       contentContainerClassName="w-full max-w-2xl self-center p-4 gap-3"
     >
-      <AccountToolbar />
+      <AccountToolbar>
+        <NotificationsButton />
+      </AccountToolbar>
       {needsYou.length > 0 ? (
         <>
           <Typography.Heading
@@ -303,7 +347,7 @@ export default function OrdersScreen() {
             accessibilityRole="header"
             className="mx-1 mt-3"
           >
-            Done
+            Collected
           </Typography.Heading>
           <OrderList orders={done} label="Collected orders" />
         </>

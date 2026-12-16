@@ -1,4 +1,4 @@
-export type Material = "PLA" | "PETG" | "TPU";
+export type Material = "PLA" | "PETG" | "TPU" | "ABS" | "ASA" | "PA-CF";
 
 export type Colour = {
   id: string;
@@ -56,6 +56,31 @@ export type Owner = {
    * plus a fixed offset. Never their address.
    */
   areaCenter?: { latitude: number; longitude: number };
+  /** The name on their profile, e.g. "Jun Hao Prints". Set when it came from the API. */
+  displayName?: string;
+  yearsExperience?: number;
+  /** Opening hours, as the maker wrote them. */
+  hours?: string;
+  /** Each printer, e.g. { name: "Prusa CORE One", size: "250 × 220 × 270 mm" }. */
+  printers?: { name: string; size: string }[];
+  /** Materials with the colours in stock. */
+  stock?: { material: Material; colours: Colour[] }[];
+  /** "Jun 2026": when they started making on Tinkroo. */
+  makerSince?: string;
+};
+
+export type RatingTag =
+  | "clean"
+  | "on-time"
+  | "easy-pickup"
+  | "quick-replies"
+  | "well-packed";
+
+/** The customer's rating of the maker, once per collected order. */
+export type Rating = {
+  stars: number;
+  tags: RatingTag[];
+  comment?: string;
 };
 
 export type OrderStatus =
@@ -138,6 +163,10 @@ export type Order = {
   collectedAt?: string;
   /** The maker's total from acceptance, e.g. "S$ 12.50", and their note. */
   price?: { total: string; note?: string };
+  /** The day the maker said it will be ready, e.g. "Fri 18 Dec". */
+  readyBy?: string;
+  /** Set once the customer rated a collected order. */
+  rating?: Rating;
   chat?: OrderChat;
   timeline: { label: string; date?: string }[];
   unread?: number;

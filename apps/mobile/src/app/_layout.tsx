@@ -93,6 +93,28 @@ function RootLayout() {
                         }}
                       />
                       <Stack.Screen
+                        name="model/[modelId]"
+                        options={{ title: "", headerBackTitle: "Saved" }}
+                      />
+                      <Stack.Screen
+                        name="add-model"
+                        options={{
+                          presentation: "formSheet",
+                          headerShown: false,
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="rate/[orderId]"
+                        options={{
+                          presentation: "formSheet",
+                          headerShown: false,
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
                         name="add-to-cart/[modelId]"
                         options={{
                           presentation: "modal",
@@ -102,6 +124,10 @@ function RootLayout() {
                       <Stack.Screen
                         name="profile"
                         options={{ presentation: "modal", title: "Account" }}
+                      />
+                      <Stack.Screen
+                        name="maker-setup"
+                        options={{ presentation: "modal", headerShown: false }}
                       />
                       <Stack.Screen
                         name="login"
