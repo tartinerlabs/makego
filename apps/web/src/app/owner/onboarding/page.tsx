@@ -10,6 +10,7 @@ import {
   getOrderOptions,
   getOwnerProfile,
   getPrinterModels,
+  getPrinterPhotos,
 } from "@web/lib/data";
 import { formatSgd } from "@web/lib/format";
 import { Check, Clock, MapPin, Package } from "lucide-react";
@@ -21,21 +22,37 @@ import { GoLiveCard } from "./components/go-live-card";
 import { PickupForm } from "./components/pickup-form";
 import { PricesForm } from "./components/prices-form";
 import { PrinterForm } from "./components/printer-form";
+import { PrintersList } from "./components/printers-list";
+import { ProfileForm } from "./components/profile-form";
 
 export const metadata: Metadata = { title: "Print for people near you" };
 
-const SETUP_STEPS = ["printer", "filament", "pickup", "prices"] as const;
+const SETUP_STEPS = [
+  "profile",
+  "printers",
+  "filament",
+  "pickup",
+  "prices",
+] as const;
 type SetupStep = (typeof SETUP_STEPS)[number];
 
 const STEP_COPY: Record<
   SetupStep,
   { title: string; help: string; active: string; cta: string }
 > = {
-  printer: {
-    title: "Your printer",
-    help: "We use its build volume to send you only models that fit.",
-    active: "We use its build volume to send you only models that fit.",
-    cta: "Add printer",
+  profile: {
+    title: "About you",
+    help: "Your name, experience and hours.",
+    active:
+      "Customers see your name, experience and hours. Your business details and phone stay with Tinkroo.",
+    cta: "Add your details",
+  },
+  printers: {
+    title: "Your printers",
+    help: "Each printer's size and a photo of it. We use the size to send you only models that fit.",
+    active:
+      "Add every printer you'll use, with a photo of each. A request comes to you if it fits any one of them.",
+    cta: "Add printers",
   },
   filament: {
     title: "Filament in stock",
@@ -60,7 +77,15 @@ const STEP_COPY: Record<
   },
 };
 
-type Props = { searchParams: Promise<{ step?: string | string[] }> };
+type Props = {
+  searchParams: Promise<{
+    step?: string | string[];
+    /** A printer id to edit, or "new". */
+    printer?: string | string[];
+    /** "profile" when opened from the Profile page, to go back there. */
+    from?: string | string[];
+  }>;
+};
 
 export default function OnboardingPage({ searchParams }: Props) {
   return (
@@ -73,8 +98,13 @@ export default function OnboardingPage({ searchParams }: Props) {
 }
 
 async function Onboarding({ searchParams }: Props) {
-  const { step: raw } = await searchParams;
-  const step = typeof raw === "string" ? raw : undefined;
+  const params = await searchParams;
+  const one = (v?: string | string[]) =>
+    typeof v === "string" ? v : undefined;
+  // Old links say "printer"
+  const step = one(params.step) === "printer" ? "printers" : one(params.step);
+  const printerParam = one(params.printer);
+  const fromProfile = one(params.from) === "profile";
   const [state, profile, options, printerModels] = await Promise.all([
     getOnboarding(),
     getOwnerProfile(),
@@ -85,7 +115,7 @@ async function Onboarding({ searchParams }: Props) {
   const active = SETUP_STEPS.find((s) => s === step);
 
   // The full palette isn't exposed yet: offer the colours customers can order
-  // plus any the owner already stocks.
+  // plus any the Maker already stocks.
   const palette = new Map<string, Colour>();
   for (const c of options.colours) palette.set(c.id, c);
   for (const s of profile.stock)
@@ -96,15 +126,51 @@ async function Onboarding({ searchParams }: Props) {
     const next = SETUP_STEPS.find((s) => s !== current && !state[s]);
     return next ? `/owner/onboarding?step=${next}` : "/owner/onboarding";
   };
+  const cancelHref = fromProfile ? "/owner/profile" : "/owner/onboarding";
+
+  const editing =
+    printerParam === "new" || profile.printers.length === 0
+      ? "new"
+      : profile.printers.find((p) => p.id === printerParam);
+  // The full photos only for the printer being edited
+  const savedPhotos =
+    editing && editing !== "new"
+      ? ((await getPrinterPhotos(editing.id)) ?? undefined)
+      : undefined;
+  const printersHref = fromProfile
+    ? "/owner/profile"
+    : "/owner/onboarding?step=printers";
 
   const forms: Record<SetupStep, ReactNode> = {
-    printer: (
-      <PrinterForm
-        printer={profile.printer}
-        buildVolumeMm={profile.buildVolumeMm}
-        models={printerModels}
-        next={nextHref("printer")}
+    profile: (
+      <ProfileForm
+        profile={profile.profile}
+        next={fromProfile ? "/owner/profile" : nextHref("profile")}
+        cancelHref={cancelHref}
       />
+    ),
+    printers: editing ? (
+      <PrinterForm
+        // A fresh form for each printer
+        key={editing === "new" ? "new" : editing.id}
+        printer={editing === "new" ? undefined : editing}
+        savedPhotos={savedPhotos}
+        models={printerModels}
+        next={printersHref}
+        cancelHref={profile.printers.length > 0 ? printersHref : cancelHref}
+      />
+    ) : (
+      <div className="flex flex-col gap-5">
+        <PrintersList printers={profile.printers} />
+        <div>
+          <NextLink
+            href={nextHref("printers")}
+            className={buttonVariants({ variant: "primary" })}
+          >
+            Done
+          </NextLink>
+        </div>
+      </div>
     ),
     filament: (
       <FilamentForm
@@ -149,14 +215,14 @@ async function Onboarding({ searchParams }: Props) {
               id="setup-h"
               className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]"
             >
-              Set up four things
+              Set up five things
             </h1>
           ) : (
             <h2
               id="setup-h"
               className="text-xl font-semibold tracking-[-0.02em]"
             >
-              Set up four things
+              Set up five things
             </h2>
           )}
           <span className="text-sm text-muted">
@@ -164,7 +230,7 @@ async function Onboarding({ searchParams }: Props) {
               <DoneCount state={state} />
             ) : (
               <>
-                About <span className="font-mono tabular-nums">4</span> minutes
+                About <span className="font-mono tabular-nums">5</span> minutes
               </>
             )}
           </span>
@@ -173,8 +239,8 @@ async function Onboarding({ searchParams }: Props) {
           <ProgressBar
             aria-label="Setup progress"
             value={state.doneCount}
-            maxValue={4}
-            valueLabel={`${state.doneCount} of 4 done`}
+            maxValue={5}
+            valueLabel={`${state.doneCount} of 5 done`}
             size="sm"
           >
             <ProgressBar.Track>
@@ -211,6 +277,7 @@ async function Onboarding({ searchParams }: Props) {
               n={i + 1}
               done={state[s]}
               summary={summary(s, profile, options.materials)}
+              todo={s === "printers" ? photosNeeded(profile) : undefined}
               showHelp={!active}
             />
           ),
@@ -235,7 +302,7 @@ function Intro() {
     {
       icon: Package,
       title: "Only requests you can print",
-      text: "Every model fits your printer, in a material and colour you stock.",
+      text: "Every model fits one of your printers, in a material and colour you stock.",
     },
     {
       icon: Clock,
@@ -282,7 +349,7 @@ function DoneCount({ state }: { state: OwnerOnboarding }) {
   return (
     <>
       <span className="font-mono tabular-nums">{state.doneCount}</span> of{" "}
-      <span className="font-mono tabular-nums">4</span> done
+      <span className="font-mono tabular-nums">5</span> done
     </>
   );
 }
@@ -322,12 +389,15 @@ function StepRow({
   n,
   done,
   summary,
+  todo,
   showHelp,
 }: {
   step: SetupStep;
   n: number;
   done: boolean;
   summary: string;
+  /** Shown instead of "Not set up" when the step is started but not done. */
+  todo?: string;
   showHelp: boolean;
 }) {
   const copy = STEP_COPY[step];
@@ -346,9 +416,11 @@ function StepRow({
         >
           {done
             ? summary
-            : showHelp
-              ? `Not set up. ${copy.help}`
-              : "Not set up"}
+            : todo
+              ? todo
+              : showHelp
+                ? `Not set up. ${copy.help}`
+                : "Not set up"}
         </p>
       </div>
       {done ? (
@@ -376,10 +448,26 @@ function summary(
   profile: OwnerProfile,
   materials: Material[],
 ) {
-  if (step === "printer") {
-    const [w, d, h] = profile.buildVolumeMm;
-    return `${profile.printer} · ${w} × ${d} × ${h} mm`;
+  if (step === "profile") {
+    const p = profile.profile;
+    if (!p) return "";
+    return [
+      p.displayName,
+      p.kind === "business" ? "Registered business" : "Individual",
+      p.yearsExperience !== undefined &&
+        `${p.yearsExperience} ${p.yearsExperience === 1 ? "year" : "years"} printing`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
+  if (step === "printers")
+    return profile.printers
+      .map(
+        (p) =>
+          p.nickname ||
+          (p.brand === "Other" ? p.model : `${p.brand} ${p.model}`),
+      )
+      .join(" · ");
   if (step === "filament")
     return profile.stock
       .filter((s) => s.colours.length > 0)
@@ -403,12 +491,25 @@ function summary(
   ].join(" · ");
 }
 
+/** Printers added without a photo, if any. */
+function photosNeeded(profile: OwnerProfile) {
+  const missing = profile.printers.filter((p) => !p.photos?.printer);
+  if (missing.length === 0) return undefined;
+  const names = missing
+    .map(
+      (p) =>
+        p.nickname || (p.brand === "Other" ? p.model : `${p.brand} ${p.model}`),
+    )
+    .join(", ");
+  return `Add a photo of each printer. Still needed: ${names}.`;
+}
+
 function OnboardingSkeleton() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-4">
       <Skeleton className="h-9 w-72 rounded-lg" />
       <Skeleton className="h-1.5 w-full rounded-full" />
-      {[0, 1, 2, 3].map((i) => (
+      {[0, 1, 2, 3, 4].map((i) => (
         <Card key={i} className="flex-row items-center gap-4">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="flex flex-1 flex-col gap-2">

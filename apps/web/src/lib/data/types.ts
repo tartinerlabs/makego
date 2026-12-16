@@ -12,7 +12,16 @@
  * - The collection code never reaches the owner's browser: the server compares it.
  */
 
-export type MaterialId = "pla" | "petg" | "tpu";
+export const MATERIAL_IDS = [
+  "pla",
+  "petg",
+  "tpu",
+  "abs",
+  "asa",
+  "pa-cf",
+] as const;
+
+export type MaterialId = (typeof MATERIAL_IDS)[number];
 
 export type Material = {
   id: MaterialId;
@@ -51,9 +60,121 @@ export type Person = { id: string; name: string; initials: string };
 
 export type OwnerSummary = Person & {
   area: string;
+  /** The first printer's "Brand Model", e.g. "Bambu Lab P1S". Empty before setup. */
   printer: string;
   printsDone: number;
 };
+
+// ---------- the Maker declaration form (decided 16 Dec; replaces connecting the printer) ----------
+
+export const PRINTER_BRANDS = [
+  "Prusa",
+  "Bambu Lab",
+  "Creality",
+  "Elegoo",
+  "Anycubic",
+  "Other",
+] as const;
+export type PrinterBrand = (typeof PRINTER_BRANDS)[number];
+
+export const PRINTER_TECHNOLOGIES = ["FDM", "SLA", "MSLA", "SLS"] as const;
+export type PrinterTechnology = (typeof PRINTER_TECHNOLOGIES)[number];
+
+/** Nozzle sizes a Maker can tick, in mm. FDM printers only. */
+export const NOZZLE_SIZES_MM = [0.2, 0.4, 0.6, 0.8] as const;
+
+export const COLOUR_SYSTEMS = [
+  "AMS",
+  "MMU",
+  "INDX",
+  "Toolchanger",
+  "Other",
+] as const;
+export type ColourSystem = (typeof COLOUR_SYSTEMS)[number];
+
+/**
+ * Photos of one printer, for Tinkroo's check only: customers never see them.
+ * Each is an image data URL (JPEG, PNG or WebP, 400 KB at most); seeds use
+ * https URLs.
+ */
+export type PrinterPhotos = {
+  /** The printer itself. Required. */
+  printer: string;
+  /** Its serial number label, if the Maker can. */
+  serial?: string;
+  /** Something printed on it; shows filament or resin. */
+  print?: string;
+};
+
+/**
+ * Stands in for a saved photo in setup and profile data, so lists don't carry
+ * the photo itself. Sent back in a save, it keeps the saved photo.
+ */
+export const SAVED_PHOTO = "saved";
+
+/**
+ * One of a Maker's printers. Required: brand, model, technology, build volume
+ * and a photo of the printer. A request fits the Maker if it fits ANY of their
+ * printers.
+ */
+export type Printer = {
+  id: string;
+  brand: PrinterBrand;
+  /** e.g. "CORE One+". */
+  model: string;
+  /** The Maker's own name for it, e.g. "Printer 01". */
+  nickname?: string;
+  technology: PrinterTechnology;
+  /** Width × depth × height in millimetres. */
+  buildVolumeMm: [number, number, number];
+  /** FDM only; values from NOZZLE_SIZES_MM. */
+  nozzlesMm?: number[];
+  /** Prints more than one colour in a model. */
+  multiColour: boolean;
+  /** Only when multiColour. */
+  colourSystem?: ColourSystem;
+  /** Only when multiColour: 2–16. */
+  maxColours?: number;
+  multiMaterial?: boolean;
+  enclosed?: boolean;
+  /** Smallest and largest layer height, in mm, e.g. [0.08, 0.3]. */
+  layerHeightMm?: [number, number];
+  /** Private to the Maker and Tinkroo. */
+  photos: PrinterPhotos;
+};
+
+/** What addPrinter / updatePrinter take. */
+export type PrinterInput = Omit<Printer, "id">;
+
+/** A printer as customers see it. */
+export type PrinterSummary = Pick<Printer, "brand" | "model" | "buildVolumeMm">;
+
+export type MakerKind = "individual" | "business";
+
+/**
+ * The Maker's profile from the declaration form. Customers see ONLY
+ * displayName, yearsExperience and hours; the rest is private to
+ * Tinkroo. Country is always Singapore; the service location is the pickup step.
+ */
+export type MakerProfile = {
+  /** Display name or company name, e.g. "Jun Hao Prints". */
+  displayName: string;
+  kind: MakerKind;
+  /** ACRA UEN, 9–10 letters and digits, uppercase. Registered businesses only. */
+  uen?: string;
+  /** Whole years of 3D printing, 0–60. */
+  yearsExperience?: number;
+  /** Free text, e.g. "Weekdays 7-10 pm, weekends 10 am-6 pm". Max 120 characters. */
+  hours?: string;
+  /** Private contact number. */
+  phone?: string;
+};
+
+/** What saveMakerProfile takes. */
+export type MakerProfileInput = MakerProfile;
+
+/** A material a Maker has in stock, as customers see it. */
+export type MakerStock = { material: MaterialId; colours: Colour[] };
 
 /** An owner as a nearby customer sees them, before or while choosing them. */
 export type Maker = OwnerSummary & {
@@ -64,6 +185,16 @@ export type Maker = OwnerSummary & {
    * Never their address.
    */
   areaCenter: { latitude: number; longitude: number };
+  /** The profile's display name, or the person's name before setup. */
+  displayName: string;
+  yearsExperience?: number;
+  /** Opening hours, as the Maker wrote them. */
+  hours?: string;
+  printers: PrinterSummary[];
+  /** Materials with at least one colour in stock. */
+  stock: MakerStock[];
+  /** When they started making on Tinkroo (ISO date). */
+  makerSince: string;
 };
 
 /** An owner a request went to, as the customer sees them. */
@@ -143,6 +274,40 @@ export type OrderEvent = { status: OrderStatus; at: string };
 
 export type Release = { ownerName: string; reason: string; at: string };
 
+export const RATING_TAGS = [
+  "clean",
+  "on-time",
+  "easy-pickup",
+  "quick-replies",
+  "well-packed",
+] as const;
+export type RatingTag = (typeof RATING_TAGS)[number];
+
+/** A customer's rating of the Maker, once per collected order. */
+export type Rating = {
+  orderId: string;
+  /** 1–5. */
+  stars: number;
+  tags: RatingTag[];
+  comment?: string;
+  customerFirstName: string;
+  at: string;
+};
+
+export type RatingInput = Pick<Rating, "stars" | "tags" | "comment">;
+
+/** One item in the customer's in-app notifications, derived from their orders. */
+export type OrderNotification = {
+  id: string;
+  kind: "accepted" | "photo" | "ready" | "expired" | "released";
+  orderId: string;
+  /** The order code, e.g. "MG-1041". */
+  code: string;
+  text: string;
+  at: string;
+  read: boolean;
+};
+
 /** An order as its customer sees it (temporary /orders harness). */
 export type Order = OrderTotals & {
   id: string;
@@ -198,6 +363,8 @@ export type Order = OrderTotals & {
   cancelledAt?: string;
   /** The chat with the current owner, or the last one who released it. */
   chat?: OrderChatSummary;
+  /** The customer's rating, once they rated a collected order. */
+  rating?: Rating;
 };
 
 /** A day the owner can say an order will be ready, when accepting. */
@@ -382,8 +549,13 @@ export type OwnerProfile = OwnerSummary & {
   savedPostalCode: string;
   /** Shown to a customer only after the owner accepts their request. */
   postalCode: string;
-  /** Width × depth × height in millimetres. */
+  /** The first printer's, width × depth × height in mm; [0, 0, 0] before setup. */
   buildVolumeMm: [number, number, number];
+  /** Unset until the profile step is saved. */
+  profile?: MakerProfile;
+  printers: Printer[];
+  /** When they started making on Tinkroo (ISO date). */
+  makerSince: string;
   stock: StockMaterial[];
   /** Unset until the prices step is saved. */
   prices?: MakerPrices;
@@ -391,20 +563,26 @@ export type OwnerProfile = OwnerSummary & {
 
 /** A printer model offered in setup. */
 export type PrinterModel = {
+  /** "Brand Model", e.g. "Prusa CORE One+". */
   name: string;
+  brand: PrinterBrand;
+  model: string;
   /** Width × depth × height in millimetres. */
   buildVolumeMm: [number, number, number];
 };
 
-/** Owner setup at /owner/onboarding: printer, filament, pickup, then live. */
+/** Owner setup at /owner/onboarding: profile, printers, filament, pickup, prices, then live. */
 export type OwnerOnboarding = {
-  printer: boolean;
+  /** Display name and kind, plus the UEN for a registered business. */
+  profile: boolean;
+  /** At least one printer, and every printer has a printer photo. */
+  printers: boolean;
   filament: boolean;
   pickup: boolean;
   prices: boolean;
-  /** 0–4. */
+  /** 0–5. */
   doneCount: number;
-  /** All four steps done, so Accept new requests can be turned on. */
+  /** All five steps done, so Accept new requests can be turned on. */
   canGoLive: boolean;
   acceptingJobs: boolean;
 };

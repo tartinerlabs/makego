@@ -10,8 +10,10 @@ import * as data from "@web/lib/data";
 import type {
   ActionResult,
   MakerPrices,
+  MakerProfileInput,
   MaterialId,
   NewOrderInput,
+  PrinterInput,
   Quote,
   TravelRange,
 } from "@web/lib/data/types";
@@ -88,6 +90,10 @@ export async function markReadyAction(id: string, window: string) {
   return done(data.markReady(id, window));
 }
 
+export async function changePickupWindowAction(id: string, window: string) {
+  return done(data.changePickupWindow(id, window));
+}
+
 export async function confirmHandoverAction(id: string, code: string) {
   return done(data.confirmHandover(id, code));
 }
@@ -114,11 +120,20 @@ export async function setEmailAlertsAction(on: boolean) {
   return done(data.setEmailAlerts(on));
 }
 
-export async function savePrinterAction(
-  printer: string,
-  buildVolumeMm: [number, number, number],
-) {
-  return done(data.savePrinter(printer, buildVolumeMm));
+export async function saveMakerProfileAction(input: MakerProfileInput) {
+  return done(data.saveMakerProfile(input));
+}
+
+export async function addPrinterAction(input: PrinterInput) {
+  return done(data.addPrinter(input));
+}
+
+export async function updatePrinterAction(id: string, input: PrinterInput) {
+  return done(data.updatePrinter(id, input));
+}
+
+export async function removePrinterAction(id: string) {
+  return done(data.removePrinter(id));
 }
 
 export async function setMaterialStockAction(

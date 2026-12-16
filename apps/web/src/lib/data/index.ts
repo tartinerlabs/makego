@@ -9,6 +9,7 @@
  * already wrap these reads in <Suspense>, exactly as they will with the API.
  */
 
+import { formatSgd } from "@web/lib/format";
 import { connection } from "next/server";
 import {
   AREAS,
@@ -23,6 +24,7 @@ import {
   type OwnerRow,
   POSTAL_SECTOR_AREA,
   PRINTER_MODELS,
+  type PrinterRow,
   type UserRow,
 } from "./mock-store";
 import type {
@@ -37,6 +39,8 @@ import type {
   LineCheck,
   Maker,
   MakerPrices,
+  MakerProfile,
+  MakerProfileInput,
   MaterialId,
   NearbyMakers,
   NewOrderInput,
@@ -45,6 +49,7 @@ import type {
   OrderChat,
   OrderChatSummary,
   OrderLine,
+  OrderNotification,
   OrderOptions,
   OrderStatus,
   OrderTotals,
@@ -52,11 +57,22 @@ import type {
   OwnerOnboarding,
   OwnerProfile,
   OwnerSummary,
+  PrinterInput,
   PrinterModel,
+  PrinterPhotos,
   Quote,
+  RatingInput,
   ReadyOnOption,
   Request,
   TravelRange,
+} from "./types";
+import {
+  COLOUR_SYSTEMS,
+  NOZZLE_SIZES_MM,
+  PRINTER_BRANDS,
+  PRINTER_TECHNOLOGIES,
+  RATING_TAGS,
+  SAVED_PHOTO,
 } from "./types";
 
 export type * from "./types";
@@ -82,6 +98,10 @@ function ownerRow(userId: string): OwnerRow {
   return o;
 }
 
+/** "Bambu Lab P1S" */
+const printerName = (p: Pick<PrinterRow, "brand" | "model">) =>
+  p.brand === "Other" ? p.model : `${p.brand} ${p.model}`;
+
 function ownerSummary(userId: string): OwnerSummary {
   const u = userRow(userId);
   const o = ownerRow(userId);
@@ -90,16 +110,34 @@ function ownerSummary(userId: string): OwnerSummary {
     name: displayName(u),
     initials: u.initials,
     area: o.area ?? u.area,
-    printer: o.printer ?? "",
+    printer: o.printers[0] ? printerName(o.printers[0]) : "",
     printsDone: o.printsDone,
   };
 }
 
+/** An owner as customers see them: never the UEN, phone or other private fields. */
 function maker(userId: string, distanceKm: number): Maker {
+  const o = ownerRow(userId);
+  const summary = ownerSummary(userId);
   return {
-    ...ownerSummary(userId),
+    ...summary,
     distanceKm,
-    areaCenter: ownerRow(userId).areaCenter ?? { latitude: 0, longitude: 0 },
+    areaCenter: o.areaCenter ?? { latitude: 0, longitude: 0 },
+    displayName: o.profile?.displayName ?? summary.name,
+    yearsExperience: o.profile?.yearsExperience,
+    hours: o.profile?.hours,
+    printers: o.printers.map((p) => ({
+      brand: p.brand,
+      model: p.model,
+      buildVolumeMm: [...p.buildVolumeMm],
+    })),
+    stock: o.stock
+      .filter((s) => s.colourIds.length > 0)
+      .map((s) => ({
+        material: s.material,
+        colours: s.colourIds.map((id) => COLOURS[id]),
+      })),
+    makerSince: o.makerSince,
   };
 }
 
@@ -148,15 +186,18 @@ function totals(lines: LineRow[]): OrderTotals {
 }
 
 /**
- * Fits in any orientation, and the material + colour is in stock. A model sent
- * as a link has no size: it counts as fitting and the maker checks the link.
+ * Fits any one of the owner's printers in any orientation, and the material +
+ * colour is in stock. A model sent as a link has no size: it counts as fitting
+ * (with at least one printer) and the maker checks the link.
  */
 function lineCheck(line: LineRow, owner: OwnerRow): LineCheck {
   const size = [...(line.sizeMm ?? [])].sort((a, b) => a - b);
-  const volume = [...(owner.buildVolumeMm ?? [0, 0, 0])].sort((a, b) => a - b);
   const stock = owner.stock.find((s) => s.material === line.material);
   return {
-    fits: size.every((mm, i) => mm <= volume[i]),
+    fits: owner.printers.some((p) => {
+      const volume = [...p.buildVolumeMm].sort((a, b) => a - b);
+      return size.every((mm, i) => mm <= volume[i]);
+    }),
     inStock: !!stock?.colourIds.includes(line.colourId),
   };
 }
@@ -317,6 +358,14 @@ function toOrder(row: OrderRow): Order {
     collectedAt: row.collectedAt,
     cancelledAt: row.cancelledAt,
     chat: customerChatSummary(row),
+    rating: row.rating && {
+      orderId: row.id,
+      stars: row.rating.stars,
+      tags: [...row.rating.tags],
+      comment: row.rating.comment,
+      customerFirstName: userRow(row.customerId).firstName,
+      at: row.rating.at,
+    },
   };
 }
 
@@ -383,10 +432,11 @@ export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
   };
 }
 
-/** Sends a message to the order's maker. */
+/** Sends a message, a photo (a mock photo key for now) or both to the order's maker. */
 export async function sendOrderMessage(
   id: string,
-  text: string,
+  text = "",
+  photo?: string,
 ): Promise<ActionResult> {
   const row = myOrderRow(id);
   if (!row) return fail("not_found", "Order not found.");
@@ -394,12 +444,14 @@ export async function sendOrderMessage(
   const { state } = customerChatInfo(row, chat);
   if (!chat || state === "read_only" || state === "deleted")
     return fail("read_only", "Messages are closed for this order.");
-  if (!text.trim()) return fail("invalid_input", "Write a message.");
+  if (!text.trim() && !photo)
+    return fail("invalid_input", "Write a message or add a photo.");
   const at = nowIso();
   chat.messages.push({
     id: `m${chat.messages.length + 1}`,
     authorId: CURRENT_CUSTOMER_ID,
-    text: text.trim(),
+    text: text.trim() || undefined,
+    photo,
     at,
   });
   chat.customerLastReadAt = at;
@@ -413,6 +465,110 @@ export async function getMyOrder(id: string): Promise<Order | null> {
     (o) => o.id === id && o.customerId === CURRENT_CUSTOMER_ID,
   );
   return row ? toOrder(row) : null;
+}
+
+/** First name of the owner who accepted at `at`: one who released it later, else the current owner. */
+function acceptedBy(row: OrderRow, at: string) {
+  const ownerId =
+    row.releases.find((r) => r.acceptedAt === at)?.ownerId ?? row.ownerId;
+  return ownerId ? userRow(ownerId).firstName : "A maker";
+}
+
+/**
+ * The customer's notifications, newest first, derived from their orders'
+ * events and the photos their makers sent. Read once they opened the list
+ * after it happened (or, for a photo, opened the chat).
+ */
+export async function listMyNotifications(): Promise<OrderNotification[]> {
+  await connection();
+  sweepExpired();
+  const readAt = db.notificationsReadAt[CURRENT_CUSTOMER_ID];
+  const seen = (at: string, since?: string) =>
+    !!since && Date.parse(at) <= Date.parse(since);
+  const items: OrderNotification[] = [];
+  for (const row of db.orders) {
+    if (row.customerId !== CURRENT_CUSTOMER_ID || row.status === "cancelled")
+      continue;
+    const add = (
+      kind: OrderNotification["kind"],
+      key: string,
+      text: string,
+      at: string,
+      read = seen(at, readAt),
+    ) =>
+      items.push({
+        id: `${row.id}-${kind}-${key}`,
+        kind,
+        orderId: row.id,
+        code: row.id,
+        text,
+        at,
+        read,
+      });
+    for (const e of row.events) {
+      if (e.status === "accepted") {
+        const name = acceptedBy(row, e.at);
+        // A released owner's total is gone; only the current owner's shows.
+        const isCurrent =
+          !!row.ownerId && !row.releases.some((r) => r.acceptedAt === e.at);
+        add(
+          "accepted",
+          e.at,
+          isCurrent && row.quote
+            ? `${name} accepted, total ${formatSgd(row.quote.totalCents)}`
+            : `${name} accepted your request`,
+          e.at,
+        );
+      } else if (e.status === "ready" && row.ownerId) {
+        const owner = ownerSummary(row.ownerId);
+        add(
+          "ready",
+          e.at,
+          `Ready to collect from ${userRow(row.ownerId).firstName} in ${owner.area}`,
+          e.at,
+        );
+      } else if (e.status === "expired") {
+        add(
+          "expired",
+          e.at,
+          "No one accepted in 24 h. Choose other makers.",
+          e.at,
+        );
+      } else if (e.status === "released") {
+        const release = row.releases.find((r) => r.at === e.at);
+        const name = release
+          ? userRow(release.ownerId).firstName
+          : "Your maker";
+        add(
+          "released",
+          e.at,
+          `${name} released the order. Choose other makers.`,
+          e.at,
+        );
+      }
+    }
+    for (const chat of db.chats) {
+      if (chat.orderId !== row.id || chat.deletedOn) continue;
+      for (const m of chat.messages)
+        if (m.photo && isFromOwner(m.authorId))
+          add(
+            "photo",
+            m.id,
+            `${userRow(m.authorId).firstName} sent a photo`,
+            m.at,
+            seen(m.at, readAt) || seen(m.at, chat.customerLastReadAt),
+          );
+    }
+  }
+  return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/** A Maker's profile as customers see it. Null for an unknown id or the customer themself. */
+export async function getMaker(id: string): Promise<Maker | null> {
+  await connection();
+  if (id === CURRENT_CUSTOMER_ID) return null;
+  if (!db.owners.some((o) => o.userId === id)) return null;
+  return maker(id, DISTANCE_KM[id] ?? 5);
 }
 
 // ---------- owner view ----------
@@ -722,7 +878,18 @@ export async function getOwnerProfile(): Promise<OwnerProfile> {
     emailAlerts: o.emailAlerts,
     postalCode: o.postalCode ?? "",
     savedPostalCode: userRow(o.userId).postalCode,
-    buildVolumeMm: o.buildVolumeMm ?? [0, 0, 0],
+    buildVolumeMm: o.printers[0] ? [...o.printers[0].buildVolumeMm] : [0, 0, 0],
+    profile: o.profile && structuredClone(o.profile),
+    // Photos only as SAVED_PHOTO; getPrinterPhotos has them for one printer
+    printers: o.printers.map((p) => ({
+      ...structuredClone(p),
+      photos: {
+        printer: p.photos?.printer ? SAVED_PHOTO : "",
+        serial: p.photos?.serial ? SAVED_PHOTO : undefined,
+        print: p.photos?.print ? SAVED_PHOTO : undefined,
+      },
+    })),
+    makerSince: o.makerSince,
     stock: o.stock.map((s) => ({
       material: s.material,
       spools: s.spools,
@@ -732,19 +899,38 @@ export async function getOwnerProfile(): Promise<OwnerProfile> {
   };
 }
 
+/** One of the Maker's printers' photos, for its edit form. */
+export async function getPrinterPhotos(
+  printerId: string,
+): Promise<PrinterPhotos | null> {
+  await connection();
+  const printer = ownerRow(CURRENT_OWNER_ID).printers.find(
+    (p) => p.id === printerId,
+  );
+  return printer?.photos ? { ...printer.photos } : null;
+}
+
 function onboarding(o: OwnerRow): OwnerOnboarding {
-  const printer = !!o.printer && !!o.buildVolumeMm;
+  const profile =
+    !!o.profile?.displayName &&
+    !!o.profile.kind &&
+    (o.profile.kind !== "business" || !!o.profile.uen);
+  const printers =
+    o.printers.length > 0 && o.printers.every((p) => !!p.photos?.printer);
   const filament = o.stock.some((s) => s.colourIds.length > 0);
   const pickup = !!o.postalCode && !!o.area;
   const prices = !!o.prices;
-  const doneCount = [printer, filament, pickup, prices].filter(Boolean).length;
+  const doneCount = [profile, printers, filament, pickup, prices].filter(
+    Boolean,
+  ).length;
   return {
-    printer,
+    profile,
+    printers,
     filament,
     pickup,
     prices,
     doneCount,
-    canGoLive: doneCount === 4,
+    canGoLive: doneCount === 5,
     acceptingJobs: o.acceptingJobs,
   };
 }
@@ -903,7 +1089,7 @@ function nearbyMakers(lines: LineRow[], exclude: string[]): NearbyMakers {
     .filter(
       (o) =>
         o.acceptingJobs &&
-        o.printer &&
+        o.printers.length > 0 &&
         o.userId !== CURRENT_CUSTOMER_ID &&
         !exclude.includes(o.userId),
     )
@@ -1173,6 +1359,45 @@ export async function confirmCollected(id: string): Promise<ActionResult> {
   return ok;
 }
 
+/** Longest comment on a rating. */
+const RATING_COMMENT_MAX = 500;
+
+/** Rate the maker of a collected order, once. */
+export async function rateOrder(
+  id: string,
+  input: RatingInput,
+): Promise<ActionResult> {
+  const row = myOrderRow(id);
+  if (!row) return fail("not_found", "Order not found.");
+  if (row.status !== "collected" || !row.ownerId)
+    return fail("invalid_state", "You can rate your maker after you collect.");
+  if (row.rating)
+    return fail("invalid_state", "You've already rated this order.");
+  if (!Number.isInteger(input.stars) || input.stars < 1 || input.stars > 5)
+    return fail("invalid_input", "Choose 1 to 5 stars.");
+  if (input.tags.some((t) => !RATING_TAGS.includes(t)))
+    return fail("invalid_input", "Choose from the tags shown.");
+  const comment = input.comment?.trim();
+  if (comment && comment.length > RATING_COMMENT_MAX)
+    return fail(
+      "invalid_input",
+      `Keep your comment under ${RATING_COMMENT_MAX} characters.`,
+    );
+  row.rating = {
+    stars: input.stars,
+    tags: [...new Set(input.tags)],
+    comment: comment || undefined,
+    at: nowIso(),
+  };
+  return ok;
+}
+
+/** Marks every notification so far as read. */
+export async function markNotificationsRead(): Promise<ActionResult> {
+  db.notificationsReadAt[CURRENT_CUSTOMER_ID] = nowIso();
+  return ok;
+}
+
 // owner: requests
 
 /** Atomic: the first owner to accept gets the whole order; the others are cleared. */
@@ -1342,6 +1567,36 @@ export async function markReady(
   return ok;
 }
 
+/** Longest pickup window text. */
+const WINDOW_MAX = 100;
+
+/** Change the pickup time of a ready order, before handover. Tells the customer in chat. */
+export async function changePickupWindow(
+  id: string,
+  window: string,
+): Promise<ActionResult> {
+  const row = myJobRow(id);
+  if (!row) return fail("not_found", "Job not found.");
+  if (row.status !== "ready" || row.handedOverAt)
+    return fail(
+      "invalid_state",
+      "You can change the pickup time only while the order is waiting to be collected.",
+    );
+  const next = window.trim();
+  if (!next) return fail("invalid_input", "Choose a pickup window.");
+  if (next.length > WINDOW_MAX)
+    return fail(
+      "invalid_input",
+      `Keep the pickup time under ${WINDOW_MAX} characters.`,
+    );
+  if (next === row.pickupWindow)
+    return fail("invalid_input", "That's already the pickup time.");
+  row.pickupWindow = next;
+  row.updatedAt = nowIso();
+  postSystem(id, CURRENT_OWNER_ID, `Pickup time changed · ${next}`);
+  return ok;
+}
+
 /** The owner types the customer's 4-digit code; the server compares it. */
 export async function confirmHandover(
   id: string,
@@ -1441,7 +1696,7 @@ export async function setAcceptingJobs(on: boolean): Promise<ActionResult> {
   if (on && !onboarding(owner).canGoLive)
     return fail(
       "invalid_state",
-      "Finish your printer, filament, pickup area and prices first.",
+      "Finish your profile, printers, filament, pickup area and prices first.",
     );
   owner.acceptingJobs = on;
   return ok;
@@ -1452,25 +1707,250 @@ export async function setEmailAlerts(on: boolean): Promise<ActionResult> {
   return ok;
 }
 
-export async function savePrinter(
-  printer: string,
-  buildVolumeMm: [number, number, number],
+/** Why a build volume isn't valid, if it isn't. */
+function buildVolumeError(mm: readonly number[]) {
+  if (mm.length !== 3 || !mm.every((v) => Number.isInteger(v) && v > 0))
+    return "Enter all three sizes in millimetres.";
+  if (mm.some((v) => v > 1000))
+    return "That's larger than most printers. Check the number is in millimetres.";
+  return undefined;
+}
+
+const DISPLAY_NAME_MAX = 60;
+const HOURS_MAX = 120;
+/** Largest printer photo, after the app or browser shrinks it. */
+const PHOTO_MAX_BYTES = 400 * 1024;
+const MAX_PRINTERS = 20;
+
+/**
+ * Why a printer's photos can't be saved, if they can't. A photo already saved
+ * on this printer is kept as it is when sent back unchanged.
+ */
+function printerPhotosError(
+  photos: Partial<PrinterPhotos> | undefined,
+  saved: PrinterPhotos | undefined,
+) {
+  if (!photos?.printer) return "Add a photo of your printer.";
+  const keep = [saved?.printer, saved?.serial, saved?.print];
+  for (const photo of [photos.printer, photos.serial, photos.print]) {
+    if (!photo || keep.includes(photo)) continue;
+    const match =
+      /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(
+        photo,
+      );
+    if (!match) return "Add photos as JPEG, PNG or WebP files.";
+    const base64 = match[1];
+    const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+    if ((base64.length * 3) / 4 - padding > PHOTO_MAX_BYTES)
+      return "Each photo must be 400 KB or smaller. Try a smaller photo.";
+  }
+  return undefined;
+}
+
+/**
+ * The profile step of the declaration form. Customers see only the display
+ * name, years of experience and opening hours.
+ */
+export async function saveMakerProfile(
+  input: MakerProfileInput,
 ): Promise<ActionResult> {
-  if (!printer.trim())
-    return fail(
-      "invalid_input",
-      "Choose your printer, or enter its build volume.",
-    );
-  if (!buildVolumeMm.every((mm) => Number.isInteger(mm) && mm > 0))
-    return fail("invalid_input", "Enter all three sizes in millimetres.");
-  if (buildVolumeMm.some((mm) => mm > 1000))
-    return fail(
-      "invalid_input",
-      "That's larger than most printers. Check the number is in millimetres.",
-    );
   const owner = ownerRow(CURRENT_OWNER_ID);
-  owner.printer = printer.trim();
-  owner.buildVolumeMm = buildVolumeMm;
+  const displayName = input.displayName?.trim() ?? "";
+  if (!displayName)
+    return fail(
+      "invalid_input",
+      "Enter the name customers will see, or your company name.",
+    );
+  if (displayName.length > DISPLAY_NAME_MAX)
+    return fail(
+      "invalid_input",
+      `Keep the name under ${DISPLAY_NAME_MAX} characters.`,
+    );
+  if (input.kind !== "individual" && input.kind !== "business")
+    return fail(
+      "invalid_input",
+      "Choose whether you're an individual or a registered business.",
+    );
+  const uen = input.uen?.replace(/\s/g, "").toUpperCase();
+  if (
+    input.kind === "business" &&
+    !(uen && /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{9,10}$/.test(uen))
+  )
+    return fail(
+      "invalid_input",
+      "Enter your business's UEN: 9 or 10 letters and numbers, like 201912345K.",
+    );
+  const years = input.yearsExperience;
+  if (
+    years !== undefined &&
+    (!Number.isInteger(years) || years < 0 || years > 60)
+  )
+    return fail(
+      "invalid_input",
+      "Enter your years of experience as a whole number from 0 to 60.",
+    );
+  const hours = input.hours?.trim();
+  if (hours && hours.length > HOURS_MAX)
+    return fail(
+      "invalid_input",
+      `Keep your opening hours under ${HOURS_MAX} characters.`,
+    );
+  const phone = input.phone?.trim();
+  if (
+    phone &&
+    !(
+      /^\+?[\d\s-]+$/.test(phone) &&
+      phone.replace(/\D/g, "").length >= 8 &&
+      phone.replace(/\D/g, "").length <= 15
+    )
+  )
+    return fail("invalid_input", "Enter a phone number, like 9123 4567.");
+  const profile: MakerProfile = {
+    displayName,
+    kind: input.kind,
+    uen: input.kind === "business" ? uen : undefined,
+    yearsExperience: years,
+    hours: hours || undefined,
+    phone: phone || undefined,
+  };
+  owner.profile = profile;
+  return ok;
+}
+
+/** Checks a printer from the form and tidies it into a row. */
+function toPrinterRow(
+  id: string,
+  input: PrinterInput,
+  saved?: PrinterRow,
+): ActionResult<PrinterRow> {
+  if (!PRINTER_BRANDS.includes(input.brand))
+    return fail("invalid_input", "Choose your printer's brand.");
+  const model = input.model?.trim() ?? "";
+  if (!model || model.length > 60)
+    return fail("invalid_input", "Enter your printer's model, like CORE One+.");
+  const nickname = input.nickname?.trim();
+  if (nickname && nickname.length > 40)
+    return fail("invalid_input", "Keep the nickname under 40 characters.");
+  if (!PRINTER_TECHNOLOGIES.includes(input.technology))
+    return fail("invalid_input", "Choose how your printer prints.");
+  const volumeError = buildVolumeError(input.buildVolumeMm ?? []);
+  if (volumeError) return fail("invalid_input", volumeError);
+  const nozzles =
+    input.technology === "FDM" && input.nozzlesMm?.length
+      ? [...new Set(input.nozzlesMm)].sort((a, b) => a - b)
+      : undefined;
+  if (
+    nozzles?.some((mm) => !(NOZZLE_SIZES_MM as readonly number[]).includes(mm))
+  )
+    return fail("invalid_input", "Choose nozzle sizes from the list.");
+  const multiColour = !!input.multiColour;
+  if (
+    multiColour &&
+    input.colourSystem !== undefined &&
+    !COLOUR_SYSTEMS.includes(input.colourSystem)
+  )
+    return fail("invalid_input", "Choose a colour system from the list.");
+  if (
+    multiColour &&
+    input.maxColours !== undefined &&
+    (!Number.isInteger(input.maxColours) ||
+      input.maxColours < 2 ||
+      input.maxColours > 16)
+  )
+    return fail(
+      "invalid_input",
+      "Enter how many colours it can print at once, from 2 to 16.",
+    );
+  const layers = input.layerHeightMm;
+  if (
+    layers &&
+    !(
+      layers.length === 2 &&
+      layers.every((mm) => Number.isFinite(mm) && mm > 0 && mm <= 1) &&
+      layers[0] <= layers[1]
+    )
+  )
+    return fail(
+      "invalid_input",
+      "Enter layer heights in millimetres, smallest first, like 0.08 to 0.30.",
+    );
+  // SAVED_PHOTO keeps the photo saved in the same place
+  const kept = (photo: string | undefined, savedPhoto: string | undefined) =>
+    photo === SAVED_PHOTO ? savedPhoto : photo;
+  const photos = {
+    printer: kept(input.photos?.printer, saved?.photos?.printer) ?? "",
+    serial: kept(input.photos?.serial, saved?.photos?.serial),
+    print: kept(input.photos?.print, saved?.photos?.print),
+  };
+  const photoError = printerPhotosError(photos, saved?.photos);
+  if (photoError) return fail("invalid_input", photoError);
+  const [w, d, h] = input.buildVolumeMm;
+  return {
+    ok: true,
+    data: {
+      id,
+      brand: input.brand,
+      model,
+      nickname: nickname || undefined,
+      technology: input.technology,
+      buildVolumeMm: [w, d, h],
+      nozzlesMm: nozzles,
+      multiColour,
+      colourSystem: multiColour ? input.colourSystem : undefined,
+      maxColours: multiColour ? input.maxColours : undefined,
+      multiMaterial: input.multiMaterial,
+      enclosed: input.enclosed,
+      layerHeightMm: layers && [layers[0], layers[1]],
+      photos: {
+        printer: photos.printer,
+        serial: photos.serial || undefined,
+        print: photos.print || undefined,
+      },
+    },
+  };
+}
+
+/** Adds one of the Maker's printers. Returns its id. */
+export async function addPrinter(
+  input: PrinterInput,
+): Promise<ActionResult<{ id: string }>> {
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  if (owner.printers.length >= MAX_PRINTERS)
+    return fail("invalid_input", `You can add up to ${MAX_PRINTERS} printers.`);
+  const n = Math.max(
+    0,
+    ...owner.printers.map((p) => Number(p.id.slice(1)) || 0),
+  );
+  const result = toPrinterRow(`p${n + 1}`, input);
+  if (!result.ok) return result;
+  owner.printers.push(result.data);
+  return { ok: true, data: { id: result.data.id } };
+}
+
+export async function updatePrinter(
+  id: string,
+  input: PrinterInput,
+): Promise<ActionResult> {
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  const index = owner.printers.findIndex((p) => p.id === id);
+  if (index < 0) return fail("not_found", "Printer not found.");
+  const result = toPrinterRow(id, input, owner.printers[index]);
+  if (!result.ok) return result;
+  owner.printers[index] = result.data;
+  return ok;
+}
+
+/** Removes a printer. The last one stays while new requests are on. */
+export async function removePrinter(id: string): Promise<ActionResult> {
+  const owner = ownerRow(CURRENT_OWNER_ID);
+  if (!owner.printers.some((p) => p.id === id))
+    return fail("not_found", "Printer not found.");
+  if (owner.printers.length === 1 && owner.acceptingJobs)
+    return fail(
+      "invalid_state",
+      "You need at least one printer while you're taking requests. Add another printer first, or pause new requests.",
+    );
+  owner.printers = owner.printers.filter((p) => p.id !== id);
   return ok;
 }
 

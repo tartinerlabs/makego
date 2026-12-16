@@ -13,12 +13,15 @@
 import type {
   Colour,
   MakerPrices,
+  MakerProfile,
   Material,
   MaterialId,
   OrderEvent,
   OrderStatus,
+  Printer,
   PrinterModel,
   Quote,
+  RatingTag,
   TravelRange,
 } from "./types";
 
@@ -41,6 +44,24 @@ export const MATERIALS: Material[] = [
     tag: "Flexible",
     hint: "Flexible and rubbery. Slow to print.",
   },
+  {
+    id: "abs",
+    name: "ABS",
+    tag: "Heat-proof",
+    hint: "Strong and handles heat, like in a car.",
+  },
+  {
+    id: "asa",
+    name: "ASA",
+    tag: "Outdoor",
+    hint: "Like ABS, and holds up in sun and rain.",
+  },
+  {
+    id: "pa-cf",
+    name: "PA-CF",
+    tag: "Extra strong",
+    hint: "Nylon with carbon fibre. Very stiff, for tough parts.",
+  },
 ];
 
 export const COLOURS: Record<string, Colour> = {
@@ -49,23 +70,34 @@ export const COLOURS: Record<string, Colour> = {
   grey: { id: "grey", name: "Grey", hex: "#9a9ea8" },
   sand: { id: "sand", name: "Sand", hex: "#d8c3a0" },
   blue: { id: "blue", name: "Deep blue", hex: "#2f4a8a" },
+  black: { id: "black", name: "Black", hex: "#1d1e22" },
 };
 
 /** Printer models with their build volume (width × depth × height, mm), for setup. */
-export const PRINTER_MODELS: PrinterModel[] = [
-  { name: "Bambu Lab A1", buildVolumeMm: [256, 256, 256] },
-  { name: "Bambu Lab A1 mini", buildVolumeMm: [180, 180, 180] },
-  { name: "Bambu Lab P1P", buildVolumeMm: [256, 256, 256] },
-  { name: "Bambu Lab P1S", buildVolumeMm: [256, 256, 256] },
-  { name: "Bambu Lab X1 Carbon", buildVolumeMm: [256, 256, 256] },
-  { name: "Creality Ender-3 V3 SE", buildVolumeMm: [220, 220, 250] },
-  { name: "Creality K1", buildVolumeMm: [220, 220, 250] },
-  { name: "Creality K1 Max", buildVolumeMm: [300, 300, 300] },
-  { name: "Elegoo Neptune 4 Pro", buildVolumeMm: [225, 225, 265] },
-  { name: "Prusa CORE One", buildVolumeMm: [250, 220, 270] },
-  { name: "Prusa MK4S", buildVolumeMm: [250, 210, 220] },
-  { name: "Prusa MINI+", buildVolumeMm: [180, 180, 180] },
-];
+export const PRINTER_MODELS: PrinterModel[] = (
+  [
+    ["Bambu Lab", "A1", [256, 256, 256]],
+    ["Bambu Lab", "A1 mini", [180, 180, 180]],
+    ["Bambu Lab", "P1P", [256, 256, 256]],
+    ["Bambu Lab", "P1S", [256, 256, 256]],
+    ["Bambu Lab", "X1 Carbon", [256, 256, 256]],
+    ["Creality", "Ender-3 V3 SE", [220, 220, 250]],
+    ["Creality", "K1", [220, 220, 250]],
+    ["Creality", "K1 Max", [300, 300, 300]],
+    ["Elegoo", "Neptune 4 Pro", [225, 225, 265]],
+    ["Anycubic", "Kobra 3", [250, 250, 260]],
+    ["Prusa", "CORE One", [250, 220, 270]],
+    ["Prusa", "CORE One+", [250, 220, 270]],
+    ["Prusa", "MK4S", [250, 210, 220]],
+    ["Prusa", "MINI+", [180, 180, 180]],
+    ["Prusa", "XL", [360, 360, 360]],
+  ] as const
+).map(([brand, model, [w, d, h]]) => ({
+  name: `${brand} ${model}`,
+  brand,
+  model,
+  buildVolumeMm: [w, d, h],
+}));
 
 export const AREAS = [
   "Tampines",
@@ -104,13 +136,19 @@ export type UserRow = {
   postalCode: string;
 };
 
+export type PrinterRow = Printer;
+
 /** Owner capability on a user account. Setup fields stay unset until onboarding fills them. */
 export type OwnerRow = {
   userId: string;
   area?: string;
   postalCode?: string;
-  printer?: string;
-  buildVolumeMm?: [number, number, number];
+  /** The declaration form. Unset until the profile step is saved. */
+  profile?: MakerProfile;
+  /** Empty until the printers step adds one. */
+  printers: PrinterRow[];
+  /** When the owner capability was added (ISO date). */
+  makerSince: string;
   printsDone: number;
   acceptingJobs: boolean;
   /** New-request emails. Browser notifications are per browser, not stored here. */
@@ -191,6 +229,13 @@ export type OrderRow = {
     printingAt?: string;
   }[];
   cancelledAt?: string;
+  /** The customer's rating of the accepted owner, once collected. */
+  rating?: {
+    stars: number;
+    tags: RatingTag[];
+    comment?: string;
+    at: string;
+  };
 };
 
 export type ChatMessageRow = {
@@ -340,14 +385,81 @@ const stock = (
   colourIds: string[],
 ): OwnerRow["stock"][number] => ({ material, spools, colourIds });
 
+/** A single-colour FDM printer with a 0.4 mm nozzle, the most common setup. */
+const fdm = (
+  id: string,
+  brand: PrinterRow["brand"],
+  model: string,
+  buildVolumeMm: [number, number, number],
+  extra: Partial<PrinterRow> = {},
+): PrinterRow => ({
+  id,
+  brand,
+  model,
+  technology: "FDM",
+  buildVolumeMm,
+  nozzlesMm: [0.4],
+  multiColour: false,
+  photos: { printer: PRINTER_PHOTO },
+  ...extra,
+});
+
+/** Free Unsplash photos of prints, the same ones the mobile app's sample models use. Seeded as printers' print photos. */
+const photo = (id: string) =>
+  `https://images.unsplash.com/${id}?w=600&h=600&fit=crop&auto=format&q=70`;
+
+const PRINT_PHOTOS = {
+  organiser: photo("photo-1760348213270-7cd00b8c3405"),
+  shelf: photo("photo-1790009678682-c2a7f1706605"),
+  label: photo("photo-1650229068182-6931ccb389c2"),
+  headphones: photo("photo-1646771032150-6243ff3aea4d"),
+  planter: photo("photo-1604762525953-2c80447cc4a6"),
+  hook: photo("photo-1644874286981-c21d8f43e2f2"),
+  knight: photo("photo-1586165368502-1bad197a6461"),
+  tower: photo("photo-1733395531812-de3356c63a51"),
+  phoneStand: photo("photo-1617975426095-f073792aef15"),
+  riser: photo("photo-1666771410140-0573b232426e"),
+};
+
+/** Seeded printers' photo, for Tinkroo's check. Customers never see it. */
+const PRINTER_PHOTO = photo("photo-1603539444875-76e7684265f6");
+
 const owners: OwnerRow[] = [
   {
     userId: "u_junhao",
     areaCenter: { latitude: 1.358, longitude: 103.951 },
     area: "Tampines",
     postalCode: "521123",
-    printer: "Bambu Lab P1S",
-    buildVolumeMm: [256, 256, 256],
+    profile: {
+      displayName: "Jun Hao Prints",
+      kind: "individual",
+      yearsExperience: 4,
+      hours: "Weekdays 7-10 pm, weekends 10 am-6 pm",
+      phone: "8123 4567",
+    },
+    printers: [
+      fdm("p1", "Bambu Lab", "P1S", [256, 256, 256], {
+        nickname: "Printer 01",
+        photos: { printer: PRINTER_PHOTO, print: PRINT_PHOTOS.organiser },
+        multiColour: true,
+        colourSystem: "AMS",
+        maxColours: 4,
+        multiMaterial: true,
+        enclosed: true,
+        layerHeightMm: [0.08, 0.28],
+      }),
+      fdm("p2", "Prusa", "CORE One", [250, 220, 270], {
+        nickname: "Printer 02",
+        nozzlesMm: [0.4, 0.6],
+        multiColour: true,
+        colourSystem: "INDX",
+        maxColours: 8,
+        multiMaterial: true,
+        enclosed: true,
+        layerHeightMm: [0.05, 0.3],
+      }),
+    ],
+    makerSince: "2026-06-02",
     printsDone: 31,
     acceptingJobs: true,
     emailAlerts: true,
@@ -362,8 +474,20 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.327, longitude: 103.934 },
     area: "Bedok",
     postalCode: "460512",
-    printer: "Prusa MK4",
-    buildVolumeMm: [250, 210, 220],
+    profile: {
+      displayName: "Siti's Print Corner",
+      kind: "individual",
+      yearsExperience: 6,
+      hours: "Daily 9 am-9 pm",
+    },
+    printers: [
+      fdm("p1", "Prusa", "MK4", [250, 210, 220], {
+        nozzlesMm: [0.4, 0.6],
+        layerHeightMm: [0.05, 0.3],
+        photos: { printer: PRINTER_PHOTO, print: PRINT_PHOTOS.knight },
+      }),
+    ],
+    makerSince: "2026-03-14",
     printsDone: 52,
     acceptingJobs: true,
     emailAlerts: true,
@@ -378,8 +502,14 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.368, longitude: 103.946 },
     area: "Pasir Ris",
     postalCode: "519610",
-    printer: "Creality K1",
-    buildVolumeMm: [220, 220, 250],
+    profile: {
+      displayName: "Marcus L.",
+      kind: "individual",
+      yearsExperience: 1,
+      hours: "Weekends only",
+    },
+    printers: [fdm("p1", "Creality", "K1", [220, 220, 250])],
+    makerSince: "2026-10-20",
     printsDone: 9,
     acceptingJobs: true,
     emailAlerts: true,
@@ -394,8 +524,13 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.3392, longitude: 103.96 },
     area: "Simei",
     postalCode: "529501",
-    printer: "Creality K1",
-    buildVolumeMm: [220, 220, 250],
+    profile: {
+      displayName: "Daniel W.",
+      kind: "individual",
+      yearsExperience: 2,
+    },
+    printers: [fdm("p1", "Creality", "K1", [220, 220, 250])],
+    makerSince: "2026-08-05",
     printsDone: 14,
     acceptingJobs: false,
     emailAlerts: true,
@@ -406,8 +541,18 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.3412, longitude: 103.957 },
     area: "Simei",
     postalCode: "529340",
-    printer: "Prusa MK4",
-    buildVolumeMm: [250, 210, 220],
+    profile: {
+      displayName: "Priya Makes",
+      kind: "individual",
+      yearsExperience: 3,
+      hours: "Weeknights 8-10 pm",
+    },
+    printers: [
+      fdm("p1", "Prusa", "MK4", [250, 210, 220], {
+        layerHeightMm: [0.05, 0.3],
+      }),
+    ],
+    makerSince: "2026-07-11",
     printsDone: 18,
     acceptingJobs: true,
     emailAlerts: true,
@@ -419,8 +564,13 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.348, longitude: 103.938 },
     area: "Tampines",
     postalCode: "521870",
-    printer: "Bambu Lab A1",
-    buildVolumeMm: [256, 256, 256],
+    profile: {
+      displayName: "Wei Ming K.",
+      kind: "individual",
+      yearsExperience: 2,
+    },
+    printers: [fdm("p1", "Bambu Lab", "A1", [256, 256, 256])],
+    makerSince: "2026-09-01",
     printsDone: 12,
     acceptingJobs: true,
     emailAlerts: true,
@@ -434,8 +584,14 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.322, longitude: 103.926 },
     area: "Bedok",
     postalCode: "460210",
-    printer: "Bambu Lab A1 mini",
-    buildVolumeMm: [180, 180, 180],
+    profile: {
+      displayName: "Hannah O.",
+      kind: "individual",
+      yearsExperience: 1,
+      hours: "Weekends 10 am-4 pm",
+    },
+    printers: [fdm("p1", "Bambu Lab", "A1 mini", [180, 180, 180])],
+    makerSince: "2026-11-02",
     printsDone: 7,
     acceptingJobs: true,
     emailAlerts: true,
@@ -446,8 +602,14 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.335, longitude: 103.924 },
     area: "Bedok North",
     postalCode: "470630",
-    printer: "Prusa MK4",
-    buildVolumeMm: [250, 210, 220],
+    profile: {
+      displayName: "Hafiz 3D",
+      kind: "individual",
+      yearsExperience: 5,
+      hours: "Weekdays 6-10 pm",
+    },
+    printers: [fdm("p1", "Prusa", "MK4", [250, 210, 220])],
+    makerSince: "2026-04-18",
     printsDone: 31,
     acceptingJobs: true,
     emailAlerts: true,
@@ -462,8 +624,26 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.377, longitude: 103.955 },
     area: "Pasir Ris",
     postalCode: "510425",
-    printer: "Bambu Lab X1C",
-    buildVolumeMm: [256, 256, 256],
+    profile: {
+      displayName: "Farid Makes",
+      kind: "business",
+      uen: "53398765W",
+      yearsExperience: 8,
+      hours: "Mon-Sat 10 am-7 pm",
+      phone: "8765 4321",
+    },
+    printers: [
+      fdm("p1", "Bambu Lab", "X1C", [256, 256, 256], {
+        photos: { printer: PRINTER_PHOTO, print: PRINT_PHOTOS.tower },
+        multiColour: true,
+        colourSystem: "AMS",
+        maxColours: 4,
+        multiMaterial: true,
+        enclosed: true,
+      }),
+      fdm("p2", "Bambu Lab", "X1C", [256, 256, 256], { enclosed: true }),
+    ],
+    makerSince: "2026-02-09",
     printsDone: 64,
     acceptingJobs: true,
     emailAlerts: true,
@@ -471,6 +651,8 @@ const owners: OwnerRow[] = [
       stock("pla", 5, ["white", "grey", "charcoal", "sand", "blue"]),
       stock("petg", 3, ["charcoal", "white", "grey"]),
       stock("tpu", 1, ["charcoal"]),
+      stock("abs", 2, ["black", "white"]),
+      stock("asa", 1, ["black"]),
     ],
   },
   {
@@ -478,14 +660,30 @@ const owners: OwnerRow[] = [
     areaCenter: { latitude: 1.321, longitude: 103.897 },
     area: "Paya Lebar",
     postalCode: "400310",
-    printer: "Prusa XL",
-    buildVolumeMm: [360, 360, 360],
+    profile: {
+      displayName: "PL Print Works",
+      kind: "business",
+      uen: "202412345K",
+      yearsExperience: 10,
+      hours: "Weekdays 9 am-6 pm",
+    },
+    printers: [
+      fdm("p1", "Prusa", "XL", [360, 360, 360], {
+        nozzlesMm: [0.4, 0.6, 0.8],
+        multiColour: true,
+        colourSystem: "Toolchanger",
+        maxColours: 5,
+        multiMaterial: true,
+      }),
+    ],
+    makerSince: "2026-01-15",
     printsDone: 23,
     acceptingJobs: true,
     emailAlerts: true,
     stock: [
       stock("pla", 3, ["white", "charcoal", "blue"]),
       stock("petg", 1, ["charcoal"]),
+      stock("pa-cf", 1, ["black"]),
     ],
   },
 ];
@@ -885,6 +1083,12 @@ const orders: OrderRow[] = [
     handedOverAt: "2026-11-28T17:18:00+08:00",
     collectedAt: "2026-11-28T17:20:00+08:00",
     printedLineIds: ["l1", "l2"],
+    rating: {
+      stars: 5,
+      tags: ["clean", "on-time", "easy-pickup"],
+      comment: "The knights came out with lovely detail.",
+      at: "2026-11-28T19:00:00+08:00",
+    },
   },
 
   // ---------- Other customers' orders sent to Jun Hao ----------
@@ -1603,15 +1807,18 @@ type Store = {
   owners: OwnerRow[];
   orders: OrderRow[];
   chats: ChatRow[];
+  /** When each customer last opened their notifications (ISO), by user id. */
+  notificationsReadAt: Record<string, string>;
 };
 
-const globalStore = globalThis as unknown as { __tinkrooMockV5?: Store };
+const globalStore = globalThis as unknown as { __tinkrooMockV7?: Store };
 
-globalStore.__tinkrooMockV5 ??= structuredClone({
+globalStore.__tinkrooMockV7 ??= structuredClone({
   users,
   owners,
   orders,
   chats,
+  notificationsReadAt: {},
 });
 
-export const db: Store = globalStore.__tinkrooMockV5;
+export const db: Store = globalStore.__tinkrooMockV7;

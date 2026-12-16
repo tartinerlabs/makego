@@ -5,6 +5,9 @@ export const MATERIAL_NAME: Record<MaterialId, string> = {
   pla: "PLA",
   petg: "PETG",
   tpu: "TPU",
+  abs: "ABS",
+  asa: "ASA",
+  "pa-cf": "PA-CF",
 };
 
 /** "3 models", "1 piece" */

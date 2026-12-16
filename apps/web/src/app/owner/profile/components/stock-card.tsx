@@ -94,8 +94,8 @@ export function StockCard({ materials, stock, palette }: Props) {
           <h2 className="text-[17px] font-semibold">Filament in stock</h2>
           <Card.Description>
             Remove a colour when it runs out, or switch off a whole material.
-            You only get requests where your printer fits every model and you
-            stock every material and colour.
+            You only get requests where one of your printers fits every model
+            and you stock every material and colour.
           </Card.Description>
         </div>
         <SaveStatus isPending={isPending} saved={saved} />

@@ -4,6 +4,7 @@ import { getJob, getOwnerProfile, getPickupWindowOptions } from "@web/lib/data";
 import type { Job } from "@web/lib/data/types";
 import { formatDateTime, formatDay, formatSgd } from "@web/lib/format";
 import { notFound } from "next/navigation";
+import { ChangePickupForm } from "./change-pickup-form";
 import { CustomerCard } from "./customer-card";
 import { FilesCard } from "./files-card";
 import { HandoverCard } from "./handover-card";
@@ -22,10 +23,12 @@ const nums = (text: string) => (
 async function StatusCard({ job }: { job: Job }) {
   const { customer } = job;
   const inProgress = job.status === "accepted" || job.status === "printing";
+  const waitingPickup =
+    job.status === "ready" && !job.handedOverAt && !!job.pickupWindow;
   const [profile, windows] =
     job.status === "printing"
       ? await Promise.all([getOwnerProfile(), getPickupWindowOptions()])
-      : [null, []];
+      : [null, waitingPickup ? await getPickupWindowOptions() : []];
   const modelsLeft = job.lines.filter(
     (l) => !job.printedLineIds.includes(l.id),
   ).length;
@@ -79,11 +82,19 @@ async function StatusCard({ job }: { job: Job }) {
           />
         )}
 
-        {job.status === "ready" && !job.handedOverAt && job.pickupWindow && (
-          <p className="text-sm text-default-soft-foreground">
-            Ready to collect. {customer.firstName} has your pickup window,{" "}
-            {nums(job.pickupWindow)}.
-          </p>
+        {waitingPickup && job.pickupWindow && (
+          <>
+            <p className="text-sm text-default-soft-foreground">
+              Ready to collect. {customer.firstName} has your pickup window,{" "}
+              {nums(job.pickupWindow)}.
+            </p>
+            <ChangePickupForm
+              jobId={job.id}
+              windows={windows}
+              currentWindow={job.pickupWindow}
+              customerName={customer.firstName}
+            />
+          </>
         )}
         {job.status === "ready" && job.handedOverAt && (
           <Alert status="success">

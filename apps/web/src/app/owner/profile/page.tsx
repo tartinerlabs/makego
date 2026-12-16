@@ -4,6 +4,7 @@ import type { Colour } from "@web/lib/data";
 import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { MakerProfileCard } from "./components/maker-profile-card";
 import { PickupCard } from "./components/pickup-card";
 import { PricesCard } from "./components/prices-card";
 import { PrinterCard } from "./components/printer-card";
@@ -45,7 +46,7 @@ async function ProfileSections() {
   ]);
 
   // The full palette isn't exposed yet: offer the colours customers can order
-  // plus any the owner already stocks.
+  // plus any the Maker already stocks.
   const palette = new Map<string, Colour>();
   for (const c of options.colours) palette.set(c.id, c);
   for (const s of profile.stock)
@@ -53,6 +54,7 @@ async function ProfileSections() {
 
   return (
     <>
+      <MakerProfileCard profile={profile.profile} />
       <StockCard
         materials={options.materials}
         stock={profile.stock}
@@ -65,8 +67,7 @@ async function ProfileSections() {
           areas={options.areas}
         />
         <PrinterCard
-          printer={profile.printer}
-          buildVolumeMm={profile.buildVolumeMm}
+          printers={profile.printers}
           printsDone={profile.printsDone}
         />
       </div>
