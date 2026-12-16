@@ -1,9 +1,19 @@
 "use client";
 
 import { Avatar, Dropdown, Label } from "@heroui/react";
+import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
 import { BrandLogo } from "@web/components/brand-logo";
 import { authClient } from "@web/lib/auth-client";
-import { ArrowLeftRight, LogOut } from "lucide-react";
+import {
+  ChevronDown,
+  CirclePlus,
+  Inbox,
+  ListChecks,
+  LogOut,
+  type LucideIcon,
+  Package,
+  Printer,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -14,24 +24,25 @@ type Side = "customer" | "owner";
 type NavItem = {
   href: string;
   label: string;
+  icon: LucideIcon;
 };
 
 const NAV: Record<Side, NavItem[]> = {
   customer: [
-    { href: "/orders/new", label: "New order" },
-    { href: "/orders", label: "My orders" },
+    { href: "/orders/new", label: "New order", icon: CirclePlus },
+    { href: "/orders", label: "My orders", icon: Package },
   ],
   owner: [
-    { href: "/owner", label: "Requests" },
-    { href: "/owner/jobs", label: "My jobs" },
-    { href: "/owner/profile", label: "Profile" },
+    { href: "/owner", label: "Requests", icon: Inbox },
+    { href: "/owner/jobs", label: "My jobs", icon: ListChecks },
+    { href: "/owner/profile", label: "Profile", icon: Printer },
   ],
 };
 
 /** Trailing counts per nav href, e.g. open requests. Usually Suspense-wrapped server components. */
 type NavChips = Partial<Record<string, ReactNode>>;
 
-/** Top bar and page frame for one side of the marketplace. */
+/** Navigation and page frame for one side of the marketplace. */
 export function AppShell({
   side,
   chips,
@@ -41,84 +52,124 @@ export function AppShell({
   chips?: NavChips;
   children: ReactNode;
 }) {
+  const router = useRouter();
+
   return (
-    <div data-side={side} className="min-h-dvh bg-background">
-      <header className="border-b border-separator bg-surface">
-        <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-4 px-4 md:gap-8 md:px-8">
-          <div className="flex shrink-0 items-center gap-2.5">
-            <Link href={NAV[side][0].href} className="flex">
-              <BrandLogo />
-            </Link>
-            {side === "owner" && (
-              <span className="hidden rounded-lg border border-separator px-2 py-0.5 text-xs text-muted sm:inline">
-                Maker
-              </span>
-            )}
-          </div>
+    <Sidebar.Provider navigate={router.push}>
+      <Sidebar>
+        <Sidebar.Header>
+          <Brand side={side} />
+          <ModeToggle side={side} />
+        </Sidebar.Header>
+        <Sidebar.Content>
           <NavMenu side={side} chips={chips} />
-          <AccountMenu side={side} />
+        </Sidebar.Content>
+        <AccountMenu />
+        <Sidebar.Rail />
+      </Sidebar>
+      <Sidebar.Mobile>
+        <Sidebar.Header>
+          <Brand side={side} />
+          <ModeToggle side={side} />
+        </Sidebar.Header>
+        <Sidebar.Content>
+          <NavMenu side={side} chips={chips} />
+        </Sidebar.Content>
+        <AccountMenu />
+      </Sidebar.Mobile>
+      <Sidebar.Main data-side={side} className="min-w-0 bg-background">
+        <div className="flex h-14 items-center gap-3 px-4 md:px-6">
+          <Sidebar.Trigger aria-label="Toggle navigation" />
+          <div className="md:hidden">
+            <Brand side={side} />
+          </div>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-12 md:px-8 md:pt-8">
-        {children}
-      </main>
+        <div className="w-full px-4 pt-2 pb-12 md:px-8">{children}</div>
+      </Sidebar.Main>
+    </Sidebar.Provider>
+  );
+}
+
+function Brand({ side }: { side: Side }) {
+  const { collapsible, isMobile, isOpen } = useSidebar();
+  return (
+    <div className="flex items-center px-1 py-2">
+      <Link href={NAV[side][0].href}>
+        <BrandLogo compact={collapsible === "icon" && !isMobile && !isOpen} />
+      </Link>
     </div>
   );
 }
 
-/** The signed-in person: switch sides (POC: one account is both), and log out. */
-function AccountMenu({ side }: { side: Side }) {
+// POC: one account switches between the customer and owner sides.
+function ModeToggle({ side }: { side: Side }) {
+  const router = useRouter();
+  const { collapsible, isMobile, isOpen } = useSidebar();
+  if (collapsible === "icon" && !isMobile && !isOpen) return null;
+
+  return (
+    <Segment
+      aria-label="Mode"
+      size="sm"
+      className="w-full"
+      selectedKey={side}
+      onSelectionChange={(key) => {
+        if (key === "customer" || key === "owner")
+          router.push(NAV[key][0].href);
+      }}
+    >
+      <Segment.Item id="customer">Customer</Segment.Item>
+      <Segment.Item id="owner">Maker</Segment.Item>
+    </Segment>
+  );
+}
+
+/** The signed-in person, with logout. */
+function AccountMenu() {
   const router = useRouter();
   const { data: session } = authClient.useSession();
   if (!session) return null;
   const { name, image } = session.user;
-  const other: Side = side === "owner" ? "customer" : "owner";
 
   return (
-    <Dropdown>
-      <Dropdown.Trigger
-        aria-label={`Account menu, ${name}`}
-        className="shrink-0 rounded-full"
-      >
-        <Avatar size="sm">
-          {image && <Avatar.Image alt="" src={image} />}
-          <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
-        </Avatar>
-      </Dropdown.Trigger>
-      <Dropdown.Popover placement="bottom end">
-        <Dropdown.Menu
-          aria-label="Account"
-          onAction={async (key) => {
-            if (key === "switch") {
-              router.push(NAV[other][0].href);
-              return;
-            }
-            if (key !== "logout") return;
-            await authClient.signOut();
-            posthog.reset();
-            router.push("/login");
-          }}
-        >
-          <Dropdown.Item
-            id="switch"
-            textValue={other === "owner" ? "Maker mode" : "Customer mode"}
+    <Sidebar.Footer className="px-2 pt-0 pb-2">
+      <Dropdown>
+        <Dropdown.Trigger className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left outline-none hover:bg-default">
+          <Avatar size="sm">
+            {image && <Avatar.Image alt={name} src={image} />}
+            <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
+          </Avatar>
+          <span
+            className="truncate font-medium text-foreground text-sm"
+            data-sidebar="label"
           >
-            <div className="flex w-full items-center justify-between gap-2">
-              <Label>
-                {other === "owner" ? "Maker mode" : "Customer mode"}
-              </Label>
-              <ArrowLeftRight className="size-3.5 text-muted" />
-            </div>
-          </Dropdown.Item>
-          <Dropdown.Item id="logout" textValue="Log out" variant="danger">
-            <div className="flex w-full items-center justify-between gap-2">
-              <Label>Log out</Label>
-              <LogOut className="size-3.5 text-danger" />
-            </div>
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
+            {name}
+          </span>
+          <ChevronDown
+            className="ml-auto size-3 text-muted"
+            data-sidebar="label"
+          />
+        </Dropdown.Trigger>
+        <Dropdown.Popover placement="top start">
+          <Dropdown.Menu
+            aria-label="Account"
+            onAction={async (key) => {
+              if (key !== "logout") return;
+              await authClient.signOut();
+              posthog.reset();
+              router.push("/login");
+            }}
+          >
+            <Dropdown.Item id="logout" textValue="Log out" variant="danger">
+              <div className="flex w-full items-center justify-between gap-2">
+                <Label>Log out</Label>
+                <LogOut className="size-3.5 text-danger" />
+              </div>
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    </Sidebar.Footer>
   );
 }
 
@@ -132,10 +183,12 @@ function initials(name: string) {
 
 function NavMenu({ side, chips }: { side: Side; chips?: NavChips }) {
   return (
-    // Reading the URL suspends during prerender, so the fallback marks nothing current
-    <Suspense fallback={<Menu side={side} chips={chips} />}>
-      <CurrentMenu side={side} chips={chips} />
-    </Suspense>
+    <Sidebar.Group>
+      {/* Reading the URL suspends during prerender, so the fallback marks nothing current */}
+      <Suspense fallback={<Menu side={side} chips={chips} />}>
+        <CurrentMenu side={side} chips={chips} />
+      </Suspense>
+    </Sidebar.Group>
   );
 }
 
@@ -160,39 +213,25 @@ function Menu({
   current?: string;
 }) {
   return (
-    <nav
-      aria-label="Main"
-      className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1"
-    >
-      {NAV[side].map((item) => {
-        const isCurrent = item.href === current;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isCurrent ? "page" : undefined}
-            className={
-              isCurrent
-                ? "flex shrink-0 items-center gap-1.5 rounded-lg bg-default px-3 py-2 font-medium text-link"
-                : "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-muted hover:bg-default hover:text-foreground"
-            }
-          >
-            {item.label}
-            {chips?.[item.href] ? (
-              <span
-                className={
-                  isCurrent
-                    ? "rounded-full bg-surface px-1.5 font-mono text-xs text-foreground tabular-nums empty:hidden"
-                    : "rounded-full bg-default px-1.5 font-mono text-xs text-foreground tabular-nums empty:hidden"
-                }
-              >
-                {chips[item.href]}
-              </span>
-            ) : null}
-          </Link>
-        );
-      })}
-    </nav>
+    <Sidebar.Menu aria-label="Navigation">
+      {NAV[side].map((item) => (
+        <Sidebar.MenuItem
+          key={item.href}
+          id={item.href}
+          href={item.href}
+          textValue={item.label}
+          isCurrent={item.href === current}
+        >
+          <Sidebar.MenuIcon>
+            <item.icon />
+          </Sidebar.MenuIcon>
+          <Sidebar.MenuLabel>{item.label}</Sidebar.MenuLabel>
+          {chips?.[item.href] ? (
+            <Sidebar.MenuChip>{chips[item.href]}</Sidebar.MenuChip>
+          ) : null}
+        </Sidebar.MenuItem>
+      ))}
+    </Sidebar.Menu>
   );
 }
 
