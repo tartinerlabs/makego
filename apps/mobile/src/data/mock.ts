@@ -156,6 +156,20 @@ const orderedModels: SavedModel[] = [
 /** Every model the cart can hold: Saved plus models from past orders. */
 export const models = [...savedModels, ...orderedModels];
 
+export type IdeaCategory = "Desk" | "Home" | "Plants" | "Gaming";
+
+/** Browse ideas: sample models makers recommend printing, by category. */
+export const ideas: { modelId: string; category: IdeaCategory }[] = [
+  { modelId: "organiser", category: "Desk" },
+  { modelId: "planter", category: "Plants" },
+  { modelId: "shelf", category: "Home" },
+  { modelId: "headphones", category: "Desk" },
+  { modelId: "knight", category: "Gaming" },
+  { modelId: "label", category: "Desk" },
+  { modelId: "tower", category: "Gaming" },
+  { modelId: "headphone-hook", category: "Desk" },
+];
+
 /**
  * Every maker near the customer. The first four can print the current cart.
  * areaCenter is the maker's planning area anchor (Tampines 1.3540,103.9450;

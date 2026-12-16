@@ -56,6 +56,33 @@ const weekdayDay = (iso: string) => `${DAYS[sg(iso).getUTCDay()]} ${day(iso)}`;
 const weekdayDayTime = (iso: string) => `${weekdayDay(iso)}, ${time(iso)}`;
 /** "9 Dec, 06:40" */
 const dayTime = (iso: string) => `${day(iso)}, ${time(iso)}`;
+/** "3:12 pm" */
+const clock = (iso: string) => {
+  const d = sg(iso);
+  const h = d.getUTCHours();
+  return `${h % 12 || 12}:${pad(d.getUTCMinutes())} ${h < 12 ? "am" : "pm"}`;
+};
+/** "15 Dec 2026, 3:12 pm" */
+const fullDayClock = (iso: string) =>
+  `${day(iso)} ${sg(iso).getUTCFullYear()}, ${clock(iso)}`;
+/** "Today, 3:12 pm", "Tomorrow, 6 pm" or "15 Dec, 3:12 pm" */
+const relativeDayClock = (iso: string) => {
+  const today = day(new Date().toISOString());
+  const tomorrow = day(new Date(Date.now() + 86_400_000).toISOString());
+  const label =
+    day(iso) === today
+      ? "Today"
+      : day(iso) === tomorrow
+        ? "Tomorrow"
+        : day(iso);
+  return `${label}, ${clock(iso).replace(":00 ", " ")}`;
+};
+
+const PAYMENT_METHOD = {
+  apple_pay: "Apple Pay",
+  google_pay: "Google Pay",
+  card: "card",
+} as const;
 /** "7 Dec 10:12", for chat messages. */
 const messageTime = (iso: string) => `${day(iso)} ${time(iso)}`;
 
@@ -119,6 +146,7 @@ function timeline(order: ApiOrder): Order["timeline"] {
       label: ownerName ? `Accepted by ${ownerName}` : STEPS[0],
       date: order.acceptedAt && day(order.acceptedAt),
     },
+    { label: "Paid", date: order.payment && day(order.payment.at) },
     { label: STEPS[1], date: order.printingAt && day(order.printingAt) },
     { label: STEPS[2], date: order.readyAt && day(order.readyAt) },
     { label: STEPS[3], date: order.collectedAt && dayTime(order.collectedAt) },
@@ -144,7 +172,9 @@ function timeline(order: ApiOrder): Order["timeline"] {
     (!expiredAt || Date.parse(releasedAt) > Date.parse(expiredAt));
   const endedStep = releasedLast
     ? {
-        label: `Accepted by ${firstName(order.release?.ownerName ?? "")}, then released`,
+        label: order.release?.byCustomer
+          ? `You declined ${firstName(order.release.ownerName)}’s price`
+          : `Accepted by ${firstName(order.release?.ownerName ?? "")}, then released`,
         date: day(releasedAt),
       }
     : {
@@ -180,7 +210,9 @@ function summary(
     case "expired":
       return `${counts} · No one accepted, choose again`;
     case "released":
-      return `${counts} · Released by ${releasedBy}, choose again`;
+      return order.release?.byCustomer
+        ? `${counts} · You declined the price, choose again`
+        : `${counts} · Released by ${releasedBy}, choose again`;
     case "collected":
       return `${counts} · ${order.collectedAt ? day(order.collectedAt) : ""}`;
     default: {
@@ -189,6 +221,8 @@ function summary(
         order.status !== "ready" && order.expectedReadyOn
           ? weekdayDay(order.expectedReadyOn)
           : undefined;
+      if (order.status === "accepted" && order.quote && !order.payment)
+        return `${counts} · Waiting for your payment`;
       const owner = !order.owner
         ? ""
         : readyBy
@@ -318,6 +352,24 @@ export function toAppOrder(order: ApiOrder, saved: SavedModel[]): Order | null {
       total: sgd(order.quote.totalCents),
       note: order.quote.note,
     },
+    serviceFee: sgd(order.serviceFeeCents),
+    total: order.payment
+      ? sgd(order.payment.totalCents)
+      : order.quote && sgd(order.quote.totalCents + order.serviceFeeCents),
+    awaitingPayment: status === "accepted" && !!order.quote && !order.payment,
+    payBy: order.payBy && relativeDayClock(order.payBy).toLowerCase(),
+    payment: order.payment && {
+      method: PAYMENT_METHOD[order.payment.method],
+      at: fullDayClock(order.payment.at),
+      when: relativeDayClock(order.payment.at),
+      total: sgd(order.payment.totalCents),
+      receiptNumber: order.payment.receiptNumber,
+    },
+    report: order.report && {
+      reason: order.report.reason,
+      at: day(order.report.at),
+    },
+    declinedPrice: showRelease && !!order.release?.byCustomer,
     readyBy:
       order.expectedReadyOn && (status === "accepted" || status === "printing")
         ? weekdayDay(order.expectedReadyOn)

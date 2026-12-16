@@ -83,6 +83,12 @@ export type Rating = {
   comment?: string;
 };
 
+export type ReportReason =
+  | "wrong_print"
+  | "broken_or_missing"
+  | "no_show"
+  | "other";
+
 export type OrderStatus =
   | "requested"
   | "expired"
@@ -163,6 +169,28 @@ export type Order = {
   collectedAt?: string;
   /** The maker's total from acceptance, e.g. "S$ 12.50", and their note. */
   price?: { total: string; note?: string };
+  /** "S$ 1.30", added to the maker's total when paying. */
+  serviceFee: string;
+  /** The maker's total plus the fee, while there is a price. */
+  total?: string;
+  /** Accepted with a price and not paid yet. */
+  awaitingPayment: boolean;
+  /** "6 pm tomorrow": pay by then to keep the maker's date. */
+  payBy?: string;
+  payment?: {
+    /** "Apple Pay", "Google Pay" or "card" */
+    method: string;
+    /** "15 Dec 2026, 3:12 pm" */
+    at: string;
+    /** "Today, 3:12 pm" or "15 Dec, 3:12 pm" */
+    when: string;
+    total: string;
+    receiptNumber: string;
+  };
+  /** A problem the customer reported, while it's open. */
+  report?: { reason: ReportReason; at: string };
+  /** The customer declined the last maker's price (not released by them). */
+  declinedPrice?: boolean;
   /** The day the maker said it will be ready, e.g. "Fri 18 Dec". */
   readyBy?: string;
   /** Set once the customer rated a collected order. */

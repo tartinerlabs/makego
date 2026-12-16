@@ -12,7 +12,10 @@
  * near-white neutrals, ink for primary buttons and selection, filament orange
  * only for links, text actions and the current tab. Text uses the system font
  * (SF on iOS); Geist Mono is kept for order numbers and pickup codes only.
- * Light only for now: the mockups define no dark values.
+ * Dark mode follows the "Saved, dark" and "Ready to collect, dark" boards:
+ * dark stone neutrals and orange lightened to #fb923c for text. Primary
+ * buttons are deep orange, not the boards' porcelain: native filled buttons
+ * (Host seedColor) always draw a white label, which needs a dark fill.
  */
 /*
  * Text sizes follow the iOS Dynamic Type defaults (Caption 1, Subheadline,
@@ -79,9 +82,45 @@
       --backdrop: rgb(28 25 23 / 0.4);
     }
 
-    /* Uniwind needs every theme to define the same variables. Dark is unused for now. */
     @variant dark {
       --font-mono: "GeistMono_400Regular";
+
+      --background: #0c0a09;
+      --foreground: #fafaf9;
+      --surface: #1c1917;
+      --surface-foreground: #fafaf9;
+      --surface-secondary: #292524;
+      --surface-secondary-foreground: #fafaf9;
+      --surface-tertiary: #44403c;
+      --surface-tertiary-foreground: #fafaf9;
+      --overlay: #1c1917;
+      --overlay-foreground: #fafaf9;
+      --muted: #a8a29e;
+      --default: #292524;
+      --default-foreground: #d6d3d1;
+      --border: #292524;
+      --separator: #292524;
+      --link: #fb923c;
+
+      --field-background: #1c1917;
+      --field-foreground: #fafaf9;
+      --field-placeholder: #78716c;
+      --field-border: #44403c;
+
+      --accent: #c2410c;
+      --accent-foreground: #ffffff;
+      --focus: #fb923c;
+
+      --success: #4ade80;
+      --success-foreground: #052e16;
+      --warning: #facc15;
+      --warning-foreground: #1c1917;
+      --danger: #f87171;
+      --danger-foreground: #1c1917;
+
+      --surface-shadow: 0 0 0 1px #292524;
+      --field-shadow: 0 0 0 0 transparent inset;
+      --backdrop: rgb(0 0 0 / 0.6);
     }
   }
 }

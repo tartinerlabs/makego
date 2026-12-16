@@ -29,14 +29,15 @@ import {
   View,
 } from "react-native";
 
+// Steps: Requested, Accepted, Paid, Printing, Ready, Collected.
 const currentStep: Record<OrderStatus, number> = {
   requested: 0,
   expired: 0,
   released: 0,
   accepted: 1,
-  printing: 2,
-  ready: 3,
-  collected: 4,
+  printing: 3,
+  ready: 4,
+  collected: 5,
 };
 
 /** Length of a request's window, in hours, for the expiry bar. */
@@ -67,6 +68,7 @@ export default function OrderDetailScreen() {
     cancel,
     confirmCollected,
     reorder,
+    declinePrice,
   } = useOrders();
   const order = orders.find((o) => o.id === orderId);
 
@@ -168,8 +170,11 @@ export default function OrderDetailScreen() {
     " and ",
   );
   // Timelines after an expiry or release have two extra steps before "Accepted".
+  // A paid order that isn't printing yet is at "Paid".
   const step =
-    currentStep[order.status] + Math.max(0, order.timeline.length - 5);
+    currentStep[order.status] +
+    (order.status === "accepted" && order.payment ? 1 : 0) +
+    Math.max(0, order.timeline.length - 6);
   const owner = order.owner;
   const ownerFirstName = owner?.name.replace(/\s+\S\.$/, "");
   // The postal code is only shown once a maker has accepted.
@@ -206,6 +211,40 @@ export default function OrderDetailScreen() {
       pathname: "/orders/reschedule/[orderId]",
       params: { orderId: order.id },
     });
+  const openPay = () =>
+    router.push({ pathname: "/pay/[orderId]", params: { orderId: order.id } });
+  const openReceipt = () =>
+    router.push({
+      pathname: "/receipt/[orderId]",
+      params: { orderId: order.id },
+    });
+  const openReport = () =>
+    router.push({
+      pathname: "/report/[orderId]",
+      params: { orderId: order.id },
+    });
+  const confirmDecline = () =>
+    Alert.alert(
+      `Decline ${ownerFirstName}’s price?`,
+      "Your order goes back to you, and you can choose other makers.",
+      [
+        { text: "Keep", style: "cancel" },
+        {
+          text: "Decline",
+          style: "destructive",
+          onPress: () =>
+            declinePrice(order.id)
+              .then(chooseOwnersAgain)
+              .catch(() =>
+                toast.show({ label: "Couldn’t decline. Try again." }),
+              ),
+        },
+      ],
+    );
+  const canReport =
+    !!order.payment &&
+    !order.report &&
+    ["accepted", "printing", "ready", "collected"].includes(order.status);
   const collect = () =>
     confirmCollected(order.id)
       .then(() => {
@@ -240,7 +279,10 @@ export default function OrderDetailScreen() {
       ) : null}
 
       <View className="items-start gap-2">
-        <StatusChip status={order.status} />
+        <StatusChip
+          status={order.status}
+          awaitingPayment={order.awaitingPayment}
+        />
         <Typography.Heading type="h3" accessibilityRole="header">
           {order.title}
         </Typography.Heading>
@@ -449,7 +491,82 @@ export default function OrderDetailScreen() {
         </Card>
       ) : null}
 
+      {order.awaitingPayment && order.price ? (
+        <Card>
+          <Card.Body className="gap-4">
+            <View className="gap-1">
+              <Card.Title>Check the price and pay</Card.Title>
+              <Card.Description>
+                {order.readyBy
+                  ? `${ownerFirstName} can have it ready by ${order.readyBy}.`
+                  : `${ownerFirstName} accepted your order.`}
+              </Card.Description>
+            </View>
+            <View className="gap-2">
+              <View className="flex-row justify-between gap-3">
+                <Typography>{ownerFirstName}’s price</Typography>
+                <Typography className="tabular-nums">
+                  {order.price.total}
+                </Typography>
+              </View>
+              {order.price.note ? (
+                <Surface variant="secondary" className="gap-1">
+                  <Typography type="body-sm" color="muted">
+                    Note from {ownerFirstName}
+                  </Typography>
+                  <Typography>{order.price.note}</Typography>
+                </Surface>
+              ) : null}
+              <View className="flex-row justify-between gap-3">
+                <Typography color="muted">Service fee</Typography>
+                <Typography color="muted" className="tabular-nums">
+                  {order.serviceFee}
+                </Typography>
+              </View>
+              <Separator />
+              <View className="flex-row justify-between gap-3">
+                <Typography weight="semibold">Total</Typography>
+                <Typography weight="semibold" className="tabular-nums">
+                  {order.total}
+                </Typography>
+              </View>
+            </View>
+            <Typography type="body-sm" color="muted">
+              Full refund if {ownerFirstName} can’t finish.
+              {order.payBy
+                ? ` Pay by ${order.payBy} to keep this date; after that the request goes back to you.`
+                : ""}
+            </Typography>
+            <View className="gap-1">
+              <Host
+                matchContents={{ vertical: true }}
+                seedColor={accent}
+                style={{ width: "100%" }}
+              >
+                <Button variant="filled" onPress={openPay} modifiers={large}>
+                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                    {`Pay ${order.total}`}
+                  </Text>
+                </Button>
+              </Host>
+              <Host
+                matchContents={{ vertical: true }}
+                seedColor={linkColor}
+                style={{ width: "100%" }}
+              >
+                <Button variant="text" onPress={confirmDecline}>
+                  <Text style={{ width: "100%" }} modifiers={fullWidth}>
+                    Decline and choose another maker
+                  </Text>
+                </Button>
+              </Host>
+            </View>
+          </Card.Body>
+        </Card>
+      ) : null}
+
       {(order.status === "accepted" || order.status === "printing") &&
+      !order.awaitingPayment &&
       order.pickup ? (
         <Card>
           <Card.Body className="gap-3">
@@ -457,7 +574,9 @@ export default function OrderDetailScreen() {
               <Card.Title>
                 {order.status === "printing"
                   ? `${ownerFirstName} is printing your order`
-                  : `${ownerFirstName} accepted your order`}
+                  : order.payment
+                    ? `Paid ${order.payment.total}. ${ownerFirstName} starts printing next`
+                    : `${ownerFirstName} accepted your order`}
               </Card.Title>
               <Card.Description>
                 {order.readyBy
@@ -698,7 +817,7 @@ export default function OrderDetailScreen() {
         ) : null}
       </View>
 
-      {order.price ? (
+      {order.price && !order.awaitingPayment ? (
         <ListGroup accessibilityLabel="Price">
           <ListGroup.Item>
             <ListGroup.ItemContent>
@@ -724,7 +843,44 @@ export default function OrderDetailScreen() {
               </View>
             </>
           ) : null}
+          {order.payment ? (
+            <>
+              <Separator className="mx-4" />
+              <ListGroup.Item
+                accessibilityRole="button"
+                accessibilityLabel={`Paid ${order.payment.total} with ${order.payment.method}. Open receipt`}
+                onPress={openReceipt}
+              >
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle>
+                    Paid {order.payment.total}
+                  </ListGroup.ItemTitle>
+                  <ListGroup.ItemDescription>
+                    Includes the {order.serviceFee} service fee ·{" "}
+                    {order.payment.when}
+                  </ListGroup.ItemDescription>
+                </ListGroup.ItemContent>
+                <ListGroup.ItemSuffix>
+                  <Typography weight="medium" className="text-link">
+                    Receipt
+                  </Typography>
+                </ListGroup.ItemSuffix>
+              </ListGroup.Item>
+            </>
+          ) : null}
         </ListGroup>
+      ) : null}
+
+      {order.report ? (
+        <Card>
+          <Card.Body className="gap-1">
+            <Card.Title>You reported a problem</Card.Title>
+            <Card.Description>
+              Sent {order.report.at}. We reply within 1 working day.{" "}
+              {ownerFirstName} isn’t paid while this is open.
+            </Card.Description>
+          </Card.Body>
+        </Card>
       ) : null}
 
       {collected ? null : (
@@ -809,6 +965,16 @@ export default function OrderDetailScreen() {
               <Text style={{ width: "100%" }} modifiers={fullWidth}>
                 Add these to cart again
               </Text>
+            </Button>
+          </Host>
+        </View>
+      ) : null}
+
+      {canReport ? (
+        <View className="items-center">
+          <Host matchContents seedColor={linkColor}>
+            <Button variant="text" onPress={openReport}>
+              <Text textStyle={{ color: linkColor }}>Report a problem</Text>
             </Button>
           </Host>
         </View>

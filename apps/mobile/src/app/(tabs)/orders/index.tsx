@@ -98,7 +98,10 @@ function NeedsYouCard({ order }: { order: Order }) {
             <View className="h-[150px] bg-default" />
           )}
           <View className="absolute left-3 top-3">
-            <StatusChip status={order.status} />
+            <StatusChip
+              status={order.status}
+              awaitingPayment={order.awaitingPayment}
+            />
           </View>
         </View>
         <View className="flex-row items-center gap-3">
@@ -162,7 +165,10 @@ function OrderList({ orders, label }: { orders: Order[]; label: string }) {
                 <ListGroup.ItemTitle>{order.title}</ListGroup.ItemTitle>
                 {order.status === "collected" ? null : (
                   <View className="items-start">
-                    <StatusChip status={order.status} />
+                    <StatusChip
+                      status={order.status}
+                      awaitingPayment={order.awaitingPayment}
+                    />
                   </View>
                 )}
                 <ListGroup.ItemDescription>

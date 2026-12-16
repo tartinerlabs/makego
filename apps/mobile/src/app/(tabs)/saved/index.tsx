@@ -6,7 +6,6 @@ import { ShareSteps } from "@mobile/components/share-steps";
 import { models } from "@mobile/data/mock";
 import { useCart, useSaved } from "@mobile/data/store";
 import type { SavedModel } from "@mobile/data/types";
-import brand from "@repo/brand";
 import { Link, router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -75,22 +74,24 @@ export default function SavedScreen() {
       model.name,
     );
 
-  // The cart line keeps its own copy of the model, so it stays.
-  const remove = (model: SavedModel) =>
-    Alert.alert(
-      "Remove from Saved?",
-      inCart.has(model.id)
-        ? "It stays in your cart."
-        : `You can share it to ${brand.name} again any time.`,
-      [
-        { text: "Keep", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => saved.remove(model.id),
-        },
-      ],
-    );
+  // The cart line keeps its own copy of the model, so it stays. No confirm:
+  // the toast offers Undo instead.
+  const remove = (model: SavedModel) => {
+    const index = savedModels.findIndex((m) => m.id === model.id);
+    saved.remove(model.id);
+    toast.show({
+      label: inCart.has(model.id)
+        ? "Removed from Saved. It stays in your cart."
+        : "Removed from Saved",
+      actionLabel: "Undo",
+      // Longer than the 4 s default, so there is time to reach Undo.
+      duration: 8000,
+      onActionPress: ({ hide }) => {
+        saved.restore(model, index);
+        hide();
+      },
+    });
+  };
 
   return (
     <>
@@ -137,6 +138,7 @@ export default function SavedScreen() {
                               image={model.image}
                               hex={model.hex}
                               size="fill"
+                              kind={model.url ? "link" : "file"}
                             />
                             <View
                               pointerEvents="none"

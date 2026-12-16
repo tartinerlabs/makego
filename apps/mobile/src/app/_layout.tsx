@@ -12,18 +12,36 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { registerDevMenuItems } from "expo-dev-menu";
 import { ObserveRoot, useObserve } from "expo-observe";
-import { router, Stack } from "expo-router";
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider,
+} from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { HeroUINativeProvider } from "heroui-native";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Platform, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { Uniwind } from "uniwind";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 SplashScreen.preventAutoHideAsync();
 
-// The mockups define light values only, so the app stays light.
-Uniwind.setTheme("light");
+// Native headers and screen backgrounds follow the system scheme, on the
+// same stone neutrals as global.css.
+const darkTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: "#0c0a09",
+    card: "#0c0a09",
+    text: "#fafaf9",
+    border: "#292524",
+    primary: "#fb923c",
+  },
+};
 
 // Development builds get "Developer tools" in the Expo dev menu (shake the
 // phone, or Cmd+D in the simulator).
@@ -59,6 +77,18 @@ function RootLayout() {
       }),
   );
   const [trpcClient] = useState(makeTRPCClient);
+  const colorScheme = useColorScheme();
+  const safeTop = useSafeAreaInsets().top;
+  // Toasts sit below the navigation bar on iOS: its native buttons take
+  // touches even through the toast, so an Undo drawn over them would press
+  // them instead. A custom inset replaces the safe area, so add it back.
+  const heroConfig = useMemo(
+    () =>
+      Platform.OS === "ios"
+        ? { toast: { insets: { top: safeTop + 52 } } }
+        : undefined,
+    [safeTop],
+  );
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -72,111 +102,156 @@ function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-          <HeroUINativeProvider>
-            <SavedProvider>
-              <ProfileProvider>
-                <CartProvider>
-                  <OrdersProvider>
-                    <StatusBar style="dark" />
-                    <Stack>
-                      <Stack.Screen
-                        name="(tabs)"
-                        options={{ headerShown: false }}
-                      />
-                      <Stack.Screen
-                        name="shared"
-                        options={{
-                          presentation: "formSheet",
-                          headerShown: false,
-                          sheetAllowedDetents: "fitToContents",
-                          sheetGrabberVisible: true,
-                        }}
-                      />
-                      <Stack.Screen
-                        name="model/[modelId]"
-                        options={{ title: "", headerBackTitle: "Saved" }}
-                      />
-                      <Stack.Screen
-                        name="add-model"
-                        options={{
-                          presentation: "formSheet",
-                          headerShown: false,
-                          sheetAllowedDetents: "fitToContents",
-                          sheetGrabberVisible: true,
-                        }}
-                      />
-                      <Stack.Screen
-                        name="rate/[orderId]"
-                        options={{
-                          presentation: "formSheet",
-                          headerShown: false,
-                          sheetAllowedDetents: "fitToContents",
-                          sheetGrabberVisible: true,
-                        }}
-                      />
-                      <Stack.Screen
-                        name="add-to-cart/[modelId]"
-                        options={{
-                          presentation: "modal",
-                          title: "Add to cart",
-                        }}
-                      />
-                      <Stack.Screen
-                        name="profile"
-                        options={{ presentation: "modal", title: "Account" }}
-                      />
-                      <Stack.Screen
-                        name="maker-setup"
-                        options={{ presentation: "modal", headerShown: false }}
-                      />
-                      <Stack.Screen
-                        name="login"
-                        options={{
-                          presentation: "formSheet",
-                          headerShown: false,
-                          sheetAllowedDetents: "fitToContents",
-                          sheetGrabberVisible: true,
-                        }}
-                      />
-                      <Stack.Screen
-                        name="paste-link"
-                        options={{
-                          presentation: "modal",
-                          title: "Paste a link",
-                        }}
-                      />
-                      <Stack.Screen
-                        name="how-to-share"
-                        options={{
-                          presentation: "formSheet",
-                          headerShown: false,
-                          sheetAllowedDetents: "fitToContents",
-                          sheetGrabberVisible: true,
-                        }}
-                      />
-                      <Stack.Screen
-                        name="incoming-share"
-                        options={{ headerShown: false, animation: "none" }}
-                      />
-                      <Stack.Screen
-                        name="dev"
-                        options={{
-                          presentation: "modal",
-                          title: "Developer tools",
-                        }}
-                      />
-                      <Stack.Screen
-                        name="postal-code"
-                        options={{
-                          presentation: "modal",
-                          title: "Postal code",
-                        }}
-                      />
-                    </Stack>
-                  </OrdersProvider>
-                </CartProvider>
-              </ProfileProvider>
-            </SavedProvider>
+          <HeroUINativeProvider config={heroConfig}>
+            <ThemeProvider
+              value={colorScheme === "dark" ? darkTheme : DefaultTheme}
+            >
+              <SavedProvider>
+                <ProfileProvider>
+                  <CartProvider>
+                    <OrdersProvider>
+                      <StatusBar style="auto" />
+                      <Stack>
+                        <Stack.Screen
+                          name="(tabs)"
+                          options={{ headerShown: false }}
+                        />
+                        <Stack.Screen
+                          name="shared"
+                          options={{
+                            presentation: "formSheet",
+                            headerShown: false,
+                            sheetAllowedDetents: "fitToContents",
+                            sheetGrabberVisible: true,
+                          }}
+                        />
+                        <Stack.Screen
+                          name="model/[modelId]"
+                          options={{ title: "", headerBackTitle: "Saved" }}
+                        />
+                        <Stack.Screen
+                          name="add-model"
+                          options={{
+                            presentation: "formSheet",
+                            headerShown: false,
+                            sheetAllowedDetents: "fitToContents",
+                            sheetGrabberVisible: true,
+                          }}
+                        />
+                        <Stack.Screen
+                          name="rate/[orderId]"
+                          options={{
+                            presentation: "formSheet",
+                            headerShown: false,
+                            sheetAllowedDetents: "fitToContents",
+                            sheetGrabberVisible: true,
+                          }}
+                        />
+                        <Stack.Screen
+                          name="browse"
+                          options={{
+                            presentation: "modal",
+                            title: "Browse ideas",
+                          }}
+                        />
+                        <Stack.Screen
+                          name="upload-model"
+                          options={{
+                            presentation: "modal",
+                            title: "New model",
+                          }}
+                        />
+                        <Stack.Screen
+                          name="help"
+                          options={{ presentation: "modal", title: "Help" }}
+                        />
+                        <Stack.Screen
+                          name="pay/[orderId]"
+                          options={{
+                            presentation: "formSheet",
+                            headerShown: false,
+                            sheetAllowedDetents: "fitToContents",
+                            sheetGrabberVisible: true,
+                          }}
+                        />
+                        <Stack.Screen
+                          name="receipt/[orderId]"
+                          options={{ presentation: "modal", title: "Receipt" }}
+                        />
+                        <Stack.Screen
+                          name="report/[orderId]"
+                          options={{
+                            presentation: "modal",
+                            title: "Report a problem",
+                          }}
+                        />
+                        <Stack.Screen
+                          name="add-to-cart/[modelId]"
+                          options={{
+                            presentation: "modal",
+                            title: "Add to cart",
+                          }}
+                        />
+                        <Stack.Screen
+                          name="profile"
+                          options={{ presentation: "modal", title: "Account" }}
+                        />
+                        <Stack.Screen
+                          name="maker-setup"
+                          options={{
+                            presentation: "modal",
+                            headerShown: false,
+                          }}
+                        />
+                        <Stack.Screen
+                          name="login"
+                          options={{
+                            presentation: "formSheet",
+                            headerShown: false,
+                            sheetAllowedDetents: "fitToContents",
+                            sheetGrabberVisible: true,
+                          }}
+                        />
+                        <Stack.Screen
+                          name="paste-link"
+                          options={{
+                            presentation: "modal",
+                            title: "Paste a link",
+                          }}
+                        />
+                        <Stack.Screen
+                          name="how-to-share"
+                          options={{
+                            presentation: "formSheet",
+                            headerShown: false,
+                            sheetAllowedDetents: "fitToContents",
+                            sheetGrabberVisible: true,
+                          }}
+                        />
+                        <Stack.Screen
+                          name="incoming-share"
+                          options={{ headerShown: false, animation: "none" }}
+                        />
+                        <Stack.Screen
+                          name="dev"
+                          options={{
+                            presentation: "modal",
+                            title: "Developer tools",
+                          }}
+                        />
+                        <Stack.Screen
+                          name="postal-code"
+                          options={{
+                            presentation: "modal",
+                            title: "Postal code",
+                          }}
+                        />
+                      </Stack>
+                    </OrdersProvider>
+                  </CartProvider>
+                </ProfileProvider>
+              </SavedProvider>
+            </ThemeProvider>
           </HeroUINativeProvider>
         </TRPCProvider>
       </QueryClientProvider>

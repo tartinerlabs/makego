@@ -258,6 +258,9 @@ export default function ProfileScreen() {
         </FieldGroup.Section>
 
         <FieldGroup.Section>
+          <ListItem onPress={() => router.push("/help")} trailing={<Detail />}>
+            Help
+          </ListItem>
           <ListItem onPress={() => openWeb("/terms")} trailing={<Detail />}>
             Terms
           </ListItem>

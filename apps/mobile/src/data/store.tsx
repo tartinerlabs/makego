@@ -1,6 +1,12 @@
 import { colours, models } from "@mobile/data/mock";
 import { toAppOrder } from "@mobile/data/orders";
-import type { CartLine, Order, Rating, SavedModel } from "@mobile/data/types";
+import type {
+  CartLine,
+  Order,
+  Rating,
+  ReportReason,
+  SavedModel,
+} from "@mobile/data/types";
 import { linkedModel, parseModelLink } from "@mobile/lib/model-link";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,6 +67,8 @@ type SavedStore = {
   /** Adds a model to Saved. Returns false when it was already there. */
   add: (model: SavedModel) => boolean;
   remove: (modelId: string) => void;
+  /** Puts a removed model back where it was (Undo). */
+  restore: (model: SavedModel, index: number) => void;
   /** Renames a saved model, up to 80 characters. A blank name is ignored. */
   rename: (modelId: string, name: string) => void;
   /** Empties Saved. Only the developer screen uses it. */
@@ -94,6 +102,12 @@ export function SavedProvider({ children }: { children: ReactNode }) {
     },
     remove: (modelId) =>
       setSaved((current) => current.filter((m) => m.id !== modelId)),
+    restore: (model, index) =>
+      setSaved((current) =>
+        current.some((m) => m.id === model.id)
+          ? current
+          : [...current.slice(0, index), model, ...current.slice(index)],
+      ),
     rename: (modelId, name) => {
       const next = name.trim().slice(0, MAX_NAME).trim();
       if (!next) return;
@@ -227,6 +241,18 @@ type OrdersStore = {
   sendMessage: (orderId: string, text: string, photo?: string) => Promise<void>;
   /** Rates the maker of a collected order, once. */
   rate: (orderId: string, rating: Rating) => Promise<void>;
+  /** Pays the maker's price plus the fee. Mock: nothing is charged. */
+  pay: (
+    orderId: string,
+    method: "apple_pay" | "google_pay" | "card",
+  ) => Promise<void>;
+  /** Turns down the maker's price, back to choosing makers. */
+  declinePrice: (orderId: string) => Promise<void>;
+  report: (
+    orderId: string,
+    reason: ReportReason,
+    details?: string,
+  ) => Promise<void>;
   /** Adds every line that came from a saved model back to the cart. Returns how many were added. */
   reorder: (orderId: string) => number;
 };
@@ -257,6 +283,11 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const collectOrder = useMutation(
     trpc.orders.confirmCollected.mutationOptions(),
   );
+  const payOrder = useMutation(trpc.orders.pay.mutationOptions());
+  const declineOrderPrice = useMutation(
+    trpc.orders.declinePrice.mutationOptions(),
+  );
+  const reportOrder = useMutation(trpc.orders.report.mutationOptions());
 
   const store: OrdersStore = {
     orders,
@@ -298,6 +329,24 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     },
     rate: async (orderId, rating) => {
       orThrow(await rateOrder.mutateAsync({ id: orderId, ...rating }));
+      await refresh();
+    },
+    pay: async (orderId, method) => {
+      orThrow(await payOrder.mutateAsync({ id: orderId, method }));
+      await refresh();
+    },
+    declinePrice: async (orderId) => {
+      orThrow(await declineOrderPrice.mutateAsync({ id: orderId }));
+      await refresh();
+    },
+    report: async (orderId, reason, details) => {
+      orThrow(
+        await reportOrder.mutateAsync({
+          id: orderId,
+          reason,
+          details: details?.trim() || undefined,
+        }),
+      );
       await refresh();
     },
     reorder: (orderId) => {

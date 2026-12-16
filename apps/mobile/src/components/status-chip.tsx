@@ -12,14 +12,23 @@ const colorFor = {
   collected: "default",
 } as const;
 
-export function StatusChip({ status }: { status: OrderStatus }) {
+/** `awaitingPayment` shows an accepted order as waiting for the customer to pay. */
+export function StatusChip({
+  status,
+  awaitingPayment = false,
+}: {
+  status: OrderStatus;
+  awaitingPayment?: boolean;
+}) {
   return (
     <Chip
       size="sm"
       variant={status === "collected" ? "tertiary" : "soft"}
-      color={colorFor[status]}
+      color={awaitingPayment ? "default" : colorFor[status]}
     >
-      <Chip.Label>{statusLabel[status]}</Chip.Label>
+      <Chip.Label>
+        {awaitingPayment ? "Waiting for your payment" : statusLabel[status]}
+      </Chip.Label>
     </Chip>
   );
 }
