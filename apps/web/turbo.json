@@ -10,6 +10,7 @@
         "DATABASE_URL_UNPOOLED",
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
+        "NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN",
         "OAUTH_PROXY_SECRET"
       ],
       "outputs": [

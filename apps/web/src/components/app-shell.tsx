@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { type ReactNode, Suspense } from "react";
 
 type Side = "customer" | "owner";
@@ -157,6 +158,7 @@ function AccountMenu() {
             onAction={async (key) => {
               if (key !== "logout") return;
               await authClient.signOut();
+              posthog.reset();
               router.push("/login");
             }}
           >
