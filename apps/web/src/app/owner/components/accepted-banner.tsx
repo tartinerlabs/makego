@@ -39,7 +39,10 @@ export function AcceptedBanner({
               {plural(job.models, "model")} · {plural(job.pieces, "piece")}
             </span>
             . You said it's ready{" "}
-            <span className="tabular-nums">{formatDay(job.readyOn)}</span>.
+            <span className="font-mono tabular-nums">
+              {formatDay(job.readyOn)}
+            </span>
+            .
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -83,7 +86,7 @@ export function AcceptedBanner({
                     {MATERIAL_NAME[line.material]} · {line.colour.name}
                   </span>
                 </span>
-                <span className="text-default-soft-foreground tabular-nums">
+                <span className="text-default-soft-foreground font-mono tabular-nums">
                   ×{line.quantity}
                 </span>
               </li>
@@ -104,12 +107,12 @@ export function AcceptedBanner({
                   {customer.name}
                 </span>{" "}
                 in {customer.area},{" "}
-                <span className="tabular-nums">
+                <span className="font-mono tabular-nums">
                   {formatKm(customer.distanceKm)}
                 </span>{" "}
                 away. They can now see your postal code{" "}
-                <span className="tabular-nums">{postalCode}</span> and chat with
-                you.
+                <span className="font-mono tabular-nums">{postalCode}</span> and
+                chat with you.
               </span>
             </li>
             {clearedOwners > 0 && (
@@ -145,7 +148,7 @@ export function AcceptedBanner({
               `Hand over all pieces together. ${customer.name} shows one 4-digit collection code.`,
             ].map((step, i) => (
               <li key={step} className="flex items-start gap-2.5">
-                <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-default text-xs text-foreground tabular-nums">
+                <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-default text-xs text-foreground font-mono tabular-nums">
                   {i + 1}
                 </span>
                 <span>{step}</span>

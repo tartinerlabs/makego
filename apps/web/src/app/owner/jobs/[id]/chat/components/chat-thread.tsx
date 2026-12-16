@@ -224,7 +224,7 @@ function MessageRow({ message: m }: { message: Message }) {
       <ChatMessage.User className="gap-1">
         {photo}
         {m.text && (
-          <ChatMessage.Bubble>
+          <ChatMessage.Bubble className="max-w-[420px] rounded-[16px_16px_4px_16px] bg-foreground px-3.5 py-2.5 text-background">
             <ChatMessage.Content>{m.text}</ChatMessage.Content>
           </ChatMessage.Bubble>
         )}
@@ -235,9 +235,13 @@ function MessageRow({ message: m }: { message: Message }) {
 
   return (
     <ChatMessage.Assistant>
-      <ChatMessage.Body>
+      <ChatMessage.Body className="items-start gap-1">
         {photo}
-        {m.text && <ChatMessage.Content>{m.text}</ChatMessage.Content>}
+        {m.text && (
+          <div className="max-w-[420px] rounded-[16px_16px_16px_4px] border border-separator bg-surface px-3.5 py-2.5">
+            <ChatMessage.Content>{m.text}</ChatMessage.Content>
+          </div>
+        )}
         {time}
       </ChatMessage.Body>
     </ChatMessage.Assistant>

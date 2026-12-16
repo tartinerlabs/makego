@@ -80,8 +80,8 @@ export function MarkReadyForm({
           <Description>
             Marking the order ready sends this window to {customerName}. They
             already have your postal code,{" "}
-            <span className="tabular-nums">{postalCode}</span>. Agree the exact
-            spot in chat.
+            <span className="font-mono tabular-nums">{postalCode}</span>. Agree
+            the exact spot in chat.
           </Description>
           <Select.Popover>
             <ListBox>

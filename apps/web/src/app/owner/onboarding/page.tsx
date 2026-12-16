@@ -15,8 +15,14 @@ import {
 import { formatSgd } from "@web/lib/format";
 import { Check, Clock, MapPin, Package } from "lucide-react";
 import type { Metadata } from "next";
+import Image, { type StaticImageData } from "next/image";
 import NextLink from "next/link";
 import { type ReactNode, Suspense } from "react";
+import cup from "../../(marketing)/models/cup.webp";
+import organiser from "../../(marketing)/models/organiser.webp";
+import planter from "../../(marketing)/models/planter.webp";
+import shelf from "../../(marketing)/models/shelf.webp";
+import vase from "../../(marketing)/models/vase.webp";
 import { FilamentForm } from "./components/filament-form";
 import { GoLiveCard } from "./components/go-live-card";
 import { PickupForm } from "./components/pickup-form";
@@ -89,11 +95,9 @@ type Props = {
 
 export default function OnboardingPage({ searchParams }: Props) {
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8">
-      <Suspense fallback={<OnboardingSkeleton />}>
-        <Onboarding searchParams={searchParams} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<OnboardingSkeleton />}>
+      <Onboarding searchParams={searchParams} />
+    </Suspense>
   );
 }
 
@@ -205,142 +209,236 @@ async function Onboarding({ searchParams }: Props) {
     ),
   };
 
-  return (
-    <>
-      {!active && <Intro />}
-      <section aria-labelledby="setup-h" className="flex flex-col gap-4">
-        <div className="flex items-baseline justify-between gap-4">
-          {active ? (
-            <h1
-              id="setup-h"
-              className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]"
-            >
-              Set up five things
-            </h1>
-          ) : (
-            <h2
-              id="setup-h"
-              className="text-xl font-semibold tracking-[-0.02em]"
-            >
-              Set up five things
-            </h2>
-          )}
-          <span className="text-sm text-muted">
-            {active ? (
-              <DoneCount state={state} />
-            ) : (
-              <>
+  /** The first step still to do: its card gets the primary button. */
+  const nextStep = SETUP_STEPS.find((s) => !state[s]);
+  const progress = (
+    <ProgressBar
+      aria-label="Setup progress"
+      value={state.doneCount}
+      maxValue={5}
+      valueLabel={`${state.doneCount} of 5 done`}
+    >
+      <ProgressBar.Track className="h-2 rounded-full bg-separator">
+        <ProgressBar.Fill />
+      </ProgressBar.Track>
+    </ProgressBar>
+  );
+  const goLive = (
+    <GoLiveCard
+      canGoLive={state.canGoLive}
+      acceptingJobs={state.acceptingJobs}
+      area={profile.area}
+      // How they'll hear about requests, once they're about to go live
+      emailAlerts={
+        state.canGoLive || active === "prices" ? profile.emailAlerts : null
+      }
+    />
+  );
+
+  if (!active)
+    return (
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-14 md:pt-4">
+        <Intro />
+        <section aria-labelledby="setup-h" className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2
+                id="setup-h"
+                className="text-[26px] leading-[1.1] font-extrabold tracking-[-0.025em] md:text-[30px]"
+              >
+                Set up five things
+              </h2>
+              <span className="text-[15px] text-muted">
                 About <span className="font-mono tabular-nums">5</span> minutes
-              </>
-            )}
+                · <DoneCount state={state} />
+              </span>
+            </div>
+            {progress}
+          </div>
+          <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {SETUP_STEPS.map((s, i) => (
+              <li key={s} className="flex">
+                <StepCard
+                  step={s}
+                  n={i + 1}
+                  done={state[s]}
+                  isNext={s === nextStep}
+                  summary={summary(s, profile, options.materials)}
+                  todo={s === "printers" ? photosNeeded(profile) : undefined}
+                />
+              </li>
+            ))}
+          </ul>
+          {goLive}
+        </section>
+      </div>
+    );
+
+  return (
+    <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4 md:pt-4">
+      <div className="mb-3 flex flex-col gap-3.5">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <h1
+            id="setup-h"
+            className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em] md:text-[44px]"
+          >
+            Set up five things
+          </h1>
+          <span className="pb-1 text-[15px] text-muted">
+            <DoneCount state={state} />
           </span>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <ProgressBar
-            aria-label="Setup progress"
-            value={state.doneCount}
-            maxValue={5}
-            valueLabel={`${state.doneCount} of 5 done`}
-            size="sm"
-          >
-            <ProgressBar.Track>
-              <ProgressBar.Fill />
-            </ProgressBar.Track>
-          </ProgressBar>
-          {!active && (
-            <p className="text-[13px] text-muted">
-              <DoneCount state={state} />
-            </p>
-          )}
-        </div>
+        {progress}
+      </div>
 
-        {SETUP_STEPS.map((s, i) =>
-          s === active ? (
-            <Card key={s} className="gap-5">
-              <div className="flex items-start gap-4">
-                <StepBadge state="active" n={i + 1} />
-                <div>
-                  <h2 className="text-lg font-semibold">
-                    {STEP_COPY[s].title}
-                  </h2>
-                  <p className="mt-0.5 text-sm text-muted">
-                    {STEP_COPY[s].active}
-                  </p>
-                </div>
+      {SETUP_STEPS.map((s, i) =>
+        s === active ? (
+          <Card key={s} className="gap-6 border-2 border-foreground p-5 md:p-7">
+            <div className="flex items-start gap-4">
+              <StepBadge state="active" n={i + 1} />
+              <div>
+                <h2 className="text-[22px] font-bold tracking-[-0.01em]">
+                  {STEP_COPY[s].title}
+                </h2>
+                <p className="mt-1 text-[15px] text-muted">
+                  {STEP_COPY[s].active}
+                </p>
               </div>
-              <div className="md:pl-12">{forms[s]}</div>
-            </Card>
-          ) : (
-            <StepRow
-              key={s}
-              step={s}
-              n={i + 1}
-              done={state[s]}
-              summary={summary(s, profile, options.materials)}
-              todo={s === "printers" ? photosNeeded(profile) : undefined}
-              showHelp={!active}
-            />
-          ),
-        )}
-      </section>
+            </div>
+            <div className="md:pl-[52px]">{forms[s]}</div>
+          </Card>
+        ) : (
+          <StepRow
+            key={s}
+            step={s}
+            n={i + 1}
+            done={state[s]}
+            summary={summary(s, profile, options.materials)}
+            todo={s === "printers" ? photosNeeded(profile) : undefined}
+          />
+        ),
+      )}
 
-      <GoLiveCard
-        canGoLive={state.canGoLive}
-        acceptingJobs={state.acceptingJobs}
-        area={profile.area}
-        // How they'll hear about requests, once they're about to go live
-        emailAlerts={
-          state.canGoLive || active === "prices" ? profile.emailAlerts : null
-        }
-      />
-    </>
+      <div className="mt-2">{goLive}</div>
+    </div>
   );
 }
+
+const COLLAGE: {
+  src: StaticImageData;
+  className: string;
+}[] = [
+  {
+    src: shelf,
+    className: "top-6 left-[122px] size-[220px] rotate-[4deg] rounded-3xl",
+  },
+  {
+    src: cup,
+    className: "top-24 left-0 size-[170px] -rotate-[9deg] rounded-[22px]",
+  },
+  {
+    src: vase,
+    className: "top-[130px] left-[304px] size-40 rotate-[9deg] rounded-[22px]",
+  },
+  {
+    src: organiser,
+    className:
+      "top-[270px] left-[70px] size-[150px] -rotate-[4deg] rounded-[20px]",
+  },
+  {
+    src: planter,
+    className:
+      "top-[288px] left-[236px] size-[140px] rotate-[6deg] rounded-[20px]",
+  },
+];
 
 function Intro() {
   const points = [
     {
       icon: Package,
       title: "Only requests you can print",
-      text: "Every model fits one of your printers, in a material and colour you stock.",
+      text: (
+        <>
+          Every model fits one of your printers, in a material and colour you
+          stock.
+        </>
+      ),
     },
     {
       icon: Clock,
       title: "You decide",
-      text: "Each request goes to up to 3 makers and waits 24 hours. The first to accept gets it.",
+      text: (
+        <>
+          Each request goes to up to{" "}
+          <span className="font-mono tabular-nums">3</span> makers and waits{" "}
+          <span className="font-mono tabular-nums">24</span> hours. The first to
+          accept gets it.
+        </>
+      ),
     },
     {
       icon: MapPin,
       title: "Collected from you",
-      text: "Customers collect with a 4-digit code. They see your area, then your postal code after you accept. Never your street or unit.",
+      text: (
+        <>
+          Customers collect with a{" "}
+          <span className="font-mono tabular-nums">4</span>-digit code. They see
+          your area, then your postal code after you accept. Never your street
+          or unit.
+        </>
+      ),
     },
   ];
   return (
-    <section aria-labelledby="intro-h" className="flex flex-col gap-5">
-      <div>
-        <h1
-          id="intro-h"
-          className="text-[28px] leading-[1.1] font-semibold tracking-[-0.03em] md:text-[34px]"
-        >
-          Print for people near you
-        </h1>
-        <p className="mt-2.5 text-[17px] text-default-soft-foreground">
-          Makers are people near you with a 3D printer. You print, they collect.
+    <section
+      aria-labelledby="intro-h"
+      className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_480px]"
+    >
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3.5">
+          <h1
+            id="intro-h"
+            className="text-[36px] leading-[1.05] font-extrabold tracking-[-0.03em] md:text-[52px]"
+          >
+            Print for people near you
+          </h1>
+          <p className="text-[17px] text-muted md:text-[19px]">
+            Makers are people near you with a 3D printer. You print, they
+            collect.
+          </p>
+        </div>
+        <ul className="flex flex-col gap-3.5">
+          {points.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex items-start gap-3.5">
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-separator bg-surface"
+              >
+                <Icon className="size-[22px] text-foreground" />
+              </span>
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="block text-[15px] text-muted">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="rounded-[14px] bg-default-soft px-4 py-3.5 text-[15px] text-default-soft-foreground">
+          You stay a customer too. Your Saved, Cart and Orders in the app don't
+          change, and you're never offered as a maker for your own requests.
         </p>
       </div>
-      <ul className="grid gap-6 md:grid-cols-3">
-        {points.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="flex flex-col gap-2">
-            <Icon aria-hidden="true" className="size-[22px] text-muted" />
-            <h2 className="text-[15px] font-semibold">{title}</h2>
-            <p className="text-sm text-default-soft-foreground">{text}</p>
-          </li>
+      <div aria-hidden="true" className="relative hidden h-[460px] lg:block">
+        {COLLAGE.map(({ src, className }) => (
+          <Image
+            key={src.src}
+            src={src}
+            alt=""
+            sizes="220px"
+            className={`absolute object-cover shadow-[0_14px_34px_rgb(28_25_23/0.18)] ${className}`}
+          />
         ))}
-      </ul>
-      <p className="rounded-xl bg-default-soft px-4 py-3 text-sm text-default-soft-foreground">
-        You stay a customer too. Your Saved, Cart and Orders in the app don't
-        change, and you're never offered as a maker for your own requests.
-      </p>
+      </div>
     </section>
   );
 }
@@ -365,9 +463,9 @@ function StepBadge({
     return (
       <span
         aria-hidden="true"
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground"
       >
-        <Check className="size-4" strokeWidth={2.25} />
+        <Check className="size-[18px]" strokeWidth={2.5} />
       </span>
     );
   return (
@@ -375,8 +473,8 @@ function StepBadge({
       aria-hidden="true"
       className={
         state === "active"
-          ? "flex size-8 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-sm text-accent-foreground"
-          : "flex size-8 shrink-0 items-center justify-center rounded-full border border-field-border font-mono text-sm text-default-soft-foreground"
+          ? "flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-base font-bold text-accent-foreground"
+          : "flex size-9 shrink-0 items-center justify-center rounded-full bg-default-soft font-mono text-base font-bold text-default-soft-foreground"
       }
     >
       {n}
@@ -384,13 +482,71 @@ function StepBadge({
   );
 }
 
+const EDIT_LINK =
+  "flex h-11 shrink-0 items-center px-3 font-semibold text-link hover:text-[#9a3412]";
+
+/** One step on the overview, in the three-column grid. */
+function StepCard({
+  step,
+  n,
+  done,
+  isNext,
+  summary,
+  todo,
+}: {
+  step: SetupStep;
+  n: number;
+  done: boolean;
+  /** The first step still to do gets the primary button. */
+  isNext: boolean;
+  summary: string;
+  /** Shown instead of "Not set up" when the step is started but not done. */
+  todo?: string;
+}) {
+  const copy = STEP_COPY[step];
+  const href = `/owner/onboarding?step=${step}`;
+  return (
+    <Card className="flex-1 gap-4 p-6">
+      <StepBadge state={done ? "done" : isNext ? "active" : "todo"} n={n} />
+      <div className="flex flex-1 flex-col gap-1">
+        <h3 className="text-[19px] font-bold">{copy.title}</h3>
+        <p
+          className={
+            done
+              ? "text-[15px] text-default-soft-foreground"
+              : "text-[15px] text-muted"
+          }
+        >
+          {done ? summary : (todo ?? `Not set up. ${copy.help}`)}
+        </p>
+      </div>
+      {done ? (
+        <NextLink
+          href={href}
+          aria-label={`Edit ${copy.title.toLowerCase()}`}
+          className={`${EDIT_LINK} -ml-3 self-start`}
+        >
+          Edit
+        </NextLink>
+      ) : (
+        <NextLink
+          href={href}
+          className={`${buttonVariants({ variant: isNext ? "primary" : "outline" })} self-start`}
+        >
+          {copy.cta}
+        </NextLink>
+      )}
+    </Card>
+  );
+}
+
+/** A step above or below the one being edited. */
 function StepRow({
   step,
   n,
   done,
   summary,
   todo,
-  showHelp,
 }: {
   step: SetupStep;
   n: number;
@@ -398,36 +554,29 @@ function StepRow({
   summary: string;
   /** Shown instead of "Not set up" when the step is started but not done. */
   todo?: string;
-  showHelp: boolean;
 }) {
   const copy = STEP_COPY[step];
   const href = `/owner/onboarding?step=${step}`;
   return (
-    <Card className="flex-row items-center gap-4">
+    <Card className="flex-row items-center gap-4 px-6 py-5">
       <StepBadge state={done ? "done" : "todo"} n={n} />
       <div className="min-w-0 flex-1">
-        <h3 className="font-semibold">{copy.title}</h3>
+        <h2 className="text-[17px] font-semibold">{copy.title}</h2>
         <p
           className={
             done
-              ? "mt-0.5 text-sm text-default-soft-foreground"
-              : "mt-0.5 text-sm text-muted"
+              ? "mt-0.5 text-[15px] text-default-soft-foreground"
+              : "mt-0.5 text-[15px] text-muted"
           }
         >
-          {done
-            ? summary
-            : todo
-              ? todo
-              : showHelp
-                ? `Not set up. ${copy.help}`
-                : "Not set up"}
+          {done ? summary : (todo ?? "Not set up")}
         </p>
       </div>
       {done ? (
         <NextLink
           href={href}
           aria-label={`Edit ${copy.title.toLowerCase()}`}
-          className={buttonVariants({ variant: "ghost" })}
+          className={EDIT_LINK}
         >
           Edit
         </NextLink>
@@ -442,7 +591,6 @@ function StepRow({
     </Card>
   );
 }
-
 function summary(
   step: SetupStep,
   profile: OwnerProfile,

@@ -106,7 +106,8 @@ export function ReleaseJob({ jobId, models, firstName }: Props) {
       </Card.Content>
       <Card.Footer>
         <Button
-          variant="danger-soft"
+          variant="outline"
+          className="text-danger"
           isDisabled={!reason || needsDetails}
           onPress={modal.open}
         >
@@ -129,7 +130,7 @@ export function ReleaseJob({ jobId, models, firstName }: Props) {
             <Modal.Body className="flex flex-col gap-3">
               <p>
                 {firstName} sees your reason, "{message}", and chooses another
-                owner. You won't be asked for this order again, and the chat
+                maker. You won't be asked for this order again, and the chat
                 turns read-only.
               </p>
               <div aria-live="polite">

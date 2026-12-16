@@ -7,7 +7,7 @@ const COLOR = {
   expired: "warning",
   released: "default",
   accepted: "default",
-  printing: "accent",
+  printing: "default",
   ready: "success",
   collected: "default",
   cancelled: "default",
@@ -18,7 +18,18 @@ export function StatusChip({ status }: { status: OrderStatus }) {
   const done =
     status === "collected" || status === "cancelled" || status === "released";
   return (
-    <Chip color={COLOR[status]} variant={done ? "secondary" : "soft"} size="sm">
+    <Chip
+      color={COLOR[status]}
+      variant="soft"
+      size="sm"
+      className={
+        status === "printing"
+          ? "bg-printing-soft text-printing-soft-foreground"
+          : done
+            ? "border border-separator bg-surface text-muted"
+            : undefined
+      }
+    >
       {STATUS_LABEL[status]}
     </Chip>
   );

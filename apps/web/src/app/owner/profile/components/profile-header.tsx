@@ -43,6 +43,7 @@ export function ProfileHeader({ initialOn, canGoLive }: Props) {
         <div className="flex items-center gap-3">
           <SaveStatus isPending={isPending} saved={saved} />
           <Switch
+            className="h-11 rounded-xl border border-separator bg-surface px-3.5"
             isSelected={on}
             isDisabled={!canGoLive && !on}
             onChange={change}

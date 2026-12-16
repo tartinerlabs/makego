@@ -146,7 +146,7 @@ function EndedCard({ job }: { job: Job }) {
         </h2>
         <Card.Description>
           {isReleased
-            ? `${customer.firstName} is choosing new owners. You won't be asked for this order again.`
+            ? `${customer.firstName} is choosing new makers. You won't be asked for this order again.`
             : "Stop printing. The order is closed and nothing is handed over."}
         </Card.Description>
       </Card.Header>

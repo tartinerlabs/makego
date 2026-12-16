@@ -47,7 +47,7 @@ export function GoLiveCard({
   }
 
   return (
-    <Card>
+    <Card className="px-6 py-5 md:px-7 md:py-6">
       <section aria-labelledby="live-h" className="flex flex-col gap-3">
         <div className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
@@ -55,8 +55,8 @@ export function GoLiveCard({
               id="live-h"
               className={
                 canGoLive
-                  ? "text-lg font-semibold"
-                  : "text-base font-semibold text-muted"
+                  ? "text-[22px] font-bold tracking-[-0.01em]"
+                  : "text-[17px] font-semibold"
               }
             >
               Accept new requests
@@ -64,8 +64,8 @@ export function GoLiveCard({
             <p
               className={
                 canGoLive
-                  ? "mt-0.5 text-sm text-default-soft-foreground"
-                  : "mt-0.5 text-sm text-muted"
+                  ? "mt-1 text-[15px] text-muted"
+                  : "mt-0.5 text-[15px] text-muted"
               }
             >
               {canGoLive

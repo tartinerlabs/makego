@@ -229,7 +229,9 @@ export function PrinterForm({
   return (
     <Form onSubmit={submit} className="flex flex-col gap-6">
       <Fieldset>
-        <Fieldset.Legend>Which printer</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Which printer
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <Select
             name="brand"
@@ -352,7 +354,9 @@ export function PrinterForm({
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>Build volume</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Build volume
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-row flex-wrap gap-3">
           {DIMENSIONS.map((label, i) => (
             <NumberField
@@ -387,7 +391,7 @@ export function PrinterForm({
 
       <Disclosure>
         <Disclosure.Heading>
-          <Disclosure.Trigger>
+          <Disclosure.Trigger className="min-h-11 font-medium text-link">
             What's build volume?
             <Disclosure.Indicator />
           </Disclosure.Trigger>
@@ -402,7 +406,9 @@ export function PrinterForm({
       </Disclosure>
 
       <Fieldset>
-        <Fieldset.Legend>Colours</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Colours
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <RadioGroup
             name="colours"
@@ -480,7 +486,9 @@ export function PrinterForm({
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>Photos for our check</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Photos for our check
+        </Fieldset.Legend>
         <Description>
           Only the Tinkroo team sees these, to check your printer is real.
           Customers never see them.
@@ -511,7 +519,9 @@ export function PrinterForm({
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>More details (optional)</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          More details (optional)
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           {technology === "FDM" && (
             <CheckboxGroup name="nozzles" value={nozzles} onChange={setNozzles}>
@@ -623,7 +633,7 @@ export function PrinterForm({
         </Button>
         <NextLink
           href={cancelHref}
-          className={buttonVariants({ variant: "tertiary" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           Cancel
         </NextLink>

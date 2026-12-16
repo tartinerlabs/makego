@@ -134,7 +134,11 @@ export function StockCard({ materials, stock, palette }: Props) {
                 </div>
                 <div className="flex flex-[1_1_300px] flex-wrap items-center gap-2">
                   {row.colours.map((c) => (
-                    <Chip key={c.id} variant="secondary" className="pr-1">
+                    <Chip
+                      key={c.id}
+                      variant="secondary"
+                      className="h-8 rounded-full border border-separator bg-surface pr-1"
+                    >
                       <span
                         aria-hidden="true"
                         className="size-4 shrink-0 rounded-full border border-separator"
@@ -158,6 +162,7 @@ export function StockCard({ materials, stock, palette }: Props) {
                       aria-label={`Add ${m.name} colour`}
                       size="sm"
                       variant="outline"
+                      className="rounded-full border-dashed border-field-border"
                       isDisabled={isSaving || available.length === 0}
                     >
                       + Colour

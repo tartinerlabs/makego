@@ -9,10 +9,13 @@ import {
   getRequest,
   listRequests,
 } from "@web/lib/data";
-import { CircleCheck } from "lucide-react";
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import NextLink from "next/link";
 import { Suspense } from "react";
+import organiser from "../(marketing)/models/organiser.webp";
+import vase from "../(marketing)/models/vase.webp";
 import { AcceptedBanner } from "./components/accepted-banner";
 import { AlertsBar } from "./components/alert-settings";
 import { RequestBoard } from "./components/request-board";
@@ -121,7 +124,6 @@ async function RequestsData({
         requests={requests}
         acceptingJobs={profile.acceptingJobs}
         canGoLive={setup.canGoLive}
-        printer={profile.printer}
         declined={
           declined?.state === "declined"
             ? { id: declined.id, title: declined.title }
@@ -154,16 +156,32 @@ function LiveBanner({
       .map((s) => all.find((m) => m.id === s.material)?.name ?? s.material),
   );
   return (
-    <Card role="status" className="flex-row items-start gap-4">
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground"
-      >
-        <CircleCheck className="size-[18px]" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-lg font-semibold">You're accepting requests</h2>
-        <p className="mt-1 max-w-[620px] text-default-soft-foreground">
+    <Card
+      role="status"
+      className="flex-col gap-5 p-6 sm:flex-row sm:items-center sm:gap-7 md:px-7"
+    >
+      <div aria-hidden="true" className="relative h-[120px] w-[168px] shrink-0">
+        <Image
+          src={vase}
+          alt=""
+          sizes="88px"
+          className="absolute top-3.5 left-1.5 size-[88px] -rotate-[8deg] rounded-[18px] object-cover shadow-[0_14px_34px_rgb(28_25_23/0.18)]"
+        />
+        <Image
+          src={organiser}
+          alt=""
+          sizes="88px"
+          className="absolute top-1.5 left-[74px] size-[88px] rotate-[7deg] rounded-[18px] object-cover shadow-[0_14px_34px_rgb(28_25_23/0.18)]"
+        />
+        <span className="absolute top-[74px] left-[62px] flex size-10 items-center justify-center rounded-full bg-foreground text-background ring-4 ring-surface">
+          <Check className="size-5" strokeWidth={2.5} />
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-[-0.025em]">
+          You're accepting requests
+        </h2>
+        <p className="max-w-[640px] text-muted">
           Customers near {profile.area} can now pick you when every model fits{" "}
           <span className="font-mono tabular-nums">
             {w} × {d} × {h} mm
@@ -173,7 +191,10 @@ function LiveBanner({
           first maker to accept gets it.
         </p>
       </div>
-      <NextLink href="/owner" className={buttonVariants({ variant: "ghost" })}>
+      <NextLink
+        href="/owner"
+        className={`${buttonVariants({ variant: "outline" })} shrink-0 self-start sm:self-center`}
+      >
         Dismiss
       </NextLink>
     </Card>

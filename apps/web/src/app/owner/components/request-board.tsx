@@ -30,14 +30,11 @@ export function RequestBoard({
   requests,
   acceptingJobs,
   canGoLive,
-  printer,
   declined,
   ...shared
 }: Shared & {
   requests: Request[];
   acceptingJobs: boolean;
-  /** The maker's printer model, for the empty state. */
-  printer: string;
   /** Setup is finished, so Accept new requests can be turned on. */
   canGoLive: boolean;
   /** Set when the owner just declined from the request page. */
@@ -83,30 +80,20 @@ export function RequestBoard({
       ) : acceptingJobs ? (
         <BoardEmpty
           icon={<Inbox />}
-          title="No requests yet"
-          body={`When a customer picks you for a model that fits your ${printer}, it shows here. You'll have 24 hours to accept. The first one may take a while.`}
-          actions={[
-            { label: "Edit printer", href: "/owner/onboarding?step=printer" },
-            {
-              label: "Edit filament in stock",
-              href: "/owner/onboarding?step=filament",
-            },
-            {
-              label: "Edit pickup area",
-              href: "/owner/onboarding?step=pickup",
-            },
-          ]}
+          title="No requests right now"
+          body="When a customer near you chooses you for an order, it shows up here. Keep your stock up to date so more customers can choose you."
+          action={{ label: "Update stock", href: "/owner/profile" }}
         />
       ) : (
         <BoardEmpty
           icon={<Pause />}
           title="You’re paused"
-          body="Customers can’t pick you right now. Jobs you’ve accepted are in My jobs."
-          actions={[
+          body="Customers won’t see you while Accept new requests is off. Jobs you’ve already accepted aren’t affected."
+          action={
             canGoLive
               ? { label: "Accept new requests", href: "/owner/profile" }
-              : { label: "Finish setup", href: "/owner/onboarding" },
-          ]}
+              : { label: "Finish setup", href: "/owner/onboarding" }
+          }
         />
       )}
     </div>
@@ -172,7 +159,7 @@ function RequestCard({
         </div>
         {!cleared && (
           <span
-            className={`flex items-center gap-1 text-[13px] whitespace-nowrap tabular-nums ${expiry.soon ? "text-warning" : "text-default-soft-foreground"}`}
+            className={`flex items-center gap-1 text-[13px] whitespace-nowrap font-mono tabular-nums ${expiry.soon ? "text-warning" : "text-default-soft-foreground"}`}
           >
             <Clock aria-hidden="true" className="size-3.5 shrink-0" />
             {expiry.text}
@@ -201,7 +188,7 @@ function RequestCard({
       ) : (
         <>
           <Card.Content className="gap-4">
-            <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-[10px] bg-background px-3 py-2.5 text-[13px] text-default-soft-foreground tabular-nums">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-[10px] bg-background px-3 py-2.5 text-[13px] text-default-soft-foreground font-mono tabular-nums">
               {r.grams !== undefined && <span>{r.grams} g</span>}
               {r.minutes !== undefined && (
                 <span>{formatMinutes(r.minutes)}</span>
@@ -213,7 +200,9 @@ function RequestCard({
                 <MapPin aria-hidden="true" />
                 <span>
                   Customer in {r.customerArea} ·{" "}
-                  <span className="tabular-nums">{formatKm(r.distanceKm)}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatKm(r.distanceKm)}
+                  </span>
                 </span>
               </li>
               <li className="flex items-center gap-2">
@@ -253,35 +242,27 @@ function BoardEmpty({
   icon,
   title,
   body,
-  actions,
+  action,
 }: {
   icon: ReactNode;
   title: string;
   body: string;
-  actions: { label: string; href: string }[];
+  action: { label: string; href: string };
 }) {
   return (
     <Card className="p-0">
-      <EmptyState size="lg">
+      <EmptyState size="lg" className="py-12">
         <EmptyState.Header>
           <EmptyState.Media variant="icon">{icon}</EmptyState.Media>
           <EmptyState.Title>{title}</EmptyState.Title>
-          <EmptyState.Description className="max-w-[380px]">
+          <EmptyState.Description className="max-w-[380px] text-default-soft-foreground">
             {body}
           </EmptyState.Description>
         </EmptyState.Header>
-        <EmptyState.Content className="flex flex-wrap justify-center gap-2">
-          {actions.map((a) => (
-            <Link
-              key={a.href}
-              href={a.href}
-              className={buttonVariants({
-                variant: actions.length > 1 ? "outline" : "primary",
-              })}
-            >
-              {a.label}
-            </Link>
-          ))}
+        <EmptyState.Content>
+          <Link href={action.href} className={buttonVariants()}>
+            {action.label}
+          </Link>
         </EmptyState.Content>
       </EmptyState>
     </Card>

@@ -165,7 +165,7 @@ export function PickupForm({
         </Button>
         <NextLink
           href="/owner/onboarding"
-          className={buttonVariants({ variant: "tertiary" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           Cancel
         </NextLink>

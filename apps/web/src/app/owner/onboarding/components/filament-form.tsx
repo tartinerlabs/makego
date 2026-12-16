@@ -78,14 +78,20 @@ export function FilamentForm({ materials, stock, palette, next }: Props) {
   return (
     <Form onSubmit={submit} className="flex flex-col gap-5">
       <Fieldset>
-        <Fieldset.Legend>Materials</Fieldset.Legend>
-        <ul className="flex flex-col">
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Materials
+        </Fieldset.Legend>
+        <ul className="flex flex-col gap-2.5">
           {materials.map((m) => {
             const row = rows[m.id];
             return (
               <li
                 key={m.id}
-                className="flex flex-col gap-2.5 border-t border-separator py-3.5"
+                className={
+                  row.on
+                    ? "flex flex-col gap-2.5 rounded-[14px] bg-surface px-4.5 py-3.5 ring-2 ring-foreground"
+                    : "flex flex-col gap-2.5 rounded-[14px] bg-surface px-4.5 py-3.5 ring-1 ring-separator"
+                }
               >
                 <Checkbox
                   isSelected={row.on}
@@ -168,7 +174,7 @@ export function FilamentForm({ materials, stock, palette, next }: Props) {
         </Button>
         <NextLink
           href="/owner/onboarding"
-          className={buttonVariants({ variant: "tertiary" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           Cancel
         </NextLink>

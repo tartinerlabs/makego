@@ -66,7 +66,9 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
   return (
     <Form onSubmit={submit} className="flex flex-col gap-6">
       <Fieldset>
-        <Fieldset.Legend>Customers see</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Customers see
+        </Fieldset.Legend>
         <Description>
           Your name, experience and hours. They help customers choose you.
         </Description>
@@ -123,7 +125,9 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>Only Tinkroo sees</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Only Tinkroo sees
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <RadioGroup
             name="kind"
@@ -210,7 +214,7 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
         </Button>
         <NextLink
           href={cancelHref}
-          className={buttonVariants({ variant: "tertiary" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           Cancel
         </NextLink>

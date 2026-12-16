@@ -98,7 +98,7 @@ export function RequestDetail({
             size="lg"
             variant="secondary"
             color={expiry.soon ? "warning" : "default"}
-            className="tabular-nums"
+            className="font-mono tabular-nums"
           >
             <Clock aria-hidden="true" className="size-3.5" />
             <Chip.Label>{expiry.text}</Chip.Label>
@@ -146,20 +146,20 @@ export function RequestDetail({
                     <Table.Cell className="whitespace-nowrap">
                       {MATERIAL_NAME[line.material]} · {line.colour.name}
                     </Table.Cell>
-                    <Table.Cell className="text-right tabular-nums">
+                    <Table.Cell className="text-right font-mono tabular-nums">
                       ×{line.quantity}
                     </Table.Cell>
-                    <Table.Cell className="whitespace-nowrap text-default-soft-foreground tabular-nums">
+                    <Table.Cell className="whitespace-nowrap text-default-soft-foreground font-mono tabular-nums">
                       {line.sizeMm ? (
                         formatDimensions(line.sizeMm)
                       ) : (
                         <span className="text-muted">Check the link</span>
                       )}
                     </Table.Cell>
-                    <Table.Cell className="text-right whitespace-nowrap tabular-nums">
+                    <Table.Cell className="text-right whitespace-nowrap font-mono tabular-nums">
                       {line.grams !== undefined && `${line.grams} g`}
                     </Table.Cell>
-                    <Table.Cell className="text-right whitespace-nowrap tabular-nums">
+                    <Table.Cell className="text-right whitespace-nowrap font-mono tabular-nums">
                       {line.minutes !== undefined &&
                         formatMinutes(line.minutes)}
                     </Table.Cell>
@@ -171,7 +171,7 @@ export function RequestDetail({
                 <Table.Row id="total" className="font-semibold">
                   <Table.Cell>Total</Table.Cell>
                   <Table.Cell>{""}</Table.Cell>
-                  <Table.Cell className="text-right tabular-nums">
+                  <Table.Cell className="text-right font-mono tabular-nums">
                     ×{r.pieces}
                   </Table.Cell>
                   <Table.Cell className="whitespace-nowrap font-normal text-muted">
@@ -179,10 +179,10 @@ export function RequestDetail({
                       linked > 0 &&
                       (linked === 1 ? "Check the link" : "Check the links")}
                   </Table.Cell>
-                  <Table.Cell className="text-right whitespace-nowrap tabular-nums">
+                  <Table.Cell className="text-right whitespace-nowrap font-mono tabular-nums">
                     {r.grams !== undefined && `${r.grams} g`}
                   </Table.Cell>
-                  <Table.Cell className="text-right whitespace-nowrap tabular-nums">
+                  <Table.Cell className="text-right whitespace-nowrap font-mono tabular-nums">
                     {r.minutes !== undefined && formatMinutes(r.minutes)}
                   </Table.Cell>
                   <Table.Cell>{""}</Table.Cell>
@@ -217,7 +217,9 @@ export function RequestDetail({
               <MapPin aria-hidden="true" />
               <span>
                 Customer in {r.customerArea} ·{" "}
-                <span className="tabular-nums">{formatKm(r.distanceKm)}</span>
+                <span className="font-mono tabular-nums">
+                  {formatKm(r.distanceKm)}
+                </span>
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -228,7 +230,8 @@ export function RequestDetail({
               <div className="flex items-center gap-2">
                 <FileText aria-hidden="true" />
                 <span>
-                  Files: <span className="tabular-nums">{r.fileCount}</span>,
+                  Files:{" "}
+                  <span className="font-mono tabular-nums">{r.fileCount}</span>,
                   ready after you accept
                 </span>
               </div>

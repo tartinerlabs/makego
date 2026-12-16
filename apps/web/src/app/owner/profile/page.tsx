@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Profile and stock" };
 
 export default function ProfilePage() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6">
       <Suspense fallback={<HeaderSkeleton />}>
         <Header />
       </Suspense>
@@ -54,7 +54,6 @@ async function ProfileSections() {
 
   return (
     <>
-      <MakerProfileCard profile={profile.profile} />
       <StockCard
         materials={options.materials}
         stock={profile.stock}
@@ -71,6 +70,7 @@ async function ProfileSections() {
           printsDone={profile.printsDone}
         />
       </div>
+      <MakerProfileCard profile={profile.profile} />
       <PricesCard prices={profile.prices} materials={options.materials} />
       <Card id="alerts" className="scroll-mt-6">
         <AlertSettings emailAlerts={profile.emailAlerts} />

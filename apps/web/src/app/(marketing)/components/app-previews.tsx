@@ -50,38 +50,36 @@ const SAVED: {
 /** The app's Saved tab inside a phone frame, for the hero. */
 export function SavedPhone() {
   return (
-    <div className="w-[260px] rounded-[44px] bg-foreground p-2.5 shadow-[0_24px_60px_rgba(28,25,23,0.22)]">
-      <div className="flex h-[520px] flex-col overflow-hidden rounded-[36px] bg-background">
-        <div className="mx-auto mt-2.5 h-6 w-24 rounded-full bg-foreground" />
-        <div className="flex flex-1 flex-col gap-1 px-4 pt-4">
+    <div className="h-[600px] w-[300px] rounded-[46px] bg-foreground p-2.5 shadow-[0_24px_60px_rgba(28,25,23,0.28)]">
+      <div className="relative size-full overflow-hidden rounded-[36px] bg-background leading-[1.3]">
+        <span className="absolute top-2.5 left-1/2 h-6 w-[84px] -translate-x-1/2 rounded-full bg-foreground" />
+        <div className="flex flex-col gap-2 px-3 pt-12">
           <div className="flex items-center justify-between">
-            <span className="text-xl font-extrabold tracking-tight">Saved</span>
-            <span className="flex size-7 items-center justify-center rounded-full bg-default text-link">
-              <Plus className="size-4" strokeWidth={2.5} />
+            <span className="text-2xl font-bold tracking-[-0.02em]">Saved</span>
+            <span className="flex size-8 items-center justify-center rounded-full bg-[#ffedd5] text-link">
+              <Plus className="size-4" strokeWidth={2.4} />
             </span>
           </div>
-          <span className="text-[11px] leading-tight text-muted">
+          <span className="text-[13px] text-muted">
             Models you shared from Printables, MakerWorld or Thingiverse.
           </span>
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-3">
             {SAVED.map((m) => (
               <div key={m.name} className="flex flex-col gap-1">
-                <div className="relative">
+                <div className="relative aspect-square overflow-hidden rounded-2xl bg-border">
                   <ModelTile
                     model={m.model}
-                    className="w-full aspect-square rounded-2xl"
+                    className="size-full object-cover"
                   />
                   {m.isNew ? (
-                    <span className="mg-rise absolute top-2 left-2 rounded-full bg-foreground [--d:1200ms] px-2 text-[10px] font-semibold text-background">
+                    <span className="mg-rise absolute top-1.5 left-1.5 rounded-full bg-foreground [--d:1200ms] px-2 py-0.5 text-[13px] font-semibold text-background">
                       New
                     </span>
                   ) : null}
                 </div>
-                <span className="text-[11px] leading-tight font-semibold">
-                  {m.name}
-                </span>
+                <span className="text-[13px] font-semibold">{m.name}</span>
                 {m.inCart ? (
-                  <span className="flex items-center gap-1 text-[10px] text-muted">
+                  <span className="flex items-center gap-1 text-[13px] text-muted">
                     <span className="size-1.5 rounded-full bg-success" />
                     In cart
                   </span>
@@ -90,10 +88,17 @@ export function SavedPhone() {
             ))}
           </div>
         </div>
-        <div className="mx-3 mb-3 flex justify-around rounded-full bg-surface py-2 shadow-[0_0_0_1px_var(--border)]">
-          <TabItem icon={<Star className="size-4" />} label="Saved" current />
-          <TabItem icon={<ShoppingCart className="size-4" />} label="Cart" />
-          <TabItem icon={<List className="size-4" />} label="Orders" />
+        <div className="absolute inset-x-3 bottom-3 grid h-[52px] grid-cols-3 rounded-full bg-white/90 text-[13px] font-semibold shadow-[0_0_0_1px_rgba(28,25,23,0.06),0_8px_24px_rgba(28,25,23,0.12)]">
+          <TabItem
+            icon={<Star className="size-[18px] fill-current" />}
+            label="Saved"
+            current
+          />
+          <TabItem
+            icon={<ShoppingCart className="size-[18px]" />}
+            label="Cart"
+          />
+          <TabItem icon={<List className="size-[18px]" />} label="Orders" />
         </div>
       </div>
     </div>
@@ -111,7 +116,7 @@ function TabItem({
 }) {
   return (
     <span
-      className={`flex flex-col items-center gap-0.5 text-[10px] font-medium ${current ? "text-link" : "text-muted"}`}
+      className={`flex flex-col items-center justify-center ${current ? "text-link" : "text-muted"}`}
     >
       {icon}
       {label}
@@ -122,12 +127,12 @@ function TabItem({
 /** A cart line, for step 1. */
 export function CartLine() {
   return (
-    <div className="flex w-[280px] rotate-[-1.5deg] items-center gap-3 rounded-2xl bg-surface p-2.5 shadow-[0_1px_2px_rgba(28,25,23,0.08),0_8px_24px_rgba(28,25,23,0.08)]">
-      <ModelTile model="shelf" className="size-16 shrink-0 rounded-xl" />
-      <div className="flex flex-col gap-1">
+    <div className="flex w-[224px] rotate-[-2deg] items-center gap-3 rounded-[18px] bg-surface p-2 shadow-[0_1px_2px_rgba(28,25,23,0.08),0_8px_24px_rgba(28,25,23,0.08)]">
+      <ModelTile model="shelf" className="size-[72px] shrink-0 rounded-xl" />
+      <div className="flex min-w-0 flex-col gap-1">
         <span className="text-[15px] font-semibold">Hex wall shelf</span>
         <span className="text-[13px] text-muted">From Printables</span>
-        <span className="flex gap-1.5">
+        <span className="flex flex-wrap gap-1">
           <Chip size="sm" variant="soft">
             PLA
           </Chip>
@@ -170,7 +175,7 @@ const MAKERS = [
 /** Choose makers, for step 2. */
 export function MakerList() {
   return (
-    <div className="w-[280px] rotate-[1.5deg] rounded-2xl bg-surface px-3 py-1 shadow-[0_1px_2px_rgba(28,25,23,0.08),0_8px_24px_rgba(28,25,23,0.08)]">
+    <div className="w-[248px] rotate-[1.5deg] rounded-[18px] bg-surface px-3 py-1 shadow-[0_1px_2px_rgba(28,25,23,0.08),0_8px_24px_rgba(28,25,23,0.08)]">
       {MAKERS.map((m, i) => (
         <div
           key={m.name}
@@ -213,7 +218,7 @@ export function MakerList() {
 /** Ready to collect with the pickup code, for step 3. */
 export function ReadyCard() {
   return (
-    <div className="flex w-[260px] rotate-[-1deg] flex-col gap-2 rounded-2xl bg-success-soft p-4 shadow-[0_1px_2px_rgba(28,25,23,0.08),0_8px_24px_rgba(28,25,23,0.08)]">
+    <div className="flex w-[248px] rotate-[-1.5deg] flex-col gap-1 rounded-[22px] bg-success-soft p-4 shadow-[0_8px_24px_rgba(28,25,23,0.08)]">
       <span className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[13px] font-semibold text-success">
           <span className="mg-ping size-1.5 rounded-full bg-success" />
@@ -226,13 +231,13 @@ export function ReadyCard() {
       <span className="text-[15px] leading-snug font-bold">
         Your prints are waiting with Wei Ling
       </span>
-      <div className="flex items-center justify-between rounded-xl bg-surface px-3 py-2.5">
+      <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-surface p-3">
         <span className="text-[13px] leading-tight text-muted">
           Show this
           <br />
           pickup code
         </span>
-        <span className="font-mono text-2xl font-semibold tabular-nums">
+        <span className="font-mono text-2xl font-semibold tracking-[0.08em] tabular-nums">
           <Digit value={4} />
           <Digit value={8} index={1} />
           <Digit value={1} index={2} />

@@ -106,7 +106,9 @@ export function PricesForm({ materials, prices, next }: Props) {
   return (
     <Form onSubmit={submit} className="flex flex-col gap-6">
       <Fieldset>
-        <Fieldset.Legend>Every order</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Every order
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <PriceField
             id="price-min"
@@ -127,7 +129,9 @@ export function PricesForm({ materials, prices, next }: Props) {
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>Material</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Material
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           {materials.length > 0 ? (
             materials.map((m) => (
@@ -152,7 +156,9 @@ export function PricesForm({ materials, prices, next }: Props) {
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>Print time</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Print time
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <PriceField
             id="price-hour"
@@ -166,7 +172,9 @@ export function PricesForm({ materials, prices, next }: Props) {
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>Extras</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Extras
+        </Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <PriceField
             id="price-colour"
@@ -185,26 +193,33 @@ export function PricesForm({ materials, prices, next }: Props) {
             formatOptions={WHOLE}
             isRequired
             aria-describedby="price-urgent-unit"
+            className={ROW}
           >
-            <Label>Urgent orders</Label>
-            <div className="flex items-center gap-2">
-              <NumberField.Group className="w-32">
+            <Label className={ROW_LABEL}>Urgent orders</Label>
+            <div className={ROW_INPUT}>
+              <span aria-hidden="true" className="w-[22px] shrink-0" />
+              <NumberField.Group className="w-28">
                 <NumberField.Input className="text-right font-mono tabular-nums" />
               </NumberField.Group>
               <span id="price-urgent-unit" className="text-sm text-muted">
                 % extra
               </span>
             </div>
-            <Description>
+            <Description className={ROW_HELP}>
               When a customer needs it sooner than your usual time.
             </Description>
-            <FieldError />
+            <FieldError className={ROW_ERROR} />
           </NumberField>
         </Fieldset.Group>
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend>Bulk orders (optional)</Fieldset.Legend>
+        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
+          Bulk orders{" "}
+          <span className="font-medium tracking-normal normal-case">
+            (optional)
+          </span>
+        </Fieldset.Legend>
         <Description>
           One price for many copies of the same model. Leave empty if you don't
           offer one.
@@ -239,6 +254,7 @@ export function PricesForm({ materials, prices, next }: Props) {
             onChange={set("bulkPrice")}
             isRequired={false}
             isInvalid={Boolean(bulkError)}
+            row={false}
           />
         </Fieldset.Group>
         {bulkError && (
@@ -278,7 +294,7 @@ export function PricesForm({ materials, prices, next }: Props) {
         </Button>
         <NextLink
           href="/owner/onboarding"
-          className={buttonVariants({ variant: "tertiary" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           Cancel
         </NextLink>
@@ -286,6 +302,15 @@ export function PricesForm({ materials, prices, next }: Props) {
     </Form>
   );
 }
+
+// One price per row: label and help on the left, the amount on the right.
+const ROW =
+  "grid gap-x-5 gap-y-1 border-t border-separator pt-4 md:grid-cols-[minmax(0,1fr)_290px]";
+const ROW_LABEL = "text-base font-semibold md:col-start-1 md:row-start-1";
+const ROW_INPUT =
+  "flex items-center gap-2 md:col-start-2 md:row-span-2 md:row-start-1";
+const ROW_HELP = "md:col-start-1 md:row-start-2";
+const ROW_ERROR = "md:col-start-2";
 
 /** A dollar amount: "S$" before the input and the unit after it. */
 function PriceField({
@@ -299,6 +324,7 @@ function PriceField({
   isInvalid,
   minValue = 0,
   maxValue = 1000,
+  row = true,
 }: {
   id: string;
   label: string;
@@ -310,6 +336,8 @@ function PriceField({
   isInvalid?: boolean;
   minValue?: number;
   maxValue?: number;
+  /** Label and help on the left, the amount on the right. */
+  row?: boolean;
 }) {
   return (
     <NumberField
@@ -322,23 +350,32 @@ function PriceField({
       isRequired={isRequired}
       isInvalid={isInvalid}
       aria-describedby={unit ? `${id}-pre ${id}-unit` : `${id}-pre`}
+      className={row ? ROW : undefined}
     >
-      <Label>{label}</Label>
-      <div className="flex items-center gap-2">
-        <NumberField.Group className="w-32 grid-cols-[auto_1fr]">
-          <span id={`${id}-pre`} className="pl-3 text-sm text-muted">
-            S$
-          </span>
+      <Label className={row ? ROW_LABEL : undefined}>{label}</Label>
+      <div className={row ? ROW_INPUT : "flex items-center gap-2"}>
+        <span
+          id={`${id}-pre`}
+          className="w-[22px] shrink-0 text-[15px] text-default-soft-foreground"
+        >
+          S$
+        </span>
+        <NumberField.Group className="w-28">
           <NumberField.Input className="text-right font-mono tabular-nums" />
         </NumberField.Group>
         {unit && (
-          <span id={`${id}-unit`} className="text-sm text-muted">
+          <span
+            id={`${id}-unit`}
+            className="text-[15px] whitespace-nowrap text-default-soft-foreground"
+          >
             {unit}
           </span>
         )}
       </div>
-      {help && <Description>{help}</Description>}
-      <FieldError />
+      {help && (
+        <Description className={row ? ROW_HELP : undefined}>{help}</Description>
+      )}
+      <FieldError className={row ? ROW_ERROR : undefined} />
     </NumberField>
   );
 }

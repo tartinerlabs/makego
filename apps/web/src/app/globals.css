@@ -20,7 +20,7 @@
   --field-background: #ffffff;
   --field-foreground: #1c1917;
   --field-placeholder: #57534e;
-  --field-border: #57534e;
+  --field-border: #8a817a;
 
   --accent: #1c1917;
   --accent-foreground: #ffffff;
@@ -28,7 +28,7 @@
 
   --success: #166534;
   --success-foreground: #ffffff;
-  --danger: #b91c1c;
+  --danger: #b42318;
   --danger-foreground: #ffffff;
 
   --accent-soft: #e7e5e4;
@@ -43,6 +43,10 @@
   --warning-soft: #fbf3e4;
   --warning-soft-foreground: #8a5a00;
 
+  /* Printing status on the web */
+  --printing-soft: #ffedd5;
+  --printing-soft-foreground: #9a3412;
+
   --field-border-width: 1px;
   --field-radius: 0.625rem;
   --ring-offset-width: 3px;
@@ -53,9 +57,16 @@
   --backdrop: rgb(28 25 23 / 0.45);
 }
 
-.sidebar__menu-item[data-current="true"]
-  :is(.sidebar__menu-label, .sidebar__menu-icon) {
-  color: var(--link);
+/* Cards: 16px corners (HeroUI's default is larger). */
+@layer components {
+  .card {
+    border-radius: 16px;
+  }
+}
+
+/* Maker pages: cards get a 1px edge. Customer cards draw their own border. */
+[data-side="owner"] .card {
+  --tw-shadow: 0 0 0 1px var(--border);
 }
 
 /*
@@ -511,6 +522,8 @@ a:focus-visible > .mg-nav-arrow > svg {
 }
 
 @theme inline {
+  --color-printing-soft: var(--printing-soft);
+  --color-printing-soft-foreground: var(--printing-soft-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

@@ -351,7 +351,7 @@ function EndedCard({ job, chat }: { job: Job; chat: JobChat }) {
       <p className="text-sm text-default-soft-foreground">
         {cancelled
           ? "Stop printing. The order is closed and nothing is handed over."
-          : `${job.customer.firstName} is choosing new owners. You won't be asked for this order again.`}
+          : `${job.customer.firstName} is choosing new makers. You won't be asked for this order again.`}
       </p>
       {!cancelled && job.release && (
         <div className="rounded-[10px] bg-background px-3.5 py-3 text-sm">
