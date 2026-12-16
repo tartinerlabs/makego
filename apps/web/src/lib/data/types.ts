@@ -301,7 +301,7 @@ export type OrderNotification = {
   id: string;
   kind: "accepted" | "photo" | "ready" | "expired" | "released";
   orderId: string;
-  /** The order code, e.g. "MG-1041". */
+  /** The order code, e.g. "TK-1041". */
   code: string;
   text: string;
   at: string;

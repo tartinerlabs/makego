@@ -220,7 +220,7 @@ export function ReadyCard() {
           Ready to collect
         </span>
         <span className="font-mono text-[13px] font-semibold text-success">
-          MG-1038
+          TK-1038
         </span>
       </span>
       <span className="text-[15px] leading-snug font-bold">

@@ -765,7 +765,7 @@ const orders: OrderRow[] = [
   // ---------- Ru Chern's orders (match the mobile app) ----------
   {
     ...orderDefaults,
-    id: "MG-1052",
+    id: "TK-1052",
     customerId: "u_ruchern",
     title: "Hex wall shelf and 2 more",
     lines: [
@@ -803,7 +803,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1049",
+    id: "TK-1049",
     customerId: "u_ruchern",
     title: "Planter with drip tray and 2 more",
     lines: [planter("l1", 2), labelHolder("l2", 6), organiser("l3", "sand", 1)],
@@ -825,7 +825,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1047",
+    id: "TK-1047",
     customerId: "u_ruchern",
     title: "Monitor riser feet and 1 more",
     lines: [
@@ -885,7 +885,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1041",
+    id: "TK-1041",
     customerId: "u_ruchern",
     ownerId: "u_junhao",
     quote: { totalCents: 5840 },
@@ -926,7 +926,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1038",
+    id: "TK-1038",
     customerId: "u_ruchern",
     ownerId: "u_siti",
     quote: { totalCents: 2350 },
@@ -988,7 +988,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1029",
+    id: "TK-1029",
     customerId: "u_ruchern",
     ownerId: "u_siti",
     quote: { totalCents: 1800 },
@@ -1033,7 +1033,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1021",
+    id: "TK-1021",
     customerId: "u_ruchern",
     ownerId: "u_siti",
     quote: { totalCents: 1250 },
@@ -1094,7 +1094,7 @@ const orders: OrderRow[] = [
   // ---------- Other customers' orders sent to Jun Hao ----------
   {
     ...orderDefaults,
-    id: "MG-1051",
+    id: "TK-1051",
     customerId: "u_weiling",
     title: "Plant pot drip tray",
     lines: [
@@ -1125,7 +1125,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1050",
+    id: "TK-1050",
     customerId: "u_aisha",
     title: "Drawer organiser bins, 4 pcs",
     lines: [
@@ -1155,7 +1155,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1048",
+    id: "TK-1048",
     customerId: "u_meixin",
     ownerId: "u_marcus",
     quote: { totalCents: 3200 },
@@ -1190,7 +1190,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1046",
+    id: "TK-1046",
     customerId: "u_aisha",
     ownerId: "u_junhao",
     quote: { totalCents: 2780 },
@@ -1239,7 +1239,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1045",
+    id: "TK-1045",
     customerId: "u_weiling",
     ownerId: "u_junhao",
     quote: { totalCents: 1960 },
@@ -1283,7 +1283,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1043",
+    id: "TK-1043",
     customerId: "u_meixin",
     title: "Gridfinity bins, set of 6",
     lines: [
@@ -1328,7 +1328,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1040",
+    id: "TK-1040",
     customerId: "u_aisha",
     ownerId: "u_junhao",
     quote: { totalCents: 2100 },
@@ -1365,7 +1365,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1027",
+    id: "TK-1027",
     customerId: "u_aisha",
     ownerId: "u_junhao",
     quote: { totalCents: 1500 },
@@ -1407,7 +1407,7 @@ const orders: OrderRow[] = [
   },
   {
     ...orderDefaults,
-    id: "MG-1022",
+    id: "TK-1022",
     customerId: "u_meixin",
     ownerId: "u_junhao",
     quote: { totalCents: 900 },
@@ -1458,7 +1458,7 @@ const sys = (id: string, text: string, at: string): ChatMessageRow => ({
 
 const chats: ChatRow[] = [
   {
-    orderId: "MG-1041",
+    orderId: "TK-1041",
     ownerId: "u_junhao",
     disputeOpen: false,
     ownerLastReadAt: "2026-12-09T09:30:00+08:00",
@@ -1466,7 +1466,7 @@ const chats: ChatRow[] = [
     messages: [
       sys(
         "m1",
-        "Order MG-1041 accepted · 1 model, 2 pieces · 7 Dec",
+        "Order TK-1041 accepted · 1 model, 2 pieces · 7 Dec",
         "2026-12-07T10:05:00+08:00",
       ),
       {
@@ -1481,18 +1481,18 @@ const chats: ChatRow[] = [
         text: "Great, thanks. Friday evening works for me.",
         at: "2026-12-07T10:20:00+08:00",
       },
-      sys("m4", "Order MG-1041 printing · 9 Dec", "2026-12-09T09:30:00+08:00"),
+      sys("m4", "Order TK-1041 printing · 9 Dec", "2026-12-09T09:30:00+08:00"),
     ],
   },
   {
-    orderId: "MG-1046",
+    orderId: "TK-1046",
     ownerId: "u_junhao",
     disputeOpen: false,
     ownerLastReadAt: "2026-12-10T09:15:00+08:00",
     messages: [
       sys(
         "m1",
-        "Order MG-1046 accepted · 2 models, 5 pieces · 10 Dec",
+        "Order TK-1046 accepted · 2 models, 5 pieces · 10 Dec",
         "2026-12-10T09:15:00+08:00",
       ),
       {
@@ -1504,17 +1504,17 @@ const chats: ChatRow[] = [
     ],
   },
   {
-    orderId: "MG-1045",
+    orderId: "TK-1045",
     ownerId: "u_junhao",
     disputeOpen: false,
     ownerLastReadAt: "2026-12-10T15:00:00+08:00",
     messages: [
       sys(
         "m1",
-        "Order MG-1045 accepted · 1 model, 1 piece · 8 Dec",
+        "Order TK-1045 accepted · 1 model, 1 piece · 8 Dec",
         "2026-12-08T08:30:00+08:00",
       ),
-      sys("m2", "Order MG-1045 printing · 9 Dec", "2026-12-09T19:00:00+08:00"),
+      sys("m2", "Order TK-1045 printing · 9 Dec", "2026-12-09T19:00:00+08:00"),
       {
         id: "m3",
         authorId: "u_junhao",
@@ -1524,7 +1524,7 @@ const chats: ChatRow[] = [
       },
       sys(
         "m4",
-        "Order MG-1045 ready to collect · Thu 11 Dec, 6–9 pm",
+        "Order TK-1045 ready to collect · Thu 11 Dec, 6–9 pm",
         "2026-12-10T15:00:00+08:00",
       ),
       {
@@ -1542,7 +1542,7 @@ const chats: ChatRow[] = [
     ],
   },
   {
-    orderId: "MG-1043",
+    orderId: "TK-1043",
     ownerId: "u_junhao",
     disputeOpen: false,
     closedAt: "2026-12-09T18:30:00+08:00",
@@ -1550,7 +1550,7 @@ const chats: ChatRow[] = [
     messages: [
       sys(
         "m1",
-        "Order MG-1043 accepted · 1 model, 6 pieces · 7 Dec",
+        "Order TK-1043 accepted · 1 model, 6 pieces · 7 Dec",
         "2026-12-07T12:20:00+08:00",
       ),
       {
@@ -1573,7 +1573,7 @@ const chats: ChatRow[] = [
     ],
   },
   {
-    orderId: "MG-1040",
+    orderId: "TK-1040",
     ownerId: "u_junhao",
     disputeOpen: false,
     closedAt: "2026-12-09T11:02:00+08:00",
@@ -1581,10 +1581,10 @@ const chats: ChatRow[] = [
     messages: [
       sys(
         "m1",
-        "Order MG-1040 accepted · 1 model, 2 pieces · 7 Dec",
+        "Order TK-1040 accepted · 1 model, 2 pieces · 7 Dec",
         "2026-12-07T08:40:00+08:00",
       ),
-      sys("m2", "Order MG-1040 printing · 8 Dec", "2026-12-08T10:00:00+08:00"),
+      sys("m2", "Order TK-1040 printing · 8 Dec", "2026-12-08T10:00:00+08:00"),
       {
         id: "m3",
         authorId: "u_aisha",
@@ -1599,14 +1599,14 @@ const chats: ChatRow[] = [
     ],
   },
   {
-    orderId: "MG-1027",
+    orderId: "TK-1027",
     ownerId: "u_junhao",
     disputeOpen: false,
     ownerLastReadAt: "2026-12-08T19:40:00+08:00",
     messages: [
       sys(
         "m1",
-        "Order MG-1027 ready to collect · Mon 8 Dec, 7–10 pm",
+        "Order TK-1027 ready to collect · Mon 8 Dec, 7–10 pm",
         "2026-12-07T18:00:00+08:00",
       ),
       {
@@ -1634,15 +1634,15 @@ const chats: ChatRow[] = [
     ],
   },
   {
-    orderId: "MG-1022",
+    orderId: "TK-1022",
     ownerId: "u_junhao",
     disputeOpen: false,
     deletedOn: "2026-12-03T19:00:00+08:00",
     messages: [],
   },
-  // Daniel's released MG-1047, as in the read-only chat design
+  // Daniel's released TK-1047, as in the read-only chat design
   {
-    orderId: "MG-1047",
+    orderId: "TK-1047",
     ownerId: "u_daniel",
     disputeOpen: false,
     closedAt: "2026-12-09T11:20:00+08:00",
@@ -1651,7 +1651,7 @@ const chats: ChatRow[] = [
     messages: [
       sys(
         "m1",
-        "Order MG-1047 accepted · 2 models, 6 pieces · 8 Dec",
+        "Order TK-1047 accepted · 2 models, 6 pieces · 8 Dec",
         "2026-12-08T13:40:00+08:00",
       ),
       {
@@ -1666,7 +1666,7 @@ const chats: ChatRow[] = [
         text: "Yes, that's right. No rush on it.",
         at: "2026-12-08T14:20:00+08:00",
       },
-      sys("m4", "Order MG-1047 printing · 8 Dec", "2026-12-08T15:00:00+08:00"),
+      sys("m4", "Order TK-1047 printing · 8 Dec", "2026-12-08T15:00:00+08:00"),
       {
         id: "m5",
         authorId: "u_daniel",
@@ -1682,7 +1682,7 @@ const chats: ChatRow[] = [
   },
   // ---------- Ru Chern's chats with Siti (match the mobile app) ----------
   {
-    orderId: "MG-1038",
+    orderId: "TK-1038",
     ownerId: "u_siti",
     disputeOpen: false,
     ownerLastReadAt: "2026-12-08T20:33:00+08:00",
@@ -1740,7 +1740,7 @@ const chats: ChatRow[] = [
     ],
   },
   {
-    orderId: "MG-1029",
+    orderId: "TK-1029",
     ownerId: "u_siti",
     disputeOpen: false,
     ownerLastReadAt: "2026-12-10T19:05:00+08:00",
@@ -1794,7 +1794,7 @@ const chats: ChatRow[] = [
     ],
   },
   {
-    orderId: "MG-1021",
+    orderId: "TK-1021",
     ownerId: "u_siti",
     disputeOpen: false,
     deletedOn: "2026-12-05T17:20:00+08:00",

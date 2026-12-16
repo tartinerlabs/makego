@@ -1062,7 +1062,7 @@ const MAX_MAKERS_FIRST = 3;
 const MAX_MAKERS_AGAIN = 5;
 
 const nextOrderId = () =>
-  `MG-${Math.max(...db.orders.map((o) => Number(o.id.slice(3)))) + 1}`;
+  `TK-${Math.max(...db.orders.map((o) => Number(o.id.slice(3)))) + 1}`;
 
 /** Why this owner can't print every line, in the customer's words. */
 function customerReason(lines: LineRow[], owner: OwnerRow) {
