@@ -16,7 +16,7 @@ export const auth = betterAuth({
   baseURL: {
     allowedHosts: [
       new URL(process.env.BETTER_AUTH_URL as string).host,
-      "makego-web-*.vercel.app",
+      "tinkroo-web-*.vercel.app",
       "tinkroo.localhost",
       // portless prefixes worktree servers with the branch name
       "*.tinkroo.localhost",
