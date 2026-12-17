@@ -19,14 +19,14 @@ const getUniqueIdentifier = () => {
 // login redirects) open the build that was shared to, not another one.
 const getScheme = () => {
   if (IS_DEV) {
-    return "makego-dev";
+    return "tinkroo-dev";
   }
 
   if (IS_PREVIEW) {
-    return "makego-preview";
+    return "tinkroo-preview";
   }
 
-  return "makego";
+  return "tinkroo";
 };
 
 const getAppName = () => {

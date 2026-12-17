@@ -46,9 +46,9 @@ export const auth = betterAuth({
   // can redirect back into the app. "mobile://" is the old scheme, kept for
   // builds installed before the change.
   trustedOrigins: [
-    "makego://",
-    "makego-preview://",
-    "makego-dev://",
+    "tinkroo://",
+    "tinkroo-preview://",
+    "tinkroo-dev://",
     "mobile://",
     ...(process.env.NODE_ENV === "development" ? ["exp://", "exp://**"] : []),
   ],
