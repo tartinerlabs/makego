@@ -43,7 +43,7 @@ const ROLES: {
     value: "customer",
     icon: <ShoppingBag />,
     title: "I want things printed",
-    description: "Use the app to send models to makers nearby",
+    description: "Use the app to send models to Makers nearby",
   },
   {
     value: "maker",
@@ -413,7 +413,7 @@ export function Waitlist() {
                     : editing
                       ? "Save changes"
                       : isMaker
-                        ? "Join as a maker"
+                        ? "Join as a Maker"
                         : "Join the waitlist"}
                 </Button>
                 <p className="text-[13px] leading-normal text-muted">
@@ -526,16 +526,16 @@ function Success({
         <h4 className="text-[1.0625rem] font-bold">What happens next</h4>
         <p className="text-[1.0625rem] leading-[1.55] text-muted">
           {both
-            ? `We’ll email you when ${brand.name} opens near you, with a link to download the app for iOS or Android, and a link to the maker website where you add your printer, filament and pickup postal code.`
+            ? `We’ll email you when ${brand.name} opens near you, with a link to download the app for iOS or Android, and a link to the Maker website where you add your printer, filament and pickup postal code.`
             : isMaker
-              ? `We’ll email you when ${brand.name} opens near you, with a link to the maker website where you add your printer, filament and pickup postal code.`
+              ? `We’ll email you when ${brand.name} opens near you, with a link to the Maker website where you add your printer, filament and pickup postal code.`
               : `We’ll email you when ${brand.name} opens near you, with a link to download the app for iOS or Android.`}
         </p>
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-1">
         {onAddMaker ? (
           <button type="button" onClick={onAddMaker} className={TEXT_BUTTON}>
-            Also have a printer? Add maker details
+            Also have a printer? Add Maker details
           </button>
         ) : null}
         <button type="button" onClick={onChangeAnswers} className={TEXT_BUTTON}>

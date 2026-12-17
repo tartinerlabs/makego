@@ -34,9 +34,9 @@ const MAKER_ANCHOR = "become-maker";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
-  title: { absolute: `${brand.name}: 3D prints from makers near you` },
+  title: { absolute: `${brand.name}: 3D prints from Makers near you` },
   description:
-    "Save a model from Printables, MakerWorld or Thingiverse, send it to up to three makers nearby, and collect the print with a 4-digit code. Join the waitlist.",
+    "Save a model from Printables, MakerWorld or Thingiverse, send it to up to three Makers nearby, and collect the print with a 4-digit code. Join the waitlist.",
 };
 
 const WRAP = "mx-auto w-full max-w-[1184px] px-5 md:px-8";
@@ -49,10 +49,6 @@ const LEAD = "text-[1.0625rem] leading-[1.55] text-muted text-pretty";
 const TILE_SHADOW = "shadow-[0_14px_34px_rgba(28,25,23,0.18)]";
 
 /** One accented word or phrase per heading. */
-function Accent({ children }: { children: ReactNode }) {
-  return <span className="text-link">{children}</span>;
-}
-
 const HERO_WORDS = ["Get", "3D", "models", "printed", "by", "someone"];
 
 const STEPS = [
@@ -63,13 +59,13 @@ const STEPS = [
   },
   {
     preview: <MakerList />,
-    title: "Pick up to 3 makers nearby",
-    body: "Makers are listed by distance. Your whole cart goes out as one request, and the first maker to accept takes it. If nobody accepts within 24 hours, the request expires and you can choose again.",
+    title: "Pick up to 3 Makers nearby",
+    body: "Makers are listed by distance. Your whole cart goes out as one request, and the first Maker to accept takes it. If nobody accepts within 24 hours, the request expires and you can choose again.",
   },
   {
     preview: <ReadyCard />,
     title: "Collect with a 4-digit code",
-    body: "Chat with your maker in the app, with text and photos. When your order is ready, pick it up and show your code. Self-collect only for now.",
+    body: "Chat with your Maker in the app, with text and photos. When your order is ready, pick it up and show your code. Self-collect only for now.",
   },
 ];
 
@@ -121,19 +117,19 @@ const MAKER_POINTS: {
 const FAQS: { q: string; a: string }[] = [
   {
     q: "Do I need to know anything about 3D printing?",
-    a: "No. Pick a model you like and choose a material, colour and quantity. Your maker does the printing, and you can message them with text and photos if you have a question.",
+    a: "No. Pick a model you like and choose a material, colour and quantity. Your Maker does the printing, and you can message them with text and photos if you have a question.",
   },
   {
-    q: "What if no maker accepts my request?",
-    a: "A request expires after 24 hours if no maker accepts it. You can then send it again and choose up to 5 makers this time.",
+    q: "What if no Maker accepts my request?",
+    a: "A request expires after 24 hours if no Maker accepts it. You can then send it again and choose up to 5 Makers this time.",
   },
   {
     q: "How much will a print cost?",
-    a: "Pricing isn't set yet. Your maker will always confirm the price before printing starts, and nothing is paid to join the waitlist.",
+    a: "Pricing isn't set yet. Your Maker will always confirm the price before printing starts, and nothing is paid to join the waitlist.",
   },
   {
     q: "How do I get my print?",
-    a: "You collect it from your maker. Once they accept, you'll see their postal code, and at handover they check your 4-digit collection code. Delivery isn't offered yet.",
+    a: "You collect it from your Maker. Once they accept, you'll see their postal code, and at handover they check your 4-digit collection code. Delivery isn't offered yet.",
   },
   // On hold until printer verification (the connector) returns; Makers fill
   // in a form for now. Reword before restoring: the connector will also start
@@ -147,16 +143,16 @@ const FAQS: { q: string; a: string }[] = [
   //   a: `No. You can take requests without it. If your printer is supported, connect it to get the Verified badge. ${brand.name} only reads your printer’s status and never sends it commands, and your printer password stays at home.`,
   // },
   {
-    q: "How do makers get paid?",
+    q: "How do Makers get paid?",
     a: `You set one total when you accept an order. The customer pays it up front, plus a S$ 1.30 service fee that ${brand.name} keeps. Your full total is paid to your bank 2 working days after pickup.`,
   },
   {
-    q: "As a maker, who comes to collect, and what do they see?",
+    q: "As a Maker, who comes to collect, and what do they see?",
     a: "The customer whose order you accepted. Before you accept, they see only your area and rough distance. After you accept, they see your pickup postal code, never your street or unit number, and you see their first name. At handover, you check their 4-digit collection code.",
   },
   {
     q: "What if a print fails or isn't right?",
-    a: "You can message your maker in the app with text and photos. If the print looks different from the model, include a photo so they can see the issue.",
+    a: "You can message your Maker in the app with text and photos. If the print looks different from the model, include a photo so they can see the issue.",
   },
   {
     q: `Where will ${brand.name} be available?`,
@@ -216,7 +212,7 @@ export default function MarketingPage() {
               </h1>
               <p className={`${INTRO} mg-rise max-w-[32em] [--d:500ms]`}>
                 Save a model from Printables, MakerWorld or Thingiverse to the
-                app. Send it to up to three makers nearby. Collect the finished
+                app. Send it to up to three Makers nearby. Collect the finished
                 part with a 4-digit code. You don't need a printer, or to know
                 how one works.
               </p>
@@ -231,7 +227,7 @@ export default function MarketingPage() {
                   href={`#${MAKER_ANCHOR}`}
                   className="inline-flex min-h-11 items-center gap-1 font-semibold text-link underline-offset-4 hover:underline"
                 >
-                  Have a 3D printer? Become a maker
+                  Have a 3D printer? Become a Maker
                   <ArrowRight aria-hidden="true" className="mg-arrow size-4" />
                 </a>
               </div>
@@ -293,12 +289,11 @@ export default function MarketingPage() {
           <div className={`${WRAP} flex flex-col gap-12`}>
             <div className="mg-reveal-kids grid items-end gap-x-12 gap-y-4 md:grid-cols-2">
               <h2 id="how-h" className={H2}>
-                From a link on your phone to a part{" "}
-                <Accent>in your hand</Accent>
+                From a link on your phone to a part in your hand
               </h2>
               <p className={`${INTRO} max-w-[30em]`}>
                 The model comes from a designer on a site you already browse. A
-                maker near you prints it. {brand.name} connects the two and owns
+                Maker near you prints it. {brand.name} connects the two and owns
                 no printers.
               </p>
             </div>
@@ -377,7 +372,7 @@ export default function MarketingPage() {
           >
             <div className="mg-reveal-kids flex flex-col gap-6">
               <h2 id="makers-h" className={H2}>
-                Your printer, printing for people <Accent>down the road</Accent>
+                Your printer, printing for people down the road
               </h2>
               <p className={`${INTRO} max-w-[30em]`}>
                 Makers are people near you with a 3D printer. If you have one,
@@ -417,10 +412,10 @@ export default function MarketingPage() {
                   href={`#${MAKER_ANCHOR}`}
                   className={`${buttonVariants({ size: "lg" })} h-13 px-8 text-[1.0625rem] font-semibold md:h-13`}
                 >
-                  Join as a maker
+                  Join as a Maker
                 </a>
                 <span className="text-[15px] text-muted">
-                  One account: makers can order prints too
+                  One account: Makers can order prints too
                 </span>
               </div>
             </div>
@@ -454,7 +449,7 @@ export default function MarketingPage() {
           <div className={`${WRAP} flex flex-col gap-12`}>
             <div className="mg-reveal-kids flex max-w-[760px] flex-col gap-3">
               <h2 id="privacy-h" className={H2}>
-                No street addresses. <Accent>Ever.</Accent>
+                No street addresses. Ever.
               </h2>
               <p className={INTRO}>
                 Makers get your first name. You get their postal code once they
@@ -464,7 +459,7 @@ export default function MarketingPage() {
             <div className="mg-card mg-lift overflow-hidden rounded-3xl bg-surface shadow-[0_0_0_1px_var(--border)]">
               <table className="w-full border-collapse text-left">
                 <caption className="sr-only">
-                  What each person can see, before and after a maker accepts
+                  What each person can see, before and after a Maker accepts
                 </caption>
                 <thead className="bg-default max-md:sr-only">
                   <tr className="text-[15px] text-default-soft-foreground">
@@ -477,7 +472,7 @@ export default function MarketingPage() {
                           aria-hidden="true"
                           className="mg-pop size-[18px]"
                         />
-                        Before a maker accepts
+                        Before a Maker accepts
                       </span>
                     </th>
                     <th scope="col" className="px-6 py-4 font-semibold">
@@ -487,14 +482,14 @@ export default function MarketingPage() {
                           className="mg-pop size-[18px]"
                           style={{ "--i": 2 } as CSSProperties}
                         />
-                        After a maker accepts
+                        After a Maker accepts
                       </span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   <PrivacyRow
-                    who="You see the maker's"
+                    who="You see the Maker's"
                     before="Area and rough distance, while you choose"
                     after={
                       <>
@@ -506,7 +501,7 @@ export default function MarketingPage() {
                     }
                   />
                   <PrivacyRow
-                    who="The maker sees your"
+                    who="The Maker sees your"
                     before="Area and rough distance"
                     after={
                       <strong className="mg-mark font-semibold text-foreground">
@@ -528,7 +523,7 @@ export default function MarketingPage() {
                   <strong className="font-semibold text-foreground">
                     Price.
                   </strong>{" "}
-                  Your maker confirms it before printing. Nothing is paid now.
+                  Your Maker confirms it before printing. Nothing is paid now.
                 </span>
               </li>
               <li className="flex items-start gap-3">
@@ -545,51 +540,6 @@ export default function MarketingPage() {
                 </span>
               </li>
             </ul>
-          </div>
-        </section>
-
-        {/* Waitlist */}
-        <section
-          id="waitlist"
-          aria-labelledby="waitlist-h"
-          className={`${SECTION} scroll-mt-24 bg-surface-secondary`}
-        >
-          <span id={MAKER_ANCHOR} className="block scroll-mt-24" />
-          <div
-            className={`${WRAP} grid items-start gap-x-16 gap-y-12 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]`}
-          >
-            <div className="mg-reveal-kids flex flex-col gap-6">
-              <h2 id="waitlist-h" className={H2}>
-                Get in before it opens <Accent>near you</Accent>
-              </h2>
-              <p className={`${INTRO} max-w-[28em]`}>
-                Tell us which side you're on and where to reach you. It opens in
-                Singapore first.
-              </p>
-              <div className="flex flex-col gap-3">
-                <h3 className="text-[1.0625rem] font-semibold">
-                  After you join
-                </h3>
-                <ol className="flex flex-col gap-3">
-                  {[
-                    `We email you when ${brand.name} opens near you.`,
-                    "Customers get a link to the app for iOS or Android.",
-                    "Makers get a link to the maker website to add a printer, filament and pickup postal code.",
-                  ].map((text, i) => (
-                    <li key={text} className="flex items-start gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="mg-pop flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-[15px] font-bold text-background"
-                      >
-                        {i + 1}
-                      </span>
-                      <span className="pt-0.5">{text}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-            <Waitlist />
           </div>
         </section>
 
@@ -625,6 +575,51 @@ export default function MarketingPage() {
                 </details>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* Waitlist */}
+        <section
+          id="waitlist"
+          aria-labelledby="waitlist-h"
+          className={`${SECTION} scroll-mt-24 bg-surface-secondary`}
+        >
+          <span id={MAKER_ANCHOR} className="block scroll-mt-24" />
+          <div
+            className={`${WRAP} grid items-start gap-x-16 gap-y-12 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]`}
+          >
+            <div className="mg-reveal-kids flex flex-col gap-6">
+              <h2 id="waitlist-h" className={H2}>
+                Get in before it opens near you
+              </h2>
+              <p className={`${INTRO} max-w-[28em]`}>
+                Tell us which side you're on and where to reach you. It opens in
+                Singapore first.
+              </p>
+              <div className="flex flex-col gap-3">
+                <h3 className="text-[1.0625rem] font-semibold">
+                  After you join
+                </h3>
+                <ol className="flex flex-col gap-3">
+                  {[
+                    `We email you when ${brand.name} opens near you.`,
+                    "Customers get a link to the app for iOS or Android.",
+                    "Makers get a link to the Maker website to add a printer, filament and pickup postal code.",
+                  ].map((text, i) => (
+                    <li key={text} className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="mg-pop flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-[15px] font-bold text-background"
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="pt-0.5">{text}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+            <Waitlist />
           </div>
         </section>
       </main>
@@ -684,7 +679,7 @@ function PrivacyRow({
           aria-hidden="true"
           className="mb-1 block text-[13px] font-semibold md:hidden"
         >
-          Before a maker accepts
+          Before a Maker accepts
         </span>
         {before}
       </td>
@@ -693,7 +688,7 @@ function PrivacyRow({
           aria-hidden="true"
           className="mb-1 block text-[13px] font-semibold md:hidden"
         >
-          After a maker accepts
+          After a Maker accepts
         </span>
         {after}
       </td>

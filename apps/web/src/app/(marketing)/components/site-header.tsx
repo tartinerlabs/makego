@@ -3,7 +3,7 @@ import { BrandLogo } from "@web/components/brand-logo";
 
 const SECTIONS = [
   { href: "#how", label: "How it works" },
-  { href: "#makers", label: "For makers" },
+  { href: "#makers", label: "For Makers" },
   { href: "#privacy", label: "Privacy" },
   { href: "#faq", label: "FAQ" },
 ];

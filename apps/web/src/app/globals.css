@@ -61,7 +61,7 @@
  * Marketing motion. On load: hero words and pieces (--d staggers them).
  * On scroll (view timelines): sections, previews, pops (--i staggers a row),
  * highlights, rolling digits and parallax. Loops: tile bob, the order status
- * walk-through and the ready dot. Hover (fine pointers only): card lift,
+ * walk-through and the ready dot, each a few times so nothing runs for long. Hover (fine pointers only): card lift,
  * tiles straighten, link arrows. Transform/opacity, plus the translate,
  * rotate and scale properties so they compose with Tailwind's. Reduced motion
  * keeps plain fades and drops the rest.
@@ -346,7 +346,7 @@ a:focus-visible > .mg-nav-arrow > svg {
     animation-duration: 1000ms, var(--dur, 5s);
     animation-timing-function: var(--ease-out-strong), ease-in-out;
     animation-delay: var(--d, 0ms), calc(var(--d, 0ms) + 1000ms);
-    animation-iteration-count: 1, infinite;
+    animation-iteration-count: 1, 4;
     animation-direction: normal, alternate;
     animation-fill-mode: both, none;
   }
@@ -361,16 +361,16 @@ a:focus-visible > .mg-nav-arrow > svg {
     inset: 0;
     border-radius: inherit;
     background: inherit;
-    animation: mg-ping 1.8s var(--ease-out-strong) infinite;
+    animation: mg-ping 1.8s var(--ease-out-strong) 3;
   }
 
   .mg-step {
-    animation: mg-step 6s var(--ease-out-strong) infinite;
+    animation: mg-step 6s var(--ease-out-strong) 2;
     animation-delay: calc(1s + var(--i, 0) * 1s);
   }
 
   .mg-nudge {
-    animation: mg-nudge 6s var(--ease-out-strong) infinite;
+    animation: mg-nudge 6s var(--ease-out-strong) 2;
     animation-delay: calc(1.5s + var(--i, 0) * 1s);
   }
 
