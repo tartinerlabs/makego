@@ -391,17 +391,10 @@ export default function OrderDetailScreen() {
 
         {awaiting ? (
           <View className="gap-1.5">
-            <View className="flex-row items-center gap-1.5">
-              <View className="size-2 rounded-full bg-link" />
-              <Typography
-                type="body-sm"
-                weight="semibold"
-                className="text-link"
-              >
-                Waiting for your payment
-              </Typography>
+            <View className="items-start">
+              <StatusChip status={order.status} awaitingPayment />
             </View>
-            <Typography.Heading type="h2" accessibilityRole="header">
+            <Typography.Heading type="h3" accessibilityRole="header">
               {order.readyBy
                 ? `${ownerFirstName} can have it ready by ${order.readyBy}`
                 : `${ownerFirstName} accepted your order`}
@@ -431,7 +424,7 @@ export default function OrderDetailScreen() {
                 <StatusChip status={order.status} />
               </View>
             )}
-            <Typography.Heading type="h2" accessibilityRole="header">
+            <Typography.Heading type="h3" accessibilityRole="header">
               {order.status === "printing"
                 ? `${ownerFirstName} is printing your order`
                 : order.payment
@@ -446,41 +439,34 @@ export default function OrderDetailScreen() {
         ) : null}
 
         {ready && owner ? (
-          <View className="gap-1 rounded-3xl bg-success-soft p-5">
-            <View className="flex-row items-center gap-1.5">
-              <View className="size-2 rounded-full bg-success" />
-              <Typography
-                type="body-sm"
-                weight="semibold"
-                className="text-success-soft-foreground"
-              >
-                Ready to collect
-              </Typography>
+          <View className="gap-1.5">
+            <View className="items-start">
+              <StatusChip status={order.status} />
             </View>
-            <Typography.Heading type="h2" accessibilityRole="header">
+            <Typography.Heading type="h3" accessibilityRole="header">
               Your prints are ready in {owner.area}
             </Typography.Heading>
             {order.pickup?.window ? (
-              <Typography
-                type="body-sm"
-                className="text-success-soft-foreground"
-              >
+              <Typography.Paragraph type="body-sm" color="muted">
                 {ownerFirstName} will be home {order.pickup.window}
-              </Typography>
+              </Typography.Paragraph>
             ) : null}
             {order.pickup?.collectionCode ? (
-              <View className="mt-3 flex-row items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5">
-                <Typography type="body-sm" color="muted" className="flex-1">
-                  Show this pickup code
-                </Typography>
-                <Typography
-                  type="h2"
-                  className="font-mono tracking-widest"
-                  accessibilityLabel={pickupCodeLabel}
-                >
-                  {order.pickup.collectionCode}
-                </Typography>
-              </View>
+              <Card className="mt-2">
+                <Card.Body className="flex-row items-center justify-between gap-3">
+                  <Typography type="body-sm" color="muted" className="flex-1">
+                    Show this pickup code
+                  </Typography>
+                  <Typography
+                    type="h3"
+                    className="font-mono"
+                    accessibilityLabel={pickupCodeLabel}
+                    selectable
+                  >
+                    {order.pickup.collectionCode}
+                  </Typography>
+                </Card.Body>
+              </Card>
             ) : null}
           </View>
         ) : null}
@@ -656,71 +642,70 @@ export default function OrderDetailScreen() {
           </Card>
         ) : null}
 
+        {awaiting ? null : progress}
+
         {awaiting && order.price ? (
           <>
-            <Card accessibilityLabel="Price">
-              <Card.Body>
-                {order.lines.map((line, index) => (
-                  <Fragment
-                    key={`${line.name}-${line.material}-${line.colour}`}
+            <ListGroup accessibilityLabel="Price">
+              {order.lines.map((line) => (
+                <Fragment key={`${line.name}-${line.material}-${line.colour}`}>
+                  <ListGroup.Item
+                    disabled
+                    accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, ${line.qty} ${plural(line.qty, "piece")}`}
                   >
-                    {index > 0 ? <Separator /> : null}
-                    <View
-                      className="flex-row items-center gap-2.5 py-2"
-                      accessible
-                      accessibilityLabel={`${line.name}, ${line.material}, ${line.colour}, ${line.qty} ${plural(line.qty, "piece")}`}
-                    >
-                      <View
-                        className="size-2.5 rounded-full border border-border"
-                        style={{ backgroundColor: line.hex }}
-                      />
-                      <View className="min-w-0 flex-1">
-                        <Typography>{line.name}</Typography>
-                        <Typography type="body-sm" color="muted">
-                          {line.material}, {line.colour}, {line.qty}{" "}
-                          {plural(line.qty, "piece")}
-                        </Typography>
-                      </View>
-                    </View>
-                  </Fragment>
-                ))}
-                <Separator />
-                <View className="flex-row justify-between gap-3 py-3">
-                  <Typography>{ownerFirstName}’s price</Typography>
+                    <ListGroup.ItemContent>
+                      <ListGroup.ItemTitle>{line.name}</ListGroup.ItemTitle>
+                      <ListGroup.ItemDescription>
+                        {line.material}, {line.colour}, {line.qty}{" "}
+                        {plural(line.qty, "piece")}
+                      </ListGroup.ItemDescription>
+                    </ListGroup.ItemContent>
+                  </ListGroup.Item>
+                  <Separator className="mx-4" />
+                </Fragment>
+              ))}
+              <ListGroup.Item disabled>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle>
+                    {ownerFirstName}’s price
+                  </ListGroup.ItemTitle>
+                  {order.price.note ? (
+                    <ListGroup.ItemDescription>
+                      {`Note from ${ownerFirstName}: ${order.price.note}`}
+                    </ListGroup.ItemDescription>
+                  ) : null}
+                </ListGroup.ItemContent>
+                <ListGroup.ItemSuffix>
                   <Typography className="tabular-nums">
                     {order.price.total}
                   </Typography>
-                </View>
-                {order.price.note ? (
-                  <Surface variant="secondary" className="mb-3 gap-0.5">
-                    <Typography type="body-xs" weight="semibold" color="muted">
-                      Note from {ownerFirstName}
-                    </Typography>
-                    <Typography type="body-sm">{order.price.note}</Typography>
-                  </Surface>
-                ) : null}
-                <Separator />
-                <View className="flex-row justify-between gap-3 py-2.5">
-                  <Typography type="body-sm" color="muted">
-                    Service fee
-                  </Typography>
-                  <Typography
-                    type="body-sm"
-                    color="muted"
-                    className="tabular-nums"
-                  >
+                </ListGroup.ItemSuffix>
+              </ListGroup.Item>
+              <Separator className="mx-4" />
+              <ListGroup.Item disabled>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle>Service fee</ListGroup.ItemTitle>
+                </ListGroup.ItemContent>
+                <ListGroup.ItemSuffix>
+                  <Typography color="muted" className="tabular-nums">
                     {order.serviceFee}
                   </Typography>
-                </View>
-                <Separator />
-                <View className="flex-row items-baseline justify-between gap-3 pt-3">
-                  <Typography weight="semibold">Total</Typography>
-                  <Typography type="h2" weight="bold" className="tabular-nums">
+                </ListGroup.ItemSuffix>
+              </ListGroup.Item>
+              <Separator className="mx-4" />
+              <ListGroup.Item disabled>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle className="font-semibold">
+                    Total
+                  </ListGroup.ItemTitle>
+                </ListGroup.ItemContent>
+                <ListGroup.ItemSuffix>
+                  <Typography weight="bold" className="tabular-nums">
                     {order.total}
                   </Typography>
-                </View>
-              </Card.Body>
-            </Card>
+                </ListGroup.ItemSuffix>
+              </ListGroup.Item>
+            </ListGroup>
             <View className="flex-row gap-2.5 px-1">
               <SymbolView
                 name="checkmark.shield"
@@ -736,8 +721,6 @@ export default function OrderDetailScreen() {
             </View>
           </>
         ) : null}
-
-        {inProgress ? progress : null}
 
         {inProgress && owner ? (
           <ListGroup accessibilityLabel="Your maker">
@@ -1082,8 +1065,6 @@ export default function OrderDetailScreen() {
             </Card.Body>
           </Card>
         ) : null}
-
-        {inProgress || awaiting ? null : progress}
 
         {collected && owner ? (
           <View className="gap-3">

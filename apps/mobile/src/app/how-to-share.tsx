@@ -1,17 +1,23 @@
 import { Button, Host, Text } from "@expo/ui";
 import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
-import { ShareSteps } from "@mobile/components/share-steps";
+import brand from "@repo/brand";
 import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { Typography, useThemeColor } from "heroui-native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const sites = ["Printables", "MakerWorld", "Thingiverse"];
+const steps = [
+  "Open a model on Printables, MakerWorld or Thingiverse.",
+  "Tap Share.",
+  // iOS hides new share extensions until they are turned on under More.
+  Platform.OS === "ios"
+    ? `Choose ${brand.name}. Not there? Tap More and turn it on.`
+    : `Choose ${brand.name}.`,
+];
 
 export default function HowToShareScreen() {
   const insets = useSafeAreaInsets();
-  const [accent, success] = useThemeColor(["accent", "success"]);
+  const accent = useThemeColor("accent");
 
   return (
     <View
@@ -22,24 +28,16 @@ export default function HowToShareScreen() {
         How to add models
       </Typography.Heading>
 
-      <ShareSteps />
-
       <View className="gap-2">
-        <Typography type="body-sm" weight="semibold" color="muted">
-          Sites that work
-        </Typography>
-        {sites.map((site) => (
-          <View key={site} className="flex-row items-center gap-2">
-            <SymbolView
-              name={{ ios: "checkmark.circle.fill", android: "check_circle" }}
-              size={18}
-              tintColor={success}
-              accessible={false}
-            />
-            <Typography>{site}</Typography>
-          </View>
+        {steps.map((step, index) => (
+          <Typography key={step}>{`${index + 1}. ${step}`}</Typography>
         ))}
       </View>
+
+      <Typography type="body-sm" color="muted">
+        Sites that work: Printables, MakerWorld and Thingiverse. For other
+        sites, download the file and use Upload a file.
+      </Typography>
 
       <Host
         matchContents={{ vertical: true }}

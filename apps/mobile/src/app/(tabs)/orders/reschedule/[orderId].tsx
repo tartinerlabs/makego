@@ -5,7 +5,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   ListGroup,
-  PressableFeedback,
   Separator,
   Typography,
   useThemeColor,
@@ -56,11 +55,7 @@ export default function RescheduleScreen() {
   const { orders, sendMessage } = useOrders();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
-  const [accent, muted, foreground] = useThemeColor([
-    "accent",
-    "muted",
-    "foreground",
-  ]);
+  const [accent, muted, link] = useThemeColor(["accent", "muted", "link"]);
   const [days] = useState(nextDays);
   const [day, setDay] = useState(days[0].full);
   const [time, setTime] = useState<(typeof TIMES)[number]>("Evening");
@@ -119,7 +114,7 @@ export default function RescheduleScreen() {
         contentContainerClassName="w-full max-w-2xl self-center p-4 gap-6"
       >
         <View className="gap-1.5">
-          <Typography.Heading type="h2" accessibilityRole="header">
+          <Typography.Heading type="h3" accessibilityRole="header">
             Pick another time
           </Typography.Heading>
           {current ? (
@@ -129,73 +124,78 @@ export default function RescheduleScreen() {
           ) : null}
         </View>
 
-        <View
-          className="flex-row gap-2"
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Day"
-        >
-          {days.map((d) => {
-            const selected = d.full === day;
-            return (
-              <PressableFeedback
-                key={d.full}
-                accessibilityRole="radio"
-                accessibilityLabel={d.full}
-                accessibilityState={{ checked: selected }}
-                onPress={() => setDay(d.full)}
-                className={`h-16 flex-1 items-center justify-center gap-0.5 rounded-2xl ${selected ? "bg-accent" : "border border-border bg-surface"}`}
-              >
-                <Typography
-                  type="body-xs"
-                  color={selected ? undefined : "muted"}
-                  className={selected ? "text-accent-foreground" : undefined}
-                >
-                  {d.weekday}
-                </Typography>
-                <Typography
-                  type="h4"
-                  weight="bold"
-                  className={`tabular-nums ${selected ? "text-accent-foreground" : ""}`}
-                >
-                  {d.date}
-                </Typography>
-              </PressableFeedback>
-            );
-          })}
+        <View className="gap-2">
+          <Typography type="body-sm" color="muted" className="px-4">
+            Day
+          </Typography>
+          <ListGroup accessibilityLabel="Day" accessibilityRole="radiogroup">
+            {days.map((d, index) => {
+              const selected = d.full === day;
+              return (
+                <Fragment key={d.full}>
+                  {index > 0 ? <Separator className="mx-4" /> : null}
+                  <ListGroup.Item
+                    accessibilityRole="radio"
+                    accessibilityLabel={d.full}
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => setDay(d.full)}
+                  >
+                    <ListGroup.ItemContent>
+                      <ListGroup.ItemTitle>{d.full}</ListGroup.ItemTitle>
+                    </ListGroup.ItemContent>
+                    {selected ? (
+                      <ListGroup.ItemSuffix>
+                        <SymbolView
+                          name={{ ios: "checkmark", android: "check" }}
+                          size={18}
+                          tintColor={link}
+                        />
+                      </ListGroup.ItemSuffix>
+                    ) : null}
+                  </ListGroup.Item>
+                </Fragment>
+              );
+            })}
+          </ListGroup>
         </View>
 
-        <ListGroup accessibilityLabel="Time" accessibilityRole="radiogroup">
-          {TIMES.map((t, index) => {
-            const selected = t === time;
-            return (
-              <Fragment key={t}>
-                {index > 0 ? <Separator className="mx-4" /> : null}
-                <ListGroup.Item
-                  accessibilityRole="radio"
-                  accessibilityLabel={`${t}, ${HOURS[t]}`}
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => setTime(t)}
-                >
-                  <ListGroup.ItemContent>
-                    <ListGroup.ItemTitle>{t}</ListGroup.ItemTitle>
-                    <ListGroup.ItemDescription>
-                      {HOURS[t]}
-                    </ListGroup.ItemDescription>
-                  </ListGroup.ItemContent>
-                  {selected ? (
-                    <ListGroup.ItemSuffix>
-                      <SymbolView
-                        name={{ ios: "checkmark", android: "check" }}
-                        size={18}
-                        tintColor={foreground}
-                      />
-                    </ListGroup.ItemSuffix>
-                  ) : null}
-                </ListGroup.Item>
-              </Fragment>
-            );
-          })}
-        </ListGroup>
+        <View className="gap-2">
+          <Typography type="body-sm" color="muted" className="px-4">
+            Time
+          </Typography>
+          <ListGroup accessibilityLabel="Time" accessibilityRole="radiogroup">
+            {TIMES.map((t, index) => {
+              const selected = t === time;
+              return (
+                <Fragment key={t}>
+                  {index > 0 ? <Separator className="mx-4" /> : null}
+                  <ListGroup.Item
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${t}, ${HOURS[t]}`}
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => setTime(t)}
+                  >
+                    <ListGroup.ItemContent>
+                      <ListGroup.ItemTitle>{t}</ListGroup.ItemTitle>
+                      <ListGroup.ItemDescription>
+                        {HOURS[t]}
+                      </ListGroup.ItemDescription>
+                    </ListGroup.ItemContent>
+                    {selected ? (
+                      <ListGroup.ItemSuffix>
+                        <SymbolView
+                          name={{ ios: "checkmark", android: "check" }}
+                          size={18}
+                          tintColor={link}
+                        />
+                      </ListGroup.ItemSuffix>
+                    ) : null}
+                  </ListGroup.Item>
+                </Fragment>
+              );
+            })}
+          </ListGroup>
+        </View>
       </ScrollView>
 
       <View

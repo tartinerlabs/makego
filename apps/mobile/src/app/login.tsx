@@ -3,9 +3,8 @@ import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { useGoogleLogin } from "@mobile/lib/login";
 import brand from "@repo/brand";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { openBrowserAsync } from "expo-web-browser";
-import { PressableFeedback, Typography, useThemeColor } from "heroui-native";
+import { CloseButton, Typography, useThemeColor } from "heroui-native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,7 +16,7 @@ export default function LoginScreen() {
   const isCart = reason === "cart";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const [accent, foreground] = useThemeColor(["accent", "foreground"]);
+  const accent = useThemeColor("accent");
   // Close only if this sheet is still showing: the screen that opened it may
   // already have moved on once the session appeared.
   const [isPending, login] = useGoogleLogin(() => {
@@ -40,20 +39,7 @@ export default function LoginScreen() {
               : "Log in to order prints. Your saved models come with you."}
           </Typography>
         </View>
-        <PressableFeedback
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={() => router.back()}
-          className="size-11 items-center justify-center rounded-full bg-surface-secondary"
-        >
-          <SymbolView
-            name={{ ios: "xmark", android: "close" }}
-            size={16}
-            weight="semibold"
-            tintColor={foreground}
-            accessible={false}
-          />
-        </PressableFeedback>
+        <CloseButton accessibilityLabel="Close" onPress={() => router.back()} />
       </View>
 
       <Host

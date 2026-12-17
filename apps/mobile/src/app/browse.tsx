@@ -7,12 +7,10 @@ import {
 } from "@mobile/data/mock";
 import { useSaved } from "@mobile/data/store";
 import { router, Stack } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import {
-  Chip,
   PressableFeedback,
+  TagGroup,
   Typography,
-  useThemeColor,
   useToast,
 } from "heroui-native";
 import { useState } from "react";
@@ -30,7 +28,6 @@ const categories: ("All" | IdeaCategory)[] = [
 export default function BrowseScreen() {
   const saved = useSaved();
   const { toast } = useToast();
-  const [accent, success] = useThemeColor(["accent", "success"]);
   const [category, setCategory] = useState<(typeof categories)[number]>("All");
   const [query, setQuery] = useState("");
   const { width } = useWindowDimensions();
@@ -76,30 +73,25 @@ export default function BrowseScreen() {
         className="bg-background"
         contentContainerClassName="w-full max-w-5xl self-center gap-4 pb-8"
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 px-4 pt-2"
-          accessibilityRole="tablist"
+        <TagGroup
+          className="px-4 pt-2"
+          selectionMode="single"
+          selectedKeys={[category]}
+          onSelectionChange={(keys) => {
+            // Tapping the selected category again keeps it selected.
+            const [next] = keys;
+            if (next) setCategory(next as (typeof categories)[number]);
+          }}
+          accessibilityLabel="Categories"
         >
-          {categories.map((c) => (
-            <PressableFeedback
-              key={c}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: c === category }}
-              onPress={() => setCategory(c)}
-              className="min-h-11 justify-center"
-            >
-              <Chip
-                size="lg"
-                variant={c === category ? "primary" : "secondary"}
-                color={c === category ? "accent" : "default"}
-              >
-                <Chip.Label>{c}</Chip.Label>
-              </Chip>
-            </PressableFeedback>
-          ))}
-        </ScrollView>
+          <TagGroup.List>
+            {categories.map((c) => (
+              <TagGroup.Item key={c} id={c}>
+                {c}
+              </TagGroup.Item>
+            ))}
+          </TagGroup.List>
+        </TagGroup>
 
         <View className="gap-5 px-4">
           {shown.length === 0 ? (
@@ -122,26 +114,11 @@ export default function BrowseScreen() {
                     onPress={() => save(model)}
                     className="flex-1 gap-2"
                   >
-                    <View>
-                      <ModelTile
-                        image={model.image}
-                        hex={model.hex}
-                        size="fill"
-                      />
-                      <View className="absolute top-2 right-2 size-9 items-center justify-center rounded-full bg-surface">
-                        <SymbolView
-                          name={
-                            isSaved
-                              ? { ios: "checkmark", android: "check" }
-                              : { ios: "plus", android: "add" }
-                          }
-                          size={15}
-                          weight="semibold"
-                          tintColor={isSaved ? success : accent}
-                          accessible={false}
-                        />
-                      </View>
-                    </View>
+                    <ModelTile
+                      image={model.image}
+                      hex={model.hex}
+                      size="fill"
+                    />
                     <View className="gap-0.5 px-0.5">
                       <Typography
                         type="body-sm"
@@ -151,14 +128,15 @@ export default function BrowseScreen() {
                         {model.name}
                       </Typography>
                       <Typography type="body-xs" color="muted">
-                        {c}, {formatMinutes(model.minutes ?? 0)}
+                        {isSaved
+                          ? "In Saved"
+                          : `${c}, ${formatMinutes(model.minutes ?? 0)}`}
                       </Typography>
                     </View>
                   </PressableFeedback>
                 );
               })}
               {Array.from({ length: columns - row.length }, (_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: identical empty spacers
                 <View key={i} className="flex-1" />
               ))}
             </View>

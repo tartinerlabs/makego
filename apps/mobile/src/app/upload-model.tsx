@@ -84,18 +84,6 @@ export default function UploadModelScreen() {
         className="bg-background"
         contentContainerClassName="w-full max-w-2xl self-center p-4 gap-5"
       >
-        <View
-          accessible={false}
-          className="h-[220px] items-center justify-center rounded-3xl bg-surface-secondary"
-        >
-          <SymbolView
-            name={{ ios: "cube", android: "deployed_code" }}
-            size={56}
-            tintColor={muted}
-            accessible={false}
-          />
-        </View>
-
         <TextField isRequired>
           <Label>Name</Label>
           <Input

@@ -92,7 +92,7 @@ function MakerRow({
   /** Opens the maker's profile. Shows an info button when set. */
   onShowProfile?: () => void;
 }) {
-  const [link, accentForeground] = useThemeColor(["link", "accent-foreground"]);
+  const [link, accent, muted] = useThemeColor(["link", "accent", "muted"]);
   const name = owner.displayName ?? owner.name;
   const isLocked = reason !== undefined;
   const isOff = isLocked || isDisabled;
@@ -144,20 +144,16 @@ function MakerRow({
         </PressableFeedback>
       ) : null}
       {isLocked ? null : (
-        <View
+        <SymbolView
+          name={
+            isSelected
+              ? { ios: "checkmark.circle.fill", android: "check_circle" }
+              : { ios: "circle", android: "radio_button_unchecked" }
+          }
+          size={26}
+          tintColor={isSelected ? accent : muted}
           accessible={false}
-          className={`size-7 items-center justify-center rounded-full ${isSelected ? "bg-accent" : "border-2 border-muted"}`}
-        >
-          {isSelected ? (
-            <SymbolView
-              name={{ ios: "checkmark", android: "check" }}
-              size={14}
-              weight="bold"
-              tintColor={accentForeground}
-              accessible={false}
-            />
-          ) : null}
-        </View>
+        />
       )}
     </ListGroup.Item>
   );
@@ -201,12 +197,12 @@ export default function ChooseOwnersScreen() {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const insets = useSafeAreaInsets();
-  const [accent, muted, link, foreground, accentForeground] = useThemeColor([
+  const [accent, muted, link, foreground, success] = useThemeColor([
     "accent",
     "muted",
     "link",
     "default-foreground",
-    "accent-foreground",
+    "success",
   ]);
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
   // The cart as the API takes it: one line per model. Size and estimates go
@@ -247,7 +243,6 @@ export default function ChooseOwnersScreen() {
   const [sent, setSent] = useState<{
     names: string[];
     code?: string;
-    tiles: { image?: string; hex: string }[];
   }>();
 
   const makers = useQuery({
@@ -301,70 +296,49 @@ export default function ChooseOwnersScreen() {
         style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}
       >
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-        <View
-          accessible={false}
-          className="h-72 flex-row items-center justify-center"
-        >
-          {sent.tiles.map((tile, index) => (
-            <View
-              key={`${tile.image ?? tile.hex}-${index}`}
-              className="rounded-2xl shadow-lg"
-              style={{
-                transform: [
-                  { rotate: index === 0 ? "-8deg" : "7deg" },
-                  { translateY: index === 0 ? -8 : 8 },
-                ],
-                marginLeft: index > 0 ? -4 : 0,
-              }}
-            >
-              <ModelTile image={tile.image} hex={tile.hex} size={140} />
-            </View>
-          ))}
-          <View className="absolute bottom-6 size-14 items-center justify-center rounded-full border-4 border-background bg-accent">
-            <SymbolView
-              name={{ ios: "checkmark", android: "check" }}
-              size={24}
-              weight="bold"
-              tintColor={accentForeground}
-              accessible={false}
-            />
-          </View>
-        </View>
-
-        <View className="w-full max-w-2xl self-center flex-1 items-center gap-2 px-6 pt-4">
-          <Typography.Heading
-            type="h1"
-            align="center"
-            accessibilityRole="header"
-          >
-            Request sent
-          </Typography.Heading>
-          <Typography color="muted" align="center">
-            {joinNames(sent.names)} {sent.names.length === 1 ? "has" : "have"}{" "}
-            24 hours to accept. The first one who does prints your order.
-          </Typography>
-          {sent.code ? (
-            <Typography type="body-sm" color="muted" className="mt-1">
-              Order{" "}
-              <Typography
-                type="body-sm"
-                weight="semibold"
-                className="font-mono"
-              >
-                {sent.code}
-              </Typography>
-            </Typography>
-          ) : null}
+        <ScrollView contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center gap-4 p-4">
+          <EmptyState>
+            <EmptyState.Header>
+              <EmptyState.Media variant="icon">
+                <SymbolView
+                  name={{
+                    ios: "checkmark.circle.fill",
+                    android: "check_circle",
+                  }}
+                  size={28}
+                  tintColor={success}
+                />
+              </EmptyState.Media>
+              <EmptyState.Title accessibilityRole="header">
+                Request sent
+              </EmptyState.Title>
+              <EmptyState.Description>
+                {`${joinNames(sent.names)} ${sent.names.length === 1 ? "has" : "have"} 24 hours to accept. The first one who does prints your order.`}
+              </EmptyState.Description>
+              {sent.code ? (
+                <Typography type="body-sm" color="muted">
+                  Order{" "}
+                  <Typography
+                    type="body-sm"
+                    weight="semibold"
+                    className="font-mono"
+                  >
+                    {sent.code}
+                  </Typography>
+                </Typography>
+              ) : null}
+            </EmptyState.Header>
+          </EmptyState>
 
           {canAsk || isDenied ? (
-            <Card accessibilityLabel="Notifications" className="mt-5 w-full">
+            <Card accessibilityLabel="Notifications">
               <Card.Body className="flex-row items-start gap-3">
-                <View
+                <SymbolView
+                  name={{ ios: "bell", android: "notifications" }}
+                  size={20}
+                  tintColor={foreground}
                   accessible={false}
-                  className="size-10 items-center justify-center rounded-xl bg-default"
-                >
-                  <SymbolView name="bell" size={20} tintColor={foreground} />
-                </View>
+                />
                 <View className="flex-1 gap-0.5">
                   <Typography weight="semibold">
                     Know when a maker accepts
@@ -405,7 +379,7 @@ export default function ChooseOwnersScreen() {
               </Card.Body>
             </Card>
           ) : null}
-        </View>
+        </ScrollView>
 
         <View className="w-full max-w-2xl self-center gap-1 px-4 pt-3">
           <Host
@@ -604,15 +578,14 @@ export default function ChooseOwnersScreen() {
         const owner = eligibleOwners.find((o) => o.id === id);
         return owner ? [owner.displayName ?? firstName(owner.name)] : [];
       });
-      const tiles = items.slice(0, 2).map(({ image, hex }) => ({ image, hex }));
       try {
         if (order) {
           await resend(order.id, chosen);
-          setSent({ names, code: order.code, tiles });
+          setSent({ names, code: order.code });
           return;
         }
         const code = await send(requestLines, chosen);
-        setSent({ names, code, tiles });
+        setSent({ names, code });
         clear();
       } catch {
         toast.show({ label: "Couldn’t send your request. Try again." });
@@ -790,16 +763,11 @@ export default function ChooseOwnersScreen() {
           <Card accessibilityLabel="Order summary">
             <Card.Body className="gap-3">
               <View className="flex-row items-center gap-3">
-                <View className="flex-row">
-                  {items.slice(0, 3).map((item, index) => (
-                    <View
-                      key={item.key}
-                      className={index > 0 ? "-ml-4" : undefined}
-                    >
-                      <ModelTile image={item.image} hex={item.hex} size={40} />
-                    </View>
-                  ))}
-                </View>
+                <ModelTile
+                  image={items[0]?.image}
+                  hex={items[0]?.hex ?? colours[0].hex}
+                  size={40}
+                />
                 <View className="flex-1">
                   <Typography weight="medium">
                     {items.length} models · {pieces} pieces

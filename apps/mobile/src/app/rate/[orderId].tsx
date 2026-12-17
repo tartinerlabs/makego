@@ -10,10 +10,8 @@ import { ratingTags } from "@mobile/data/mock";
 import { useOrders } from "@mobile/data/store";
 import type { RatingTag } from "@mobile/data/types";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import {
   Label,
-  PressableFeedback,
   TagGroup,
   TextArea,
   TextField,
@@ -21,11 +19,11 @@ import {
   useThemeColor,
   useToast,
 } from "heroui-native";
+import { Rating } from "heroui-native-pro";
 import { useState, useTransition } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const STARS = [1, 2, 3, 4, 5];
 const COMMENT_MAX = 500;
 
 const large = Platform.OS === "ios" ? [controlSize("large")] : [];
@@ -37,7 +35,7 @@ export default function RateScreen() {
   const { orders, rate } = useOrders();
   const insets = useSafeAreaInsets();
   const { toast } = useToast();
-  const [accent, muted, link] = useThemeColor(["accent", "muted", "link"]);
+  const [accent, link] = useThemeColor(["accent", "link"]);
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<Set<RatingTag>>(new Set());
   const [comment, setComment] = useState("");
@@ -138,38 +136,15 @@ export default function RateScreen() {
       </View>
 
       <View className="gap-4 px-2">
-        <Typography.Heading type="h2" accessibilityRole="header">
+        <Typography.Heading type="h3" accessibilityRole="header">
           How did it go?
         </Typography.Heading>
-        <View
-          className="flex-row justify-between"
-          accessibilityRole="radiogroup"
+        <Rating
+          value={stars}
+          onValueChange={setStars}
+          size="lg"
           accessibilityLabel="Stars"
-        >
-          {STARS.map((value) => {
-            const filled = value <= stars;
-            return (
-              <PressableFeedback
-                key={value}
-                accessibilityRole="radio"
-                accessibilityLabel={`${value} ${value === 1 ? "star" : "stars"}`}
-                accessibilityState={{ checked: value === stars }}
-                className="size-[52px] items-center justify-center"
-                onPress={() => setStars(value)}
-              >
-                <SymbolView
-                  name={
-                    filled
-                      ? { ios: "star.fill", android: "star" }
-                      : { ios: "star", android: "star_border" }
-                  }
-                  size={40}
-                  tintColor={filled ? accent : muted}
-                />
-              </PressableFeedback>
-            );
-          })}
-        </View>
+        />
       </View>
 
       <TagGroup

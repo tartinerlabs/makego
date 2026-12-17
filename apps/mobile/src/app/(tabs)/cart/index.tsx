@@ -185,26 +185,25 @@ export default function CartScreen() {
           </Card.Body>
         </Card>
 
-        <View
+        <Card
           accessible
           accessibilityLabel="Price comes from the maker. They quote one total when they accept, plus a S$ 1.30 service fee. You pay only if you agree, before they start printing."
-          className="flex-row gap-3 rounded-2xl bg-surface-secondary p-4"
         >
-          <SymbolView
-            name={{ ios: "doc.plaintext", android: "receipt_long" }}
-            size={20}
-            tintColor={foreground}
-          />
-          <View className="flex-1 gap-0.5">
-            <Typography weight="semibold">
-              Price comes from the maker
-            </Typography>
-            <Typography type="body-sm" color="muted">
-              They quote one total when they accept, plus a S$ 1.30 service fee.
-              You pay only if you agree, before they start printing.
-            </Typography>
-          </View>
-        </View>
+          <Card.Body className="flex-row gap-3">
+            <SymbolView
+              name={{ ios: "doc.plaintext", android: "receipt_long" }}
+              size={20}
+              tintColor={foreground}
+            />
+            <View className="flex-1 gap-0.5">
+              <Card.Title>Price comes from the maker</Card.Title>
+              <Card.Description>
+                They quote one total when they accept, plus a S$ 1.30 service
+                fee. You pay only if you agree, before they start printing.
+              </Card.Description>
+            </View>
+          </Card.Body>
+        </Card>
       </ScrollView>
 
       <View

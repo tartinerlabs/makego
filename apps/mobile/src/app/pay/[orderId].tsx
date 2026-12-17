@@ -4,6 +4,8 @@ import { useOrders } from "@mobile/data/store";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
+  CloseButton,
+  ListGroup,
   PressableFeedback,
   Typography,
   useThemeColor,
@@ -31,10 +33,9 @@ export default function PayScreen() {
   const insets = useSafeAreaInsets();
   const { toast } = useToast();
   // The wallet button is black on light and white on dark, as Apple and Google ask.
-  const [accent, walletText, foreground, muted] = useThemeColor([
+  const [accent, walletText, muted] = useThemeColor([
     "accent",
     "background",
-    "foreground",
     "muted",
   ]);
   const [paying, setPaying] = useState<Method>();
@@ -95,33 +96,24 @@ export default function PayScreen() {
         <Typography.Heading type="h3" accessibilityRole="header">
           Pay {ownerFirstName}
         </Typography.Heading>
-        <PressableFeedback
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={() => router.back()}
-          className="size-11 items-center justify-center rounded-full bg-default"
-        >
-          <SymbolView
-            name={{ ios: "xmark", android: "close" }}
-            size={16}
-            tintColor={foreground}
-          />
-        </PressableFeedback>
+        <CloseButton accessibilityLabel="Close" onPress={() => router.back()} />
       </View>
 
-      <View className="flex-row items-baseline justify-between gap-3 border-y border-border py-3.5">
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Typography weight="semibold" className="font-mono">
-            {order.code}
-          </Typography>
-          <Typography type="body-sm" color="muted">
-            {detail}
-          </Typography>
-        </View>
-        <Typography type="h3" weight="bold" className="tabular-nums">
-          {order.total}
-        </Typography>
-      </View>
+      <ListGroup accessibilityLabel="Order total">
+        <ListGroup.Item disabled>
+          <ListGroup.ItemContent>
+            <ListGroup.ItemTitle className="font-mono">
+              {order.code}
+            </ListGroup.ItemTitle>
+            <ListGroup.ItemDescription>{detail}</ListGroup.ItemDescription>
+          </ListGroup.ItemContent>
+          <ListGroup.ItemSuffix>
+            <Typography type="h4" weight="bold" className="tabular-nums">
+              {order.total}
+            </Typography>
+          </ListGroup.ItemSuffix>
+        </ListGroup.Item>
+      </ListGroup>
 
       <View className="gap-3">
         <PressableFeedback

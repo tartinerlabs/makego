@@ -21,6 +21,7 @@ import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
+  Card,
   Chip,
   Separator,
   Typography,
@@ -275,18 +276,20 @@ export default function OrderChatScreen() {
             {` · ${status}`}
           </Typography.Paragraph>
           {chat.state === "ending" ? (
-            <View className="flex-row items-center gap-3 rounded-2xl bg-surface-secondary p-3">
-              <Typography.Paragraph type="body-sm" className="flex-1">
-                Order complete. This chat and its photos are deleted on{" "}
-                <Typography type="body-sm" weight="medium">
-                  {chat.deletesOn}
-                </Typography>
-                .
-              </Typography.Paragraph>
-              <Chip size="sm" variant="soft" color="warning">
-                <Chip.Label>{chat.daysLeft} days left</Chip.Label>
-              </Chip>
-            </View>
+            <Card>
+              <Card.Body className="flex-row items-center gap-3">
+                <Typography.Paragraph type="body-sm" className="flex-1">
+                  Order complete. This chat and its photos are deleted on{" "}
+                  <Typography type="body-sm" weight="medium">
+                    {chat.deletesOn}
+                  </Typography>
+                  .
+                </Typography.Paragraph>
+                <Chip size="sm" variant="soft" color="warning">
+                  <Chip.Label>{chat.daysLeft} days left</Chip.Label>
+                </Chip>
+              </Card.Body>
+            </Card>
           ) : (
             <Typography.Paragraph
               type="body-xs"
@@ -428,37 +431,28 @@ export default function OrderChatScreen() {
             </View>
           ) : null}
           <View className="w-full max-w-2xl self-center flex-row items-center gap-2">
-            {/* A round grey photo button on iOS, as on the board. */}
-            <View
-              className={
-                Platform.OS === "ios"
-                  ? "size-11 items-center justify-center rounded-full bg-default"
-                  : undefined
-              }
-            >
-              <Host matchContents seedColor={accent}>
-                {Platform.OS === "ios" ? (
-                  <Button
-                    variant="text"
-                    onPress={addPhoto}
-                    modifiers={[
-                      controlSize("large"),
-                      accessibilityLabel(
-                        photoKey ? "Change photo" : "Add a photo",
-                      ),
-                    ]}
-                  >
-                    <Icon name="photo" />
-                  </Button>
-                ) : (
-                  <Button
-                    variant="text"
-                    label={photoKey ? "Change photo" : "Add a photo"}
-                    onPress={addPhoto}
-                  />
-                )}
-              </Host>
-            </View>
+            <Host matchContents seedColor={accent}>
+              {Platform.OS === "ios" ? (
+                <Button
+                  variant="text"
+                  onPress={addPhoto}
+                  modifiers={[
+                    controlSize("large"),
+                    accessibilityLabel(
+                      photoKey ? "Change photo" : "Add a photo",
+                    ),
+                  ]}
+                >
+                  <Icon name="photo" />
+                </Button>
+              ) : (
+                <Button
+                  variant="text"
+                  label={photoKey ? "Change photo" : "Add a photo"}
+                  onPress={addPhoto}
+                />
+              )}
+            </Host>
             <Host
               matchContents={{ vertical: true }}
               seedColor={accent}

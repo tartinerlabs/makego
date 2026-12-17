@@ -22,7 +22,12 @@ import { useCart, useSaved } from "@mobile/data/store";
 import type { Material } from "@mobile/data/types";
 import { authClient } from "@mobile/lib/auth-client";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { RadioGroup, Typography, useThemeColor } from "heroui-native";
+import {
+  ListGroup,
+  RadioGroup,
+  Typography,
+  useThemeColor,
+} from "heroui-native";
 import { NumberStepper } from "heroui-native-pro";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
@@ -141,18 +146,13 @@ export default function AddToCartScreen() {
               {model.size ? `${model.source} · ${model.size}` : model.source}
             </Typography.Paragraph>
             {model.fit ? (
-              <View className="flex-row items-start gap-1.5">
-                <View
-                  className={`mt-1.5 size-2 rounded-full ${model.fit.ok ? "bg-success" : "bg-warning"}`}
-                />
-                <Typography.Paragraph
-                  type="body-sm"
-                  color={model.fit.ok ? "muted" : undefined}
-                  className={model.fit.ok ? "flex-1" : "flex-1 text-warning"}
-                >
-                  {model.fit.message}
-                </Typography.Paragraph>
-              </View>
+              <Typography.Paragraph
+                type="body-sm"
+                color={model.fit.ok ? "muted" : undefined}
+                className={model.fit.ok ? undefined : "text-warning"}
+              >
+                {model.fit.message}
+              </Typography.Paragraph>
             ) : null}
             {model.url ? (
               <View className="items-start">
@@ -178,12 +178,7 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className="uppercase tracking-wide"
-          >
+          <Typography type="body-sm" color="muted">
             Material
           </Typography>
           {Platform.OS === "ios" ? (
@@ -225,12 +220,7 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-3">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className="uppercase tracking-wide"
-          >
+          <Typography type="body-sm" color="muted">
             Colour · {colour.name}
           </Typography>
           <RadioGroup
@@ -246,7 +236,7 @@ export default function AddToCartScreen() {
               >
                 {({ isSelected }) => (
                   <View
-                    className={`size-12 items-center justify-center rounded-full bg-surface ${isSelected ? "border-[2.5px] border-accent" : "border border-border"}`}
+                    className={`size-12 items-center justify-center rounded-full bg-surface ${isSelected ? "border-2 border-accent" : "border border-border"}`}
                   >
                     <View
                       className="size-9 rounded-full border border-border"
@@ -265,26 +255,30 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <View className="flex-row items-center justify-between rounded-2xl bg-surface px-4 py-3">
-            <Typography weight="medium">Quantity</Typography>
-            <NumberStepper
-              value={qty}
-              onValueChange={setQty}
-              minValue={1}
-              maxValue={20}
-            >
-              {/* 38pt buttons; hitSlop brings the touch target to 44pt. */}
-              <NumberStepper.DecrementButton
-                accessibilityLabel="One fewer"
-                hitSlop={3}
-              />
-              <NumberStepper.Value />
-              <NumberStepper.IncrementButton
-                accessibilityLabel="One more"
-                hitSlop={3}
-              />
-            </NumberStepper>
-          </View>
+          <ListGroup>
+            <ListGroup.Item disabled>
+              <ListGroup.ItemContent>
+                <ListGroup.ItemTitle>Quantity</ListGroup.ItemTitle>
+              </ListGroup.ItemContent>
+              <NumberStepper
+                value={qty}
+                onValueChange={setQty}
+                minValue={1}
+                maxValue={20}
+              >
+                {/* 38pt buttons; hitSlop brings the touch target to 44pt. */}
+                <NumberStepper.DecrementButton
+                  accessibilityLabel="One fewer"
+                  hitSlop={3}
+                />
+                <NumberStepper.Value />
+                <NumberStepper.IncrementButton
+                  accessibilityLabel="One more"
+                  hitSlop={3}
+                />
+              </NumberStepper>
+            </ListGroup.Item>
+          </ListGroup>
           {(model.parts ?? 0) > 1 && (
             <Typography.Paragraph type="body-sm" color="muted">
               Each set is all {model.parts} parts.
@@ -293,12 +287,7 @@ export default function AddToCartScreen() {
         </View>
 
         <View className="gap-2">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className="uppercase tracking-wide"
-          >
+          <Typography type="body-sm" color="muted">
             Note for the maker (optional)
           </Typography>
           <Host

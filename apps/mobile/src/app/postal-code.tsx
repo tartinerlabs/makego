@@ -10,8 +10,14 @@ import { useTRPC } from "@mobile/lib/trpc";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Card, Chip, Typography, useThemeColor } from "heroui-native";
-import { useState } from "react";
+import {
+  Chip,
+  ListGroup,
+  Separator,
+  Typography,
+  useThemeColor,
+} from "heroui-native";
+import { Fragment, useState } from "react";
 import { ActivityIndicator, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -138,7 +144,7 @@ function PostalCodeForm({
         contentContainerClassName="p-4 gap-5"
       >
         <View className="gap-2">
-          <Typography.Heading type="h2" accessibilityRole="header">
+          <Typography.Heading type="h3" accessibilityRole="header">
             Where will you collect?
           </Typography.Heading>
           <Typography.Paragraph color="muted">
@@ -148,12 +154,7 @@ function PostalCodeForm({
         </View>
 
         <View className="gap-2">
-          <Typography
-            type="body-xs"
-            weight="semibold"
-            color="muted"
-            className="uppercase tracking-wider"
-          >
+          <Typography type="body-sm" color="muted">
             Postal code
           </Typography>
           <View className="flex-row items-center gap-2">
@@ -183,9 +184,8 @@ function PostalCodeForm({
                 style={{ width: "100%" }}
                 textStyle={{
                   color: fieldForeground,
-                  fontSize: 28,
+                  fontSize: 22,
                   fontWeight: "600",
-                  letterSpacing: 2,
                 }}
                 modifiers={
                   Platform.OS === "ios"
@@ -226,28 +226,36 @@ function PostalCodeForm({
           ) : null}
         </View>
 
-        <Card accessibilityLabel="Who sees what">
-          <Card.Body className="gap-3">
-            <Typography weight="semibold">Who sees what</Typography>
-            {rows.map((row) => (
-              <View key={row.key} className="flex-row items-center gap-3">
-                <View
-                  accessible={false}
-                  className="size-8 items-center justify-center rounded-lg bg-default"
-                >
-                  <SymbolView
-                    name={row.symbol}
-                    size={16}
-                    tintColor={foreground}
-                  />
-                </View>
-                <Typography type="body-sm" className="flex-1">
-                  {row.text}
-                </Typography>
-              </View>
+        <View className="gap-2">
+          <Typography
+            type="body-sm"
+            color="muted"
+            accessibilityRole="header"
+            className="px-4"
+          >
+            Who sees what
+          </Typography>
+          <ListGroup>
+            {rows.map((row, index) => (
+              <Fragment key={row.key}>
+                {index > 0 ? <Separator className="mx-4" /> : null}
+                <ListGroup.Item disabled>
+                  <ListGroup.ItemPrefix>
+                    <SymbolView
+                      name={row.symbol}
+                      size={18}
+                      tintColor={foreground}
+                      accessible={false}
+                    />
+                  </ListGroup.ItemPrefix>
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemTitle>{row.text}</ListGroup.ItemTitle>
+                  </ListGroup.ItemContent>
+                </ListGroup.Item>
+              </Fragment>
             ))}
-          </Card.Body>
-        </Card>
+          </ListGroup>
+        </View>
 
         <Typography type="body-sm" color="muted">
           Saved to your profile. Change it any time in Account.

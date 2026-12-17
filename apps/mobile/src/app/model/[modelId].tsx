@@ -11,7 +11,14 @@ import { useCart, useSaved } from "@mobile/data/store";
 import * as ImagePicker from "expo-image-picker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Typography, useThemeColor, useToast } from "heroui-native";
+import {
+  ListGroup,
+  Separator,
+  Typography,
+  useThemeColor,
+  useToast,
+} from "heroui-native";
+import { Fragment } from "react";
 import { Alert, Linking, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -22,15 +29,6 @@ const tapTarget =
   Platform.OS === "ios"
     ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
     : [];
-
-/** "makerworld.com" from a model link, for the link-only placeholder. */
-function hostOf(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
 
 export default function ModelDetailScreen() {
   const { modelId } = useLocalSearchParams<{ modelId: string }>();
@@ -180,55 +178,38 @@ export default function ModelDetailScreen() {
         className="bg-background"
         contentContainerClassName="w-full max-w-2xl self-center p-4 gap-5"
       >
-        {isLinkOnly && !model.image && model.url ? (
-          <View className="aspect-square w-full items-center justify-center gap-3.5 rounded-3xl bg-surface-secondary">
-            <View
-              accessible={false}
-              className="size-[88px] items-center justify-center rounded-3xl border border-border bg-surface"
-            >
-              <SymbolView
-                name={{ ios: "link", android: "link" }}
-                size={32}
-                tintColor={muted}
-                accessible={false}
-              />
-            </View>
-            <Typography type="body-sm" color="muted">
-              {hostOf(model.url)}
-            </Typography>
-            {isSaved ? (
-              <Host matchContents seedColor={link}>
-                <Button
-                  variant="outlined"
-                  onPress={() =>
-                    addPhoto().catch(() =>
-                      toast.show({
-                        label: "Couldn’t add the photo. Try again.",
-                      }),
-                    )
-                  }
-                >
-                  <Row spacing={6} alignment="center">
-                    <Icon name="camera" size={15} />
-                    <Text>Add a photo</Text>
-                  </Row>
-                </Button>
-              </Host>
-            ) : null}
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+        >
+          <ModelTile
+            image={model.image}
+            hex={model.hex}
+            size="fill"
+            kind={model.url ? "link" : "file"}
+          />
+        </View>
+        {isLinkOnly && !model.image && model.url && isSaved ? (
+          <View className="items-start">
+            <Host matchContents seedColor={link}>
+              <Button
+                variant="outlined"
+                onPress={() =>
+                  addPhoto().catch(() =>
+                    toast.show({
+                      label: "Couldn’t add the photo. Try again.",
+                    }),
+                  )
+                }
+              >
+                <Row spacing={6} alignment="center">
+                  <Icon name="camera" size={15} />
+                  <Text>Add a photo</Text>
+                </Row>
+              </Button>
+            </Host>
           </View>
-        ) : (
-          <View
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-          >
-            <ModelTile
-              image={model.image}
-              hex={model.hex}
-              size="fill"
-              kind={model.url ? "link" : "file"}
-            />
-          </View>
-        )}
+        ) : null}
 
         <View className="items-start gap-1">
           <Typography.Heading type="h3" accessibilityRole="header">
@@ -263,55 +244,61 @@ export default function ModelDetailScreen() {
             and checks it fits before accepting.
           </Typography.Paragraph>
         ) : facts.length > 0 || model.fit ? (
-          <View className="rounded-2xl border border-border bg-surface px-4">
+          <ListGroup>
             {facts.map((fact, i) => (
-              <View
-                key={fact.label}
-                className={`min-h-13 flex-row items-center gap-3 py-3 ${model.fit || i < facts.length - 1 ? "border-b border-border" : ""}`}
-              >
-                <SymbolView
-                  name={fact.icon}
-                  size={18}
-                  tintColor={muted}
-                  accessible={false}
-                />
-                <Typography className="flex-1">{fact.label}</Typography>
-                <Typography
-                  color="muted"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {fact.value}
-                </Typography>
-              </View>
+              <Fragment key={fact.label}>
+                {i > 0 ? <Separator className="mx-4" /> : null}
+                <ListGroup.Item disabled>
+                  <ListGroup.ItemPrefix>
+                    <SymbolView
+                      name={fact.icon}
+                      size={18}
+                      tintColor={muted}
+                      accessible={false}
+                    />
+                  </ListGroup.ItemPrefix>
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemTitle>{fact.label}</ListGroup.ItemTitle>
+                  </ListGroup.ItemContent>
+                  <ListGroup.ItemSuffix>
+                    <Typography color="muted" className="tabular-nums">
+                      {fact.value}
+                    </Typography>
+                  </ListGroup.ItemSuffix>
+                </ListGroup.Item>
+              </Fragment>
             ))}
             {model.fit ? (
-              <View className="min-h-13 flex-row items-center gap-3 py-3">
-                <SymbolView
-                  name={
-                    model.fit.ok
-                      ? {
-                          ios: "checkmark.circle.fill",
-                          android: "check_circle",
-                        }
-                      : {
-                          ios: "exclamationmark.triangle.fill",
-                          android: "warning",
-                        }
-                  }
-                  size={18}
-                  tintColor={model.fit.ok ? success : warning}
-                  accessible={false}
-                />
-                <Typography
-                  className={
-                    model.fit.ok ? "flex-1 text-success" : "flex-1 text-warning"
-                  }
-                >
-                  {model.fit.message}
-                </Typography>
-              </View>
+              <>
+                {facts.length > 0 ? <Separator className="mx-4" /> : null}
+                <ListGroup.Item disabled>
+                  <ListGroup.ItemPrefix>
+                    <SymbolView
+                      name={
+                        model.fit.ok
+                          ? {
+                              ios: "checkmark.circle.fill",
+                              android: "check_circle",
+                            }
+                          : {
+                              ios: "exclamationmark.triangle.fill",
+                              android: "warning",
+                            }
+                      }
+                      size={18}
+                      tintColor={model.fit.ok ? success : warning}
+                      accessible={false}
+                    />
+                  </ListGroup.ItemPrefix>
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemTitle>
+                      {model.fit.message}
+                    </ListGroup.ItemTitle>
+                  </ListGroup.ItemContent>
+                </ListGroup.Item>
+              </>
             ) : null}
-          </View>
+          </ListGroup>
         ) : null}
       </ScrollView>
 

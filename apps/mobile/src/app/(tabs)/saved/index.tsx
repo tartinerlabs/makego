@@ -1,9 +1,9 @@
+import { Button, Column, Host, Text } from "@expo/ui";
 import { AccountToolbar } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
-import { ShareSteps } from "@mobile/components/share-steps";
-import { models } from "@mobile/data/mock";
 import { useCart, useSaved } from "@mobile/data/store";
 import type { SavedModel } from "@mobile/data/types";
+import brand from "@repo/brand";
 import * as DocumentPicker from "expo-document-picker";
 import { Link, router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -13,7 +13,7 @@ import {
   useThemeColor,
   useToast,
 } from "heroui-native";
-import { useState } from "react";
+import { EmptyState } from "heroui-native-pro";
 import {
   Alert,
   Linking,
@@ -31,10 +31,9 @@ export default function SavedScreen() {
   const inCart = new Set(lines.map((line) => line.modelId));
 
   // Two photos per row on phones, more on wider windows (iPad, which can also
-  // be resized). A single model fills the width as the hero.
+  // be resized).
   const { width } = useWindowDimensions();
   const columns = width >= 1024 ? 4 : width >= 700 ? 3 : 2;
-  const isHero = savedModels.length === 1;
   const rows: (typeof savedModels)[] = [];
   for (let i = 0; i < savedModels.length; i += columns) {
     rows.push(savedModels.slice(i, i + columns));
@@ -93,12 +92,12 @@ export default function SavedScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="bg-background"
-        contentContainerClassName={`w-full self-center p-4 gap-4 ${savedModels.length > 1 ? "max-w-5xl" : "max-w-2xl"}`}
+        contentContainerClassName="w-full max-w-5xl self-center p-4 gap-4"
       >
         {!isLoaded ? null : savedModels.length === 0 ? (
           <SavedEmpty />
         ) : (
-          <View className="gap-5">
+          <View className="gap-4">
             {rows.map((row) => (
               <View key={row[0].id} className="flex-row gap-3">
                 {row.map((model) => {
@@ -169,12 +168,9 @@ export default function SavedScreen() {
                   );
                 })}
                 {/* Keep a short last row's photos the same size. */}
-                {isHero
-                  ? null
-                  : Array.from({ length: columns - row.length }, (_, i) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: identical empty spacers
-                      <View key={i} className="flex-1" />
-                    ))}
+                {Array.from({ length: columns - row.length }, (_, i) => (
+                  <View key={i} className="flex-1" />
+                ))}
               </View>
             ))}
           </View>
@@ -198,16 +194,10 @@ export default function SavedScreen() {
 /** Model files a maker can slice. */
 const MODEL_FILE = /\.(stl|3mf|obj)$/i;
 
-/** Nothing saved yet: show what Saved is for and how to fill it. */
+/** Nothing saved yet: say what Saved is for and how to fill it. */
 function SavedEmpty() {
-  const [link, muted, foreground] = useThemeColor([
-    "link",
-    "muted",
-    "foreground",
-  ]);
+  const [accent, link, muted] = useThemeColor(["accent", "link", "muted"]);
   const { toast } = useToast();
-  const [first, second] = models;
-  const [showSites, setShowSites] = useState(false);
 
   const pickFile = async () => {
     const result = await DocumentPicker.getDocumentAsync({
@@ -227,132 +217,47 @@ function SavedEmpty() {
   };
 
   return (
-    <View className="gap-4">
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        className="h-40 flex-row items-center justify-center"
-      >
-        <View
-          style={{
-            transform: [{ rotate: "-9deg" }],
-            marginTop: 24,
-            opacity: 0.55,
-          }}
-        >
-          <ModelTile image={first.image} hex={first.hex} size={100} />
-        </View>
-        <View
-          style={{
-            transform: [{ rotate: "3deg" }],
-            marginLeft: -6,
-            zIndex: 1,
-          }}
-        >
-          <ModelTile image={second.image} hex={second.hex} size={128} />
-        </View>
-        <View
-          className="size-[100px] items-center justify-center rounded-2xl border-2 border-dashed border-border bg-surface-secondary"
-          style={{ transform: [{ rotate: "8deg" }], marginLeft: -4 }}
-        >
+    <EmptyState>
+      <EmptyState.Header>
+        <EmptyState.Media variant="icon">
           <SymbolView
             name={{ ios: "square.and.arrow.up", android: "share" }}
             size={26}
             tintColor={muted}
           />
-        </View>
-      </View>
-
-      <View className="gap-1">
-        <Typography.Heading type="h2" accessibilityRole="header">
+        </EmptyState.Media>
+        <EmptyState.Title accessibilityRole="header">
           Share a model to get it printed
-        </Typography.Heading>
-        <Typography.Paragraph type="body-sm" color="muted">
-          It lands here. You don&apos;t need an account to save models.
-        </Typography.Paragraph>
-      </View>
-
-      <ShareSteps />
-
-      <View className="items-start">
-        <PressableFeedback
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showSites }}
-          onPress={() => setShowSites((shown) => !shown)}
-          className="min-h-11 flex-row items-center gap-1.5"
-        >
-          <Typography type="body-sm" weight="medium" className="text-link">
-            Which sites work?
-          </Typography>
-          <SymbolView
-            name={
-              showSites
-                ? { ios: "chevron.up", android: "expand_less" }
-                : { ios: "chevron.down", android: "expand_more" }
-            }
-            size={12}
-            weight="semibold"
-            tintColor={link}
-            accessible={false}
-          />
-        </PressableFeedback>
-        {showSites ? (
-          <Typography.Paragraph type="body-sm" color="muted">
-            Printables, MakerWorld and Thingiverse. For other sites, download
-            the file and use Upload a file.
-          </Typography.Paragraph>
-        ) : null}
-      </View>
-
-      <View className="gap-1">
-        <View className="flex-row gap-2.5">
-          <PressableFeedback
-            accessibilityRole="button"
-            onPress={() => router.push("/paste-link")}
-            className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full border border-border bg-surface"
-          >
-            <SymbolView
-              name={{ ios: "link", android: "link" }}
-              size={16}
-              tintColor={foreground}
-              accessible={false}
+        </EmptyState.Title>
+        <EmptyState.Description>
+          {`Open a model on Printables, MakerWorld or Thingiverse, tap Share and choose ${brand.name}. It lands here. You don't need an account to save models.`}
+        </EmptyState.Description>
+      </EmptyState.Header>
+      <EmptyState.Content className="gap-1">
+        <Host matchContents seedColor={accent}>
+          <Column spacing={8}>
+            <Button
+              variant="outlined"
+              label="Paste a link"
+              onPress={() => router.push("/paste-link")}
             />
-            <Typography type="body-sm" weight="semibold">
-              Paste a link
-            </Typography>
-          </PressableFeedback>
-          <PressableFeedback
-            accessibilityRole="button"
-            accessibilityHint="STL, 3MF or OBJ"
-            onPress={() =>
-              pickFile().catch(() =>
-                toast.show({ label: "Couldn’t open Files. Try again." }),
-              )
-            }
-            className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full border border-border bg-surface"
-          >
-            <SymbolView
-              name={{ ios: "doc.badge.plus", android: "upload_file" }}
-              size={16}
-              tintColor={foreground}
-              accessible={false}
+            <Button
+              variant="outlined"
+              label="Upload a file (STL, 3MF or OBJ)"
+              onPress={() =>
+                pickFile().catch(() =>
+                  toast.show({ label: "Couldn’t open Files. Try again." }),
+                )
+              }
             />
-            <Typography type="body-sm" weight="semibold">
-              Upload a file
-            </Typography>
-          </PressableFeedback>
-        </View>
-        <View className="flex-row" accessible={false}>
-          <View className="flex-1" />
-          <Typography
-            type="body-xs"
-            color="muted"
-            className="flex-1 text-center"
-          >
-            STL, 3MF or OBJ
-          </Typography>
-        </View>
-      </View>
-    </View>
+          </Column>
+        </Host>
+        <Host matchContents seedColor={link}>
+          <Button variant="text" onPress={() => router.push("/how-to-share")}>
+            <Text textStyle={{ color: link }}>How to share a model</Text>
+          </Button>
+        </Host>
+      </EmptyState.Content>
+    </EmptyState>
   );
 }

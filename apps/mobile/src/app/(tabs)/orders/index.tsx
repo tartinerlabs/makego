@@ -1,4 +1,4 @@
-import { Button, Host } from "@expo/ui";
+import { Button, Host, Text } from "@expo/ui";
 import { controlSize } from "@expo/ui/swift-ui/modifiers";
 import { AccountToolbar } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
@@ -8,17 +8,9 @@ import { useOrders } from "@mobile/data/store";
 import type { Order } from "@mobile/data/types";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useQuery } from "@tanstack/react-query";
-import { Image } from "expo-image";
 import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import {
-  Card,
-  ListGroup,
-  PressableFeedback,
-  Separator,
-  Typography,
-  useThemeColor,
-} from "heroui-native";
+import { ListGroup, Separator, Typography, useThemeColor } from "heroui-native";
 import { Badge, EmptyState } from "heroui-native-pro";
 import { Fragment } from "react";
 import { ActivityIndicator, Platform, ScrollView, View } from "react-native";
@@ -68,57 +60,6 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-/** Large card with the model photo, for orders that need the customer. */
-function NeedsYouCard({ order }: { order: Order }) {
-  const router = useRouter();
-  const lead = leadLine(order);
-
-  return (
-    <PressableFeedback
-      accessibilityRole="button"
-      accessibilityLabel={rowLabel(order)}
-      onPress={() =>
-        router.push({
-          pathname: "/orders/[orderId]",
-          params: { orderId: order.id },
-        })
-      }
-    >
-      <Card className="gap-3">
-        <View className="overflow-hidden rounded-2xl border border-border">
-          {lead.image ? (
-            <Image
-              source={lead.image}
-              accessible={false}
-              contentFit="cover"
-              transition={150}
-              style={{ width: "100%", height: 150 }}
-            />
-          ) : (
-            <View className="h-[150px] bg-default" />
-          )}
-        </View>
-        <View className="flex-row items-center gap-3">
-          <View className="min-w-0 flex-1 items-start gap-1">
-            <StatusChip
-              status={order.status}
-              awaitingPayment={order.awaitingPayment}
-            />
-            <Typography weight="semibold">{order.title}</Typography>
-            <Typography.Paragraph type="body-sm" color="muted">
-              {order.summary}
-            </Typography.Paragraph>
-            <Typography type="body-xs" color="muted" className="font-mono">
-              {order.code}
-            </Typography>
-          </View>
-          {order.unread ? <UnreadBadge count={order.unread} /> : null}
-        </View>
-      </Card>
-    </PressableFeedback>
-  );
-}
-
 /** The bell in the header, marked while there are unread notifications. */
 function NotificationsButton() {
   const trpc = useTRPC();
@@ -140,6 +81,7 @@ function NotificationsButton() {
 /** Grouped list of compact rows with a photo, title, status and summary. */
 function OrderList({ orders, label }: { orders: Order[]; label: string }) {
   const router = useRouter();
+  const link = useThemeColor("link");
 
   return (
     <ListGroup accessibilityLabel={label}>
@@ -181,22 +123,27 @@ function OrderList({ orders, label }: { orders: Order[]; label: string }) {
               {order.unread ? (
                 <UnreadBadge count={order.unread} />
               ) : order.status === "collected" && !order.rating ? (
-                <PressableFeedback
+                <Host
+                  matchContents
+                  seedColor={link}
+                  accessible
                   accessibilityRole="button"
                   accessibilityLabel={`Rate ${order.owner?.name ?? "your maker"}`}
-                  hitSlop={8}
-                  className="min-h-11 justify-center pl-2"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/rate/[orderId]",
-                      params: { orderId: order.id },
-                    })
-                  }
                 >
-                  <Typography weight="semibold" className="text-link">
-                    Rate
-                  </Typography>
-                </PressableFeedback>
+                  <Button
+                    variant="text"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/rate/[orderId]",
+                        params: { orderId: order.id },
+                      })
+                    }
+                  >
+                    <Text textStyle={{ color: link, fontWeight: "600" }}>
+                      Rate
+                    </Text>
+                  </Button>
+                </Host>
               ) : (
                 <ListGroup.ItemSuffix />
               )}
@@ -314,51 +261,34 @@ export default function OrdersScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       className="bg-background"
-      contentContainerClassName="w-full max-w-2xl self-center p-4 gap-3"
+      contentContainerClassName="w-full max-w-2xl self-center p-4 gap-5"
     >
       <AccountToolbar>
         <NotificationsButton />
       </AccountToolbar>
-      {needsYou.length > 0 ? (
-        <>
-          <Typography.Heading
-            type="h4"
-            accessibilityRole="header"
-            className="mx-1 mt-2"
-          >
-            Needs you
-          </Typography.Heading>
-          {needsYou.map((order) => (
-            <NeedsYouCard key={order.id} order={order} />
-          ))}
-        </>
-      ) : null}
-
-      {inProgress.length > 0 ? (
-        <>
-          <Typography.Heading
-            type="h4"
-            accessibilityRole="header"
-            className="mx-1 mt-3"
-          >
-            In progress
-          </Typography.Heading>
-          <OrderList orders={inProgress} label="Orders in progress" />
-        </>
-      ) : null}
-
-      {done.length > 0 ? (
-        <>
-          <Typography.Heading
-            type="h4"
-            accessibilityRole="header"
-            className="mx-1 mt-3"
-          >
-            Collected
-          </Typography.Heading>
-          <OrderList orders={done} label="Collected orders" />
-        </>
-      ) : null}
+      {[
+        { title: "Needs you", orders: needsYou },
+        { title: "In progress", orders: inProgress },
+        { title: "Collected", orders: done },
+      ].map((section) =>
+        section.orders.length > 0 ? (
+          <View key={section.title} className="gap-2">
+            <Typography
+              type="body-sm"
+              weight="semibold"
+              color="muted"
+              accessibilityRole="header"
+              className="px-4"
+            >
+              {section.title}
+            </Typography>
+            <OrderList
+              orders={section.orders}
+              label={`${section.title} orders`}
+            />
+          </View>
+        ) : null,
+      )}
     </ScrollView>
   );
 }

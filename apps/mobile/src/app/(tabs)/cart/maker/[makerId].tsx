@@ -8,11 +8,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   Avatar,
-  PressableFeedback,
+  CloseButton,
+  ListGroup,
+  Separator,
   Typography,
   useThemeColor,
 } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
+import { Fragment } from "react";
 import { ActivityIndicator, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -30,11 +33,7 @@ export default function MakerProfileScreen() {
   }>();
   const trpc = useTRPC();
   const insets = useSafeAreaInsets();
-  const [accent, muted, foreground] = useThemeColor([
-    "accent",
-    "muted",
-    "foreground",
-  ]);
+  const [accent, muted] = useThemeColor(["accent", "muted"]);
   const maker = useQuery(trpc.makers.byId.queryOptions({ id: makerId }));
 
   if (maker.isLoading) {
@@ -141,98 +140,83 @@ export default function MakerProfileScreen() {
               {owner.area}, {owner.distance} away
             </Typography>
           </View>
-          <PressableFeedback
-            accessibilityRole="button"
+          <CloseButton
             accessibilityLabel="Close"
             onPress={() => router.back()}
-            className="size-11 items-center justify-center rounded-full bg-surface-secondary"
-          >
-            <SymbolView
-              name={{ ios: "xmark", android: "close" }}
-              size={16}
-              weight="semibold"
-              tintColor={foreground}
-              accessible={false}
-            />
-          </PressableFeedback>
+          />
         </View>
 
-        <View className="flex-row border-y border-border py-3.5">
+        <ListGroup>
           {stats.map((stat, index) => (
-            <View
-              key={stat.label}
-              accessible
-              accessibilityLabel={`${stat.value}, ${stat.label}`}
-              className={`flex-1 gap-0.5 ${index > 0 ? "border-l border-border pl-3.5" : ""}`}
-            >
-              <Typography
-                weight="bold"
-                className="text-lg"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {stat.value}
-              </Typography>
-              <Typography type="body-xs" color="muted">
-                {stat.label}
-              </Typography>
-            </View>
+            <Fragment key={stat.label}>
+              {index > 0 ? <Separator className="mx-4" /> : null}
+              <ListGroup.Item disabled>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle>{stat.value}</ListGroup.ItemTitle>
+                  <ListGroup.ItemDescription>
+                    {stat.label}
+                  </ListGroup.ItemDescription>
+                </ListGroup.ItemContent>
+              </ListGroup.Item>
+            </Fragment>
           ))}
-        </View>
+        </ListGroup>
 
         {printers.length > 0 ? (
           <View className="gap-2">
-            <Typography type="body-sm" weight="semibold">
+            <Typography type="body-sm" color="muted" className="px-4">
               {printers.length === 1 ? "Printer" : "Printers"}
             </Typography>
-            {printers.map((printer, index) => (
-              <View
-                key={`${printer.name}-${index}`}
-                accessible
-                accessibilityLabel={`${printer.name}, prints up to ${printer.size}`}
-                className="flex-row items-center gap-2.5"
-              >
-                <Typography className="flex-1">{printer.name}</Typography>
-                <Typography
-                  type="body-sm"
-                  color="muted"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {printer.size}
-                </Typography>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {swatches.length > 0 ? (
-          <View
-            accessible
-            accessibilityLabel={`${materials} in ${swatches.map((c) => c.name).join(", ")}`}
-            className="gap-2"
-          >
-            <Typography type="body-sm" weight="semibold">
-              {materials} in
-            </Typography>
-            <View className="flex-row flex-wrap gap-2">
-              {swatches.map((colour) => (
-                <View
-                  key={colour.id}
-                  className="size-[22px] rounded-full border border-border"
-                  // The filament's own colour (data, not a theme colour).
-                  style={{ backgroundColor: colour.hex }}
-                />
+            <ListGroup>
+              {printers.map((printer, index) => (
+                <Fragment key={`${printer.name}-${index}`}>
+                  {index > 0 ? <Separator className="mx-4" /> : null}
+                  <ListGroup.Item
+                    disabled
+                    accessibilityLabel={`${printer.name}, prints up to ${printer.size}`}
+                  >
+                    <ListGroup.ItemContent>
+                      <ListGroup.ItemTitle>{printer.name}</ListGroup.ItemTitle>
+                      <ListGroup.ItemDescription>
+                        {`Up to ${printer.size}`}
+                      </ListGroup.ItemDescription>
+                    </ListGroup.ItemContent>
+                  </ListGroup.Item>
+                </Fragment>
               ))}
-            </View>
+            </ListGroup>
           </View>
         ) : null}
 
-        {owner.hours ? (
-          <View className="gap-1">
-            <Typography type="body-sm" weight="semibold">
-              Opening hours
-            </Typography>
-            <Typography>{owner.hours}</Typography>
-          </View>
+        {swatches.length > 0 || owner.hours ? (
+          <ListGroup>
+            {swatches.length > 0 ? (
+              <ListGroup.Item
+                disabled
+                accessibilityLabel={`${materials} in ${swatches.map((c) => c.name).join(", ")}`}
+              >
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle>{materials}</ListGroup.ItemTitle>
+                  <ListGroup.ItemDescription>
+                    {swatches.map((c) => c.name).join(", ")}
+                  </ListGroup.ItemDescription>
+                </ListGroup.ItemContent>
+              </ListGroup.Item>
+            ) : null}
+            {swatches.length > 0 && owner.hours ? (
+              <Separator className="mx-4" />
+            ) : null}
+            {owner.hours ? (
+              <ListGroup.Item disabled>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle>Opening hours</ListGroup.ItemTitle>
+                  <ListGroup.ItemDescription>
+                    {owner.hours}
+                  </ListGroup.ItemDescription>
+                </ListGroup.ItemContent>
+              </ListGroup.Item>
+            ) : null}
+          </ListGroup>
         ) : null}
 
         {state === "locked" ? (
