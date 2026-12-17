@@ -7,6 +7,8 @@ import {
   Bell,
   Check,
   ChevronRight,
+  Circle,
+  CircleCheck,
   Eye,
   EyeOff,
   Hand,
@@ -43,10 +45,14 @@ const H2 = "text-3xl font-bold tracking-tight text-balance md:text-4xl";
 const INTRO = "max-w-2xl text-lg text-muted text-pretty";
 
 const HERO_MODELS = [
-  { src: planter, name: "A printed planter" },
-  { src: stand, name: "A printed phone stand" },
-  { src: shelf, name: "A printed hex wall shelf" },
-  { src: headphones, name: "A printed headphone stand" },
+  { src: planter, name: "A printed planter", label: "Planter" },
+  { src: stand, name: "A printed phone stand", label: "Phone stand" },
+  { src: shelf, name: "A printed hex wall shelf", label: "Hex wall shelf" },
+  {
+    src: headphones,
+    name: "A printed headphone stand",
+    label: "Headphone stand",
+  },
 ];
 
 const STEPS = [
@@ -220,15 +226,26 @@ export default function MarketingPage() {
                 ))}
               </ul>
             </div>
-            <ul className="grid grid-cols-2 gap-4">
+            <HeroVisual />
+          </div>
+        </section>
+
+        {/* Things people print */}
+        <section aria-labelledby="prints-h" className="pb-16 md:pb-24">
+          <div className={`${WRAP} flex flex-col gap-6`}>
+            <h2 id="prints-h" className="font-semibold text-lg">
+              Everyday things, printed nearby
+            </h2>
+            <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
               {HERO_MODELS.map((m) => (
-                <li key={m.name}>
+                <li key={m.name} className="flex flex-col gap-2">
                   <Image
                     src={m.src}
-                    alt={m.name}
+                    alt=""
                     unoptimized
                     className="aspect-square w-full rounded-2xl object-cover"
                   />
+                  <span className="text-muted text-sm">{m.label}</span>
                 </li>
               ))}
             </ul>
@@ -255,9 +272,10 @@ export default function MarketingPage() {
             <ol className="grid gap-6 md:grid-cols-3">
               {STEPS.map((step, i) => (
                 <li key={step.title} className="flex flex-col gap-3">
+                  <StepVisual step={i} />
                   <span
                     aria-hidden="true"
-                    className="flex size-10 items-center justify-center rounded-full bg-surface-secondary font-semibold tabular-nums"
+                    className="mt-2 flex size-8 items-center justify-center rounded-full bg-foreground font-semibold text-background text-sm tabular-nums"
                   >
                     {i + 1}
                   </span>
@@ -315,6 +333,7 @@ export default function MarketingPage() {
                   One account: Makers can order prints too
                 </span>
               </div>
+              <MakerRequestPreview />
             </div>
             <ul className="flex flex-col gap-6">
               {MAKER_POINTS.map((p) => (
@@ -492,5 +511,165 @@ export default function MarketingPage() {
         </div>
       </footer>
     </div>
+  );
+}
+
+/** Screen chrome shared by the product previews below. Decorative: the text
+ * around each preview says the same thing. */
+function PreviewCard({ children }: { children: ReactNode }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-sm"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The app's Ready to collect screen, in a phone frame, beside a print. */
+function HeroVisual() {
+  return (
+    <div className="relative mx-auto flex w-full max-w-md justify-center lg:justify-end">
+      <Image
+        src={planter}
+        alt="A printed planter"
+        unoptimized
+        priority
+        className="absolute top-8 left-0 hidden aspect-square w-56 rounded-3xl object-cover shadow-lg sm:block"
+      />
+      <div
+        aria-hidden="true"
+        className="relative flex w-72 flex-col gap-4 rounded-4xl border-8 border-foreground bg-background p-5 shadow-2xl"
+      >
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-muted text-xs">TK-1045</span>
+          <StatusChip status="ready" />
+        </div>
+        <Image
+          src={stand}
+          alt=""
+          unoptimized
+          className="aspect-square w-full rounded-2xl object-cover"
+        />
+        <div className="flex flex-col gap-1">
+          <span className="font-semibold">Phone stand</span>
+          <span className="text-muted text-sm">PLA · Sage · ×1</span>
+        </div>
+        <div className="flex flex-col items-center gap-1 rounded-2xl bg-surface p-4">
+          <span className="text-muted text-xs">Show this at pickup</span>
+          <span className="font-mono font-semibold text-3xl tracking-widest tabular-nums">
+            4821
+          </span>
+        </div>
+        <span className="flex items-center gap-2 text-muted text-sm">
+          <MapPin className="size-4" />
+          Wei L. · Tampines · about 1 km
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const PREVIEW_MAKERS = [
+  { initial: "W", name: "Wei L.", area: "Tampines · about 1 km", picked: true },
+  { initial: "A", name: "Aisha R.", area: "Bedok · about 3 km", picked: true },
+  { initial: "D", name: "Daniel T.", area: "Pasir Ris · about 4 km" },
+];
+
+/** A small piece of the app screen behind each How it works step. */
+function StepVisual({ step }: { step: number }) {
+  if (step === 0) {
+    return (
+      <PreviewCard>
+        <span className="font-semibold text-sm">Saved</span>
+        {HERO_MODELS.slice(0, 3).map((m) => (
+          <div key={m.label} className="flex items-center gap-3">
+            <Image
+              src={m.src}
+              alt=""
+              unoptimized
+              className="size-10 rounded-lg object-cover"
+            />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-medium text-sm">{m.label}</span>
+              <span className="text-muted text-xs">From Printables</span>
+            </div>
+          </div>
+        ))}
+      </PreviewCard>
+    );
+  }
+  if (step === 1) {
+    return (
+      <PreviewCard>
+        <span className="font-semibold text-sm">Makers near you</span>
+        {PREVIEW_MAKERS.map((m) => (
+          <div key={m.name} className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-secondary font-semibold text-sm">
+              {m.initial}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium text-sm">{m.name}</span>
+              <span className="text-muted text-xs">{m.area}</span>
+            </div>
+            {m.picked ? (
+              <CircleCheck className="size-5 text-link" />
+            ) : (
+              <Circle className="size-5 text-muted" />
+            )}
+          </div>
+        ))}
+      </PreviewCard>
+    );
+  }
+  return (
+    <PreviewCard>
+      <div className="flex items-center justify-between">
+        <span className="font-semibold text-sm">Ready to collect</span>
+        <StatusChip status="ready" />
+      </div>
+      <div className="flex flex-col items-center gap-1 rounded-xl bg-surface p-4">
+        <span className="text-muted text-xs">Collection code</span>
+        <span className="font-mono font-semibold text-3xl tracking-widest tabular-nums">
+          4821
+        </span>
+      </div>
+      <span className="flex items-center gap-2 text-muted text-xs">
+        <MessageCircle className="size-4" />
+        Wei L.: It's ready, see you after 6 pm!
+      </span>
+    </PreviewCard>
+  );
+}
+
+/** What a request looks like on the Maker website. */
+function MakerRequestPreview() {
+  return (
+    <PreviewCard>
+      <div className="flex items-center justify-between">
+        <span className="font-semibold text-sm">New request</span>
+        <span className="text-muted text-xs">Expires in 22 h</span>
+      </div>
+      <div className="flex items-center gap-3">
+        <Image
+          src={planter}
+          alt=""
+          unoptimized
+          className="size-12 rounded-xl object-cover"
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium">Planter</span>
+          <span className="text-muted text-sm">PLA · Sand · ×1</span>
+          <span className="text-muted text-sm">Tampines · about 1 km</span>
+        </div>
+      </div>
+      <div className="flex justify-end gap-2">
+        <span className={buttonVariants({ variant: "outline", size: "sm" })}>
+          Decline
+        </span>
+        <span className={buttonVariants({ size: "sm" })}>Accept</span>
+      </div>
+    </PreviewCard>
   );
 }
