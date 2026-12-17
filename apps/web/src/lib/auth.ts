@@ -35,6 +35,9 @@ export const auth = betterAuth({
   },
   socialProviders: {
     google: {
+      // Always show Google's account picker, so someone who logged out (or
+      // shares a device) can pick a different Google account.
+      prompt: "select_account",
       clientId: process.env.GOOGLE_CLIENT_ID as string,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     },

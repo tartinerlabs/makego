@@ -3,7 +3,8 @@ import brand from "@repo/brand";
 import { BrandLogo } from "@web/components/brand-logo";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GoogleLogin } from "./components/google-login";
+import { Suspense } from "react";
+import { GoogleLogin, LoginError } from "./components/google-login";
 
 export const metadata: Metadata = { title: "Log in" };
 
@@ -21,7 +22,11 @@ export default function LoginPage() {
             Take print jobs from customers near you.
           </Card.Description>
         </Card.Header>
-        <Card.Content>
+        <Card.Content className="gap-4">
+          {/* Reading ?error suspends during prerender */}
+          <Suspense>
+            <LoginError />
+          </Suspense>
           <GoogleLogin />
         </Card.Content>
       </Card>
