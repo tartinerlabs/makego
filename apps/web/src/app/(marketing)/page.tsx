@@ -329,7 +329,10 @@ export default function MarketingPage() {
               <div className="flex flex-col items-start gap-2">
                 <a
                   href={`#${MAKER_ANCHOR}`}
-                  className={buttonVariants({ variant: "outline", size: "lg" })}
+                  className={buttonVariants({
+                    variant: "secondary",
+                    size: "lg",
+                  })}
                 >
                   Join as a Maker
                 </a>
@@ -544,14 +547,7 @@ function PreviewCard({ children }: { children: ReactNode }) {
 /** The app's Ready to collect screen, in a phone frame, beside a print. */
 function HeroVisual() {
   return (
-    <div className="relative mx-auto flex w-full max-w-md justify-center lg:justify-end">
-      <Image
-        src={planter}
-        alt="A printed planter"
-        unoptimized
-        priority
-        className="absolute top-8 left-0 hidden aspect-square w-56 rounded-3xl object-cover shadow-lg sm:block"
-      />
+    <div className="mx-auto flex w-full max-w-md justify-center">
       <div
         aria-hidden="true"
         className="relative flex w-72 flex-col gap-4 rounded-4xl border-8 border-foreground bg-background p-5 shadow-2xl"
@@ -564,6 +560,7 @@ function HeroVisual() {
           src={stand}
           alt=""
           unoptimized
+          priority
           className="aspect-square w-full rounded-2xl object-cover"
         />
         <div className="flex flex-col gap-1">

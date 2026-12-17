@@ -16,7 +16,7 @@ export function HowItWorks({ steps }: { steps: Step[] }) {
       orientation="vertical"
       selectedKey={selected}
       onSelectionChange={(key) => setSelected(String(key))}
-      className="grid w-full items-start gap-8 lg:grid-cols-2 lg:gap-12"
+      className="grid w-full gap-8 lg:grid-cols-2 lg:gap-12"
     >
       <Tabs.ListContainer className="w-full">
         <Tabs.List aria-label="How it works" className="w-full">
@@ -48,9 +48,10 @@ export function HowItWorks({ steps }: { steps: Step[] }) {
         <Tabs.Panel
           key={step.title}
           id={String(i)}
-          className="mx-auto w-full max-w-sm p-0"
+          className="flex items-center justify-center rounded-3xl bg-surface-secondary p-6 md:p-10"
         >
           <motion.div
+            className="w-full max-w-sm"
             initial={{
               opacity: 0,
               y: reduce ? 0 : 16,
