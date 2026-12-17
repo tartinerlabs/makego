@@ -144,10 +144,7 @@ function RequestsTable({
     <Card className="gap-0 overflow-hidden p-0">
       <Table variant="secondary">
         <Table.ScrollContainer>
-          <Table.Content
-            aria-label="Requests"
-            className="max-lg:table-fixed"
-          >
+          <Table.Content aria-label="Requests" className="max-lg:table-fixed">
             <Table.Header columns={columns}>
               {(c) => (
                 <Table.Column
