@@ -1,12 +1,42 @@
-import { Button, Host, Text } from "@expo/ui";
-import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
+import { Button, Host, Row, Text } from "@expo/ui";
+import { Image as ComposeImage } from "@expo/ui/jetpack-compose";
+import { Image as SwiftUIImage } from "@expo/ui/swift-ui";
+import {
+  controlSize,
+  frame,
+  resizable,
+  tint,
+} from "@expo/ui/swift-ui/modifiers";
 import { useGoogleLogin } from "@mobile/lib/login";
 import brand from "@repo/brand";
+import { useAssets } from "expo-asset";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { CloseButton, Typography, useThemeColor } from "heroui-native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const GOOGLE_G = require("@mobile/assets/images/google-g.png");
+
+/**
+ * Google's full-colour G, which its branding rules require on the button.
+ * SwiftUI's Image only reads files, so iOS loads the bundled PNG first.
+ */
+function GoogleG() {
+  const [assets] = useAssets([GOOGLE_G]);
+
+  if (Platform.OS !== "ios") {
+    return <ComposeImage source={GOOGLE_G} tint={null} />;
+  }
+  const uri = assets?.[0]?.localUri;
+  if (!uri) return null;
+  return (
+    <SwiftUIImage
+      uiImage={uri}
+      modifiers={[resizable(), frame({ width: 20, height: 20 })]}
+    />
+  );
+}
 
 const openWeb = (path: string) =>
   openBrowserAsync(`${process.env.EXPO_PUBLIC_API_URL}${path}`).catch(() => {});
@@ -47,20 +77,27 @@ export default function LoginScreen() {
         seedColor={accent}
         style={{ width: "100%" }}
       >
+        {/* Google's branding rules: the full-colour G on a light, dark or
+            neutral button, never on a brand colour, so this is the system's
+            bordered button tinted grey (Google's "neutral" style). */}
         <Button
-          variant="filled"
+          variant="outlined"
           disabled={isPending}
           onPress={login}
-          modifiers={Platform.OS === "ios" ? [controlSize("large")] : []}
+          modifiers={
+            Platform.OS === "ios" ? [controlSize("large"), tint("primary")] : []
+          }
         >
-          <Text
-            style={{ width: "100%" }}
+          <Row
+            alignment="center"
+            spacing={12}
             modifiers={
               Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : []
             }
           >
-            {isPending ? "Logging in…" : "Continue with Google"}
-          </Text>
+            <GoogleG />
+            <Text>{isPending ? "Logging in…" : "Continue with Google"}</Text>
+          </Row>
         </Button>
       </Host>
 

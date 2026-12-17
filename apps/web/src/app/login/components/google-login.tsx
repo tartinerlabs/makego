@@ -2,15 +2,20 @@
 
 import { Alert, Button, toast } from "@heroui/react";
 import { authClient } from "@web/lib/auth-client";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useTransition } from "react";
+import googleG from "./google-g.png";
 
 export function GoogleLogin() {
   const [isPending, startTransition] = useTransition();
 
   return (
+    // Google's branding rules: the full-colour G on a light or dark button,
+    // never on a brand colour, so this uses the outline variant.
     <Button
       fullWidth
+      variant="outline"
       isPending={isPending}
       onPress={() =>
         startTransition(async () => {
@@ -29,6 +34,7 @@ export function GoogleLogin() {
         })
       }
     >
+      <Image src={googleG} alt="" width={20} height={20} />
       Continue with Google
     </Button>
   );
