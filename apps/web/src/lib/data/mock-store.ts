@@ -431,6 +431,16 @@ const PRINT_PHOTOS = {
 /** Seeded printers' photo, for Tinkroo's check. Customers never see it. */
 const PRINTER_PHOTO = photo("photo-1603539444875-76e7684265f6");
 
+/** Seeded rates for every Maker taking requests, so their setup is complete. */
+const SEED_PRICES: MakerPrices = {
+  minOrderCents: 800,
+  setupFeeCents: 300,
+  perGramCents: { pla: 8, petg: 9, tpu: 15, abs: 10, asa: 12, "pa-cf": 30 },
+  longPrintPerHourCents: 100,
+  multiColourPerModelCents: 200,
+  urgentPercent: 30,
+};
+
 const owners: OwnerRow[] = [
   {
     userId: "u_junhao",
@@ -469,6 +479,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-06-02",
     printsDone: 31,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [
       stock("pla", 3, ["white", "grey", "charcoal", "sand"]),
@@ -497,6 +508,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-03-14",
     printsDone: 52,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [
       stock("pla", 4, ["white", "grey", "charcoal", "sand", "blue"]),
@@ -519,6 +531,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-10-20",
     printsDone: 9,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [
       stock("pla", 2, ["white", "charcoal", "sand"]),
@@ -562,6 +575,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-07-11",
     printsDone: 18,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [stock("pla", 3, ["white", "sand", "charcoal"])],
   },
@@ -580,6 +594,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-09-01",
     printsDone: 12,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [
       stock("pla", 3, ["white", "grey", "sand", "charcoal"]),
@@ -601,6 +616,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-11-02",
     printsDone: 7,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [stock("pla", 2, ["white", "grey", "sand", "charcoal"])],
   },
@@ -619,6 +635,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-04-18",
     printsDone: 31,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [
       stock("pla", 4, ["white", "grey", "charcoal", "sand"]),
@@ -653,6 +670,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-02-09",
     printsDone: 64,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [
       stock("pla", 5, ["white", "grey", "charcoal", "sand", "blue"]),
@@ -686,6 +704,7 @@ const owners: OwnerRow[] = [
     makerSince: "2026-01-15",
     printsDone: 23,
     acceptingJobs: true,
+    prices: SEED_PRICES,
     emailAlerts: true,
     stock: [
       stock("pla", 3, ["white", "charcoal", "blue"]),
