@@ -1,4 +1,4 @@
-import { Card, Chip } from "@heroui/react";
+import { Card, Chip, Table } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import { EmptyState } from "@heroui-pro/react";
 import { StatusChip } from "@web/components/status-chip";
@@ -67,50 +67,43 @@ function when(job: Job): ReactNode {
 }
 
 function JobRow({ job }: { job: Job }) {
-  const meta = (
-    <>
-      <span className="whitespace-nowrap">{job.customer.name} ·</span>
-      <span className="whitespace-nowrap">{when(job)}</span>
-    </>
-  );
   return (
-    <NextLink
-      href={`/owner/jobs/${job.id}`}
-      className="flex items-center gap-3 border-b border-separator px-4 py-3.5 text-foreground no-underline outline-none last:border-b-0 hover:bg-background focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset lg:grid lg:grid-cols-[minmax(0,2.4fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1.6fr)] lg:gap-4 lg:px-6"
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="size-10 shrink-0 rounded-[10px] border border-foreground/12"
-          style={{ backgroundColor: job.lines[0]?.colour.hex }}
-        />
-        <span className="min-w-0">
-          <span className="flex items-center gap-2">
-            <span className="truncate font-medium">{job.title}</span>
-            {job.unread > 0 && (
-              <Chip size="sm" color="accent" variant="soft">
-                <Chip.Label className="tabular-nums">
-                  {job.unread} unread
-                </Chip.Label>
-              </Chip>
-            )}
+    <Table.Row id={job.id} href={`/owner/jobs/${job.id}`}>
+      <Table.Cell>
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="size-10 shrink-0 rounded-xl border border-border"
+            style={{ backgroundColor: job.lines[0]?.colour.hex }}
+          />
+          <span className="min-w-0">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-medium">{job.title}</span>
+              {job.unread > 0 && (
+                <Chip size="sm" color="accent" variant="soft">
+                  <Chip.Label className="tabular-nums">
+                    {job.unread} unread
+                  </Chip.Label>
+                </Chip>
+              )}
+            </span>
+            <span className="block font-mono text-muted text-sm tabular-nums">
+              {job.id}
+            </span>
           </span>
-          <span className="block font-mono text-[13px] text-muted tabular-nums">
-            {job.id}
-          </span>
-          <span className="flex flex-wrap gap-x-1 text-[13px] text-muted lg:hidden">
-            {meta}
-          </span>
-        </span>
-      </span>
-      <span className="hidden lg:block">{spec(job)}</span>
-      <span className="shrink-0">
+        </div>
+      </Table.Cell>
+      <Table.Cell>{spec(job)}</Table.Cell>
+      <Table.Cell>
         <StatusChip status={job.status} />
-      </span>
-      <span className="hidden flex-wrap gap-x-1 text-muted lg:flex">
-        {meta}
-      </span>
-    </NextLink>
+      </Table.Cell>
+      <Table.Cell>
+        <span className="text-muted text-sm">
+          <span className="block">{job.customer.name}</span>
+          <span className="block">{when(job)}</span>
+        </span>
+      </Table.Cell>
+    </Table.Row>
   );
 }
 
@@ -146,25 +139,48 @@ export async function JobGroups() {
       {groups.map((group) => {
         const headingId = `group-${group.key}`;
         return (
-          <Card
+          <section
             key={group.key}
-            role="region"
             aria-labelledby={headingId}
-            className="gap-0 overflow-hidden p-0"
+            className="flex flex-col gap-3"
           >
-            <Card.Header className="flex-row items-center gap-2 border-b border-separator px-4 py-4 md:px-6">
-              <Card.Title id={headingId}>{group.title}</Card.Title>
-              <span className="font-mono text-muted tabular-nums">
-                {group.jobs.length}
-                <span className="sr-only">
-                  {group.jobs.length === 1 ? " job" : " jobs"}
-                </span>
-              </span>
-            </Card.Header>
-            {group.jobs.map((job) => (
-              <JobRow key={job.id} job={job} />
-            ))}
-          </Card>
+            <h2
+              id={headingId}
+              className="flex items-center gap-2 font-semibold"
+            >
+              {group.title}
+              <Chip size="sm" variant="soft">
+                <Chip.Label className="tabular-nums">
+                  {group.jobs.length}
+                  <span className="sr-only">
+                    {group.jobs.length === 1 ? " job" : " jobs"}
+                  </span>
+                </Chip.Label>
+              </Chip>
+            </h2>
+            <Card className="gap-0 overflow-hidden p-0">
+              <Table variant="secondary">
+                <Table.ScrollContainer>
+                  <Table.Content
+                    aria-labelledby={headingId}
+                    className="min-w-xl"
+                  >
+                    <Table.Header>
+                      <Table.Column isRowHeader>Job</Table.Column>
+                      <Table.Column>Models</Table.Column>
+                      <Table.Column>Status</Table.Column>
+                      <Table.Column>Customer</Table.Column>
+                    </Table.Header>
+                    <Table.Body>
+                      {group.jobs.map((job) => (
+                        <JobRow key={job.id} job={job} />
+                      ))}
+                    </Table.Body>
+                  </Table.Content>
+                </Table.ScrollContainer>
+              </Table>
+            </Card>
+          </section>
         );
       })}
     </div>

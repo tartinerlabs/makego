@@ -6,14 +6,15 @@ export function DetailSkeleton() {
       <div className="mb-3 flex h-5 items-center">
         <Skeleton className="h-3.5 w-36 rounded" />
       </div>
-      <div className="mb-7 flex flex-wrap items-center gap-3">
-        <Skeleton className="h-[30px] w-48 rounded-lg md:h-[34.5px] md:w-64" />
-        <Skeleton className="h-6 w-20 rounded-full" />
-        <span className="grow" />
-        <Skeleton className="my-[3px] h-3.5 w-40 rounded" />
+      <div className="mb-6 flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-8 w-48 rounded-lg md:w-64" />
+          <Skeleton className="h-6 w-20 rounded-full" />
+        </div>
+        <Skeleton className="h-4 w-40 rounded" />
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           {/* Progress */}
           <Card>
             <Card.Header>

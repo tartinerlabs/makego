@@ -11,35 +11,35 @@ export const metadata: Metadata = { title: "My jobs" };
 
 export default function MyJobsPage() {
   return (
-    <div className="grid w-full gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <div>
-          <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
-            My jobs
-          </h1>
-          <p className="mt-1 text-sm text-muted md:mt-1.5 md:text-[15px]">
-            Requests you've accepted, from printing to handover.
-          </p>
+    <div className="flex flex-col gap-6 pt-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-semibold text-2xl">My jobs</h1>
+        <p className="text-muted text-sm">
+          Requests you've accepted, from printing to handover.
+        </p>
+      </header>
+      <div className="grid gap-6 2xl:grid-cols-3">
+        <div className="min-w-0 2xl:col-span-2">
+          <Suspense fallback={<JobGroupsSkeleton />}>
+            <JobGroups />
+          </Suspense>
         </div>
-        <Suspense fallback={<JobGroupsSkeleton />}>
-          <JobGroups />
-        </Suspense>
-      </div>
-      <aside aria-label="Coming up" className="hidden min-[1400px]:block">
-        <div className="sticky top-6 flex flex-col gap-4">
+        <aside aria-label="Coming up" className="flex flex-col gap-6">
           <Suspense fallback={null}>
             <ComingUp />
           </Suspense>
-          <Card className="gap-2">
-            <h2 className="font-semibold">At handover</h2>
-            <p className="text-sm text-muted">
-              Ask for the customer's{" "}
-              <span className="font-mono tabular-nums">4</span>-digit pickup
-              code and enter it on the job. That marks it handed over.
-            </p>
+          <Card>
+            <Card.Header>
+              <Card.Title>At handover</Card.Title>
+              <Card.Description>
+                Ask for the customer's{" "}
+                <span className="font-mono tabular-nums">4</span>-digit pickup
+                code and enter it on the job. That marks it handed over.
+              </Card.Description>
+            </Card.Header>
           </Card>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -54,49 +54,51 @@ async function ComingUp() {
   if (pickups.length === 0 && due.length === 0) return null;
 
   return (
-    <Card className="gap-4">
-      {pickups.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">Waiting for pickup</h2>
-          {pickups.map((job) => (
-            <NextLink
-              key={job.id}
-              href={`/owner/jobs/${job.id}`}
-              className="flex flex-col rounded-lg px-2 py-1.5 -mx-2 text-sm text-foreground no-underline hover:bg-default"
-            >
-              <span className="truncate font-medium">{job.title}</span>
-              <span className="text-muted">
-                {job.customer.firstName}
-                {job.pickupWindow ? (
-                  <>
-                    {" · "}
-                    <span className="font-mono tabular-nums">
-                      {job.pickupWindow}
-                    </span>
-                  </>
-                ) : null}
-              </span>
-            </NextLink>
-          ))}
-        </section>
-      )}
-      {due.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">Due next</h2>
-          {due.map((job) => (
-            <NextLink
-              key={job.id}
-              href={`/owner/jobs/${job.id}`}
-              className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 -mx-2 text-sm text-foreground no-underline hover:bg-default"
-            >
-              <span className="truncate font-medium">{job.title}</span>
-              <span className="shrink-0 font-mono text-muted tabular-nums">
-                {formatDay(job.readyOn)}
-              </span>
-            </NextLink>
-          ))}
-        </section>
-      )}
+    <Card>
+      <Card.Content className="gap-6">
+        {pickups.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <Card.Title>Waiting for pickup</Card.Title>
+            {pickups.map((job) => (
+              <NextLink
+                key={job.id}
+                href={`/owner/jobs/${job.id}`}
+                className="flex flex-col text-foreground text-sm no-underline hover:underline"
+              >
+                <span className="truncate font-medium">{job.title}</span>
+                <span className="text-muted">
+                  {job.customer.firstName}
+                  {job.pickupWindow ? (
+                    <>
+                      {" · "}
+                      <span className="font-mono tabular-nums">
+                        {job.pickupWindow}
+                      </span>
+                    </>
+                  ) : null}
+                </span>
+              </NextLink>
+            ))}
+          </section>
+        )}
+        {due.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <Card.Title>Due next</Card.Title>
+            {due.map((job) => (
+              <NextLink
+                key={job.id}
+                href={`/owner/jobs/${job.id}`}
+                className="flex items-center justify-between gap-3 text-foreground text-sm no-underline hover:underline"
+              >
+                <span className="truncate font-medium">{job.title}</span>
+                <span className="shrink-0 font-mono text-muted tabular-nums">
+                  {formatDay(job.readyOn)}
+                </span>
+              </NextLink>
+            ))}
+          </section>
+        )}
+      </Card.Content>
     </Card>
   );
 }

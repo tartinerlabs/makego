@@ -43,12 +43,12 @@ export function PricesCard({ prices, materials }: Props) {
   return (
     <Card>
       <Card.Header className="flex-row items-start justify-between gap-4">
-        <div>
-          <h2 className="text-[17px] font-semibold">Your prices</h2>
-          <p className="mt-0.5 text-sm text-muted">
+        <div className="flex flex-col gap-1">
+          <Card.Title>Your prices</Card.Title>
+          <Card.Description>
             Your guide when you price an order. Customers only see the one total
             you give when you accept.
-          </p>
+          </Card.Description>
         </div>
         {prices && (
           <Link
@@ -62,10 +62,10 @@ export function PricesCard({ prices, materials }: Props) {
       </Card.Header>
       <Card.Content className="gap-3.5">
         {prices ? (
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
             {rows.map((r) => (
-              <div key={r.label} className="rounded-xl bg-background p-3">
-                <dt className="text-[13px] text-muted">{r.label}</dt>
+              <div key={r.label} className="flex flex-col gap-0.5">
+                <dt className="text-muted text-sm">{r.label}</dt>
                 <dd className="font-mono font-medium tabular-nums">
                   {r.value}
                 </dd>

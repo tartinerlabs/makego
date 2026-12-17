@@ -78,11 +78,11 @@ export function WaitingNotice({
         icon={<Clock />}
       >
         It's been on the board for{" "}
-        <span className="tabular-nums">{hoursWaiting} h</span>. No owner near{" "}
+        <span className="tabular-nums">{hoursWaiting} h</span>. No Maker near{" "}
         {area} has claimed it yet.
       </NoticeHeader>
       <Card.Content className="gap-2">
-        <span className="text-[13px] font-medium text-muted">
+        <span className="text-sm font-medium text-muted">
           Ways to get it claimed sooner
         </span>
         {canWiden ? (
@@ -95,9 +95,9 @@ export function WaitingNotice({
           >
             <span className="flex-1">
               <span className="block font-medium">Travel up to 10 km</span>
-              <span className="block text-[13px] font-normal text-muted">
+              <span className="block text-sm font-normal text-muted">
                 <span className="tabular-nums">{moreOwners}</span> more{" "}
-                {moreOwners === 1 ? "owner" : "owners"} in range
+                {moreOwners === 1 ? "Maker" : "Makers"} in range
               </span>
             </span>
             <ChevronRight />
@@ -121,7 +121,7 @@ export function WaitingNotice({
               <Alert.Indicator />
               <Alert.Content>
                 <Alert.Title>
-                  Owners up to 10 km away can now claim it.
+                  Makers up to 10 km away can now claim it.
                 </Alert.Title>
               </Alert.Content>
             </Alert>
@@ -166,10 +166,10 @@ export function ReleasedNotice({
       >
         {ownerName} couldn't finish this and released it on{" "}
         <span className="tabular-nums">{releasedAt}</span>. Your file and
-        options haven't changed, and other owners can claim it now.
+        options haven't changed, and other Makers can claim it now.
       </NoticeHeader>
-      <Card.Content className="rounded-xl bg-background px-3.5 py-3 text-sm">
-        <p className="text-[13px] text-muted">{ownerName}'s reason</p>
+      <Card.Content className="rounded-xl bg-surface-secondary px-3.5 py-3 text-sm">
+        <p className="text-sm text-muted">{ownerName}'s reason</p>
         <p>{reason}</p>
       </Card.Content>
       <Card.Footer className="gap-2">

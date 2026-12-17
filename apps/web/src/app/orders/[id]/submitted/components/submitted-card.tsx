@@ -48,21 +48,18 @@ export async function SubmittedCard({
           <Check />
         </span>
         <div>
-          <h1
-            id="submitted-h"
-            className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]"
-          >
+          <h1 id="submitted-h" className="font-semibold text-2xl">
             Order submitted
           </h1>
           <Card.Description className="mt-2">
-            Your {midSentence(order.title)} is on the job board for owners near{" "}
-            {order.pickupArea}. Nothing else to do until an owner claims it.
+            Your {midSentence(order.title)} is on the job board for Makers near{" "}
+            {order.pickupArea}. Nothing else to do until a Maker claims it.
           </Card.Description>
         </div>
       </Card.Header>
 
       <Card.Content className="gap-6">
-        <div className="flex items-center gap-3 rounded-xl bg-background px-4 py-3.5">
+        <div className="flex items-center gap-3 rounded-xl bg-surface-secondary px-4 py-3.5">
           <span
             aria-hidden="true"
             className="size-10 shrink-0 rounded-lg border border-border"
@@ -70,7 +67,7 @@ export async function SubmittedCard({
           />
           <div className="min-w-0 grow">
             <div className="truncate font-medium">{order.title}</div>
-            <div className="flex flex-wrap gap-x-1 text-[13px] text-muted">
+            <div className="flex flex-wrap gap-x-1 text-sm text-muted">
               <span className="font-mono tabular-nums">{order.id}</span>
               <span>· {material}</span>
               <span>· {order.colour.name}</span>
@@ -83,11 +80,11 @@ export async function SubmittedCard({
         </div>
 
         <div>
-          <h2 className="mb-3 text-[17px] font-semibold">What happens next</h2>
+          <h2 className="mb-3 font-semibold text-lg">What happens next</h2>
           <ul className="flex flex-col gap-3 text-sm text-default-soft-foreground">
             <NextItem icon={<User />}>
-              When an owner claims it, you'll see who's printing it and when
-              they expect it to be ready.
+              When a Maker claims it, you'll see who's printing it and when they
+              expect it to be ready.
             </NextItem>
             <NextItem icon={<MapPin />}>
               Their address, a pickup window and your collection code appear
@@ -95,7 +92,7 @@ export async function SubmittedCard({
             </NextItem>
             <NextItem icon={<Clock />}>
               If nobody claims it within a day, we'll suggest changes that bring
-              in more owners.
+              in more Makers.
             </NextItem>
           </ul>
         </div>

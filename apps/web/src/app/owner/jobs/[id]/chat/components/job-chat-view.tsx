@@ -28,7 +28,7 @@ export async function JobChatView({
 
   return (
     <>
-      <Breadcrumbs className="mb-3 text-[13px]">
+      <Breadcrumbs className="mb-4">
         <Breadcrumbs.Item href="/owner/jobs">My jobs</Breadcrumbs.Item>
         <Breadcrumbs.Item href={`/owner/jobs/${job.id}`}>
           <span className="font-mono tabular-nums">{job.id}</span>
@@ -36,24 +36,25 @@ export async function JobChatView({
         <Breadcrumbs.Item>Chat</Breadcrumbs.Item>
       </Breadcrumbs>
 
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
-          {job.title}
-        </h1>
-        <StatusChip status={job.status} />
-        <span className="text-sm text-default-soft-foreground">
+      <header className="mb-6 flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-semibold text-2xl">{job.title}</h1>
+          <StatusChip status={job.status} />
+        </div>
+        <p className="text-muted text-sm">
           <Num>{job.models}</Num> {job.models === 1 ? "model" : "models"} ·{" "}
           <Num>{job.pieces}</Num> {job.pieces === 1 ? "piece" : "pieces"}
-        </span>
-        {!ended && (
-          <span className="text-[13px] text-muted md:ml-auto">
-            Accepted <Num>{formatDateTime(job.acceptedAt)}</Num>
-          </span>
-        )}
-      </div>
+          {!ended && (
+            <>
+              {" "}
+              · Accepted <Num>{formatDateTime(job.acceptedAt)}</Num>
+            </>
+          )}
+        </p>
+      </header>
 
-      <div className="flex flex-wrap items-start gap-6">
-        <aside className="flex max-w-[420px] min-w-0 flex-[1_1_360px] flex-col gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <aside className="flex min-w-0 flex-col gap-6">
           {ended ? (
             <EndedCard job={job} chat={chat} />
           ) : (
@@ -98,20 +99,17 @@ export async function JobChatView({
         <Card
           role="region"
           aria-labelledby="chat-heading"
-          className="h-[760px] min-w-0 flex-[999_1_560px] gap-0 overflow-hidden p-0"
+          className="h-192 min-w-0 gap-0 overflow-hidden p-0 lg:col-span-2"
         >
           <Card.Header className="flex-row items-center gap-3 border-b border-separator px-6 py-3.5">
             <Avatar>
               <Avatar.Fallback>{chat.customer.initials}</Avatar.Fallback>
             </Avatar>
             <div className="min-w-0">
-              <h2
-                id="chat-heading"
-                className="text-[17px] leading-[1.3] font-semibold"
-              >
+              <Card.Title id="chat-heading">
                 Chat with {chat.customer.name}
-              </h2>
-              <Card.Description className="text-[13px]">
+              </Card.Title>
+              <Card.Description>
                 {chat.state === "read_only"
                   ? `Read-only · only you and ${chat.customer.firstName} can see this chat`
                   : `Only you and ${chat.customer.firstName} can see this chat`}
@@ -138,7 +136,7 @@ export async function JobChatView({
           {!canSend && (
             <Card.Footer className="flex-wrap gap-x-4 gap-y-1.5 border-t border-separator px-6 pt-3.5 pb-4">
               <p className="flex items-center gap-2 font-medium">
-                <Lock aria-hidden className="size-[18px] shrink-0" />
+                <Lock aria-hidden className="size-4 shrink-0" />
                 Messages are closed for this order
               </p>
               {chat.state === "read_only" && (
@@ -194,7 +192,7 @@ function ChatBanner({ job, chat }: { job: Job; chat: JobChat }) {
   }
   if (chat.state === "deleted") return null;
   return (
-    <p className="flex shrink-0 items-center justify-center gap-1.5 border-b border-separator bg-background px-6 py-2 text-center text-[13px] text-muted">
+    <p className="flex shrink-0 items-center justify-center gap-1.5 border-b border-separator px-6 py-2 text-center text-sm text-muted">
       <Clock aria-hidden className="size-3.5 shrink-0" />
       {chat.state === "ending" && chat.deletesOn ? (
         <span>
@@ -211,128 +209,132 @@ function ChatBanner({ job, chat }: { job: Job; chat: JobChat }) {
 function SummaryCard({ job }: { job: Job }) {
   const noted = job.lines.find((l) => l.note);
   return (
-    <Card role="region" aria-labelledby="sum-heading" className="gap-3.5">
-      <h2 id="sum-heading" className="text-[17px] font-semibold">
-        Order <Num>{job.id}</Num>
-      </h2>
-      <ul className="flex flex-col gap-3">
-        {job.lines.map((line) => (
-          <li key={line.id} className="flex items-center gap-3">
-            <span
-              aria-hidden
-              className="size-9 shrink-0 rounded-lg border border-separator"
-              style={{ backgroundColor: line.colour.hex }}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="text-sm leading-[1.3] font-medium">
-                {line.name}
+    <Card role="region" aria-labelledby="sum-heading">
+      <Card.Header>
+        <Card.Title id="sum-heading">
+          Order <Num>{job.id}</Num>
+        </Card.Title>
+      </Card.Header>
+      <Card.Content className="gap-4">
+        <ul className="flex flex-col gap-3">
+          {job.lines.map((line) => (
+            <li key={line.id} className="flex items-center gap-3">
+              <span
+                aria-hidden
+                className="size-9 shrink-0 rounded-lg border border-separator"
+                style={{ backgroundColor: line.colour.hex }}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium">{line.name}</div>
+                <div className="text-sm text-muted">
+                  {line.material.toUpperCase()} · {line.colour.name}
+                </div>
               </div>
-              <div className="text-[13px] text-muted">
-                {line.material.toUpperCase()} · {line.colour.name}
-              </div>
-            </div>
-            <span className="text-sm">
-              <Num>×{line.quantity}</Num>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {noted && (
-        <p className="rounded-[10px] bg-background px-3 py-2.5 text-[13px] text-default-soft-foreground">
-          <span className="font-medium text-foreground">
-            {job.customer.firstName}'s note on the {noted.name.toLowerCase()}:
-          </span>{" "}
-          {noted.note}
-        </p>
-      )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-separator pt-3.5 text-sm">
-        <dt className="text-muted">Pieces</dt>
-        <dd className="text-right">
-          <Num>{job.pieces}</Num>
-        </dd>
-        {job.grams !== undefined && (
-          <>
-            <dt className="text-muted">Filament</dt>
-            <dd className="text-right">
-              <Num>≈ {job.grams} g</Num>
-            </dd>
-          </>
+              <span className="text-sm">
+                <Num>×{line.quantity}</Num>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {noted && (
+          <p className="text-muted text-sm">
+            <span className="font-medium text-foreground">
+              {job.customer.firstName}'s note on the {noted.name.toLowerCase()}:
+            </span>{" "}
+            {noted.note}
+          </p>
         )}
-        {job.minutes !== undefined && (
-          <>
-            <dt className="text-muted">Print time</dt>
-            <dd className="text-right">
-              <Num>≈ {formatMinutes(job.minutes)}</Num>
-            </dd>
-          </>
-        )}
-        {(job.grams === undefined || job.minutes === undefined) &&
-          job.lines.some((l) => l.sourceUrl) && (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <dt className="text-muted">Pieces</dt>
+          <dd className="text-right">
+            <Num>{job.pieces}</Num>
+          </dd>
+          {job.grams !== undefined && (
             <>
-              <dt className="text-muted">Estimates</dt>
-              <dd className="text-right text-muted">Check the links</dd>
+              <dt className="text-muted">Filament</dt>
+              <dd className="text-right">
+                <Num>≈ {job.grams} g</Num>
+              </dd>
             </>
           )}
-        <dt className="text-muted">Customer</dt>
-        <dd className="text-right">{job.customer.name}</dd>
-        {job.pickupWindow && (
-          <>
-            <dt className="text-muted">Pickup window</dt>
-            <dd className="text-right">
-              <Num>{job.pickupWindow}</Num>
-            </dd>
-          </>
-        )}
-      </dl>
-      <NextLink
-        href={`/owner/jobs/${job.id}`}
-        className="link text-sm font-medium"
-      >
-        Full job details
-      </NextLink>
+          {job.minutes !== undefined && (
+            <>
+              <dt className="text-muted">Print time</dt>
+              <dd className="text-right">
+                <Num>≈ {formatMinutes(job.minutes)}</Num>
+              </dd>
+            </>
+          )}
+          {(job.grams === undefined || job.minutes === undefined) &&
+            job.lines.some((l) => l.sourceUrl) && (
+              <>
+                <dt className="text-muted">Estimates</dt>
+                <dd className="text-right text-muted">Check the links</dd>
+              </>
+            )}
+          <dt className="text-muted">Customer</dt>
+          <dd className="text-right">{job.customer.name}</dd>
+          {job.pickupWindow && (
+            <>
+              <dt className="text-muted">Pickup window</dt>
+              <dd className="text-right">
+                <Num>{job.pickupWindow}</Num>
+              </dd>
+            </>
+          )}
+        </dl>
+        <NextLink
+          href={`/owner/jobs/${job.id}`}
+          className="link text-sm font-medium"
+        >
+          Full job details
+        </NextLink>
+      </Card.Content>
     </Card>
   );
 }
 
 function ProgressCard({ job }: { job: Job }) {
   return (
-    <Card role="region" aria-labelledby="steps-heading" className="gap-3">
-      <h2 id="steps-heading" className="text-[17px] font-semibold">
-        Progress
-      </h2>
-      <JobStepper steps={job.steps} orientation="vertical" />
-      <div className="border-t border-separator pt-3.5">
-        <div className="mb-2 text-[13px] text-muted">
-          Printed <Num>{job.printedLineIds.length}</Num> of{" "}
-          <Num>{job.lines.length}</Num>{" "}
-          {job.lines.length === 1 ? "model" : "models"}
+    <Card role="region" aria-labelledby="steps-heading">
+      <Card.Header>
+        <Card.Title id="steps-heading">Progress</Card.Title>
+      </Card.Header>
+      <Card.Content className="gap-4">
+        <JobStepper steps={job.steps} orientation="vertical" />
+        <div>
+          <div className="mb-2 text-sm text-muted">
+            Printed <Num>{job.printedLineIds.length}</Num> of{" "}
+            <Num>{job.lines.length}</Num>{" "}
+            {job.lines.length === 1 ? "model" : "models"}
+          </div>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {job.lines.map((line) => {
+              const printed = job.printedLineIds.includes(line.id);
+              return (
+                <li key={line.id} className="flex items-center gap-2">
+                  {printed ? (
+                    <Check
+                      aria-label="Printed"
+                      className="size-3.5 shrink-0 text-success"
+                    />
+                  ) : (
+                    <span
+                      role="img"
+                      aria-label="Not printed yet"
+                      className="size-3.5 shrink-0 rounded-full border-2 border-field-border"
+                    />
+                  )}
+                  <span className="flex-1">{line.name}</span>
+                  <span className="text-muted">
+                    <Num>×{line.quantity}</Num>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <ul className="flex flex-col gap-1.5 text-sm">
-          {job.lines.map((line) => {
-            const printed = job.printedLineIds.includes(line.id);
-            return (
-              <li key={line.id} className="flex items-center gap-2">
-                {printed ? (
-                  <Check
-                    aria-label="Printed"
-                    className="size-3.5 shrink-0 text-success"
-                  />
-                ) : (
-                  <span
-                    role="img"
-                    aria-label="Not printed yet"
-                    className="size-3.5 shrink-0 rounded-full border-2 border-field-border"
-                  />
-                )}
-                <span className="flex-1">{line.name}</span>
-                <span className="text-muted">
-                  <Num>×{line.quantity}</Num>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      </Card.Content>
     </Card>
   );
 }
@@ -342,49 +344,53 @@ function EndedCard({ job, chat }: { job: Job; chat: JobChat }) {
   const cancelled = job.status === "cancelled";
   const endedAt = cancelled ? job.cancelledAt : job.release?.at;
   return (
-    <Card role="region" aria-labelledby="end-heading" className="gap-3.5">
-      <h2 id="end-heading" className="text-[17px] font-semibold">
-        {cancelled
-          ? `${job.customer.firstName} cancelled this order`
-          : "You released this order"}
-      </h2>
-      <p className="text-sm text-default-soft-foreground">
-        {cancelled
-          ? "Stop printing. The order is closed and nothing is handed over."
-          : `${job.customer.firstName} is choosing new makers. You won't be asked for this order again.`}
-      </p>
-      {!cancelled && job.release && (
-        <div className="rounded-[10px] bg-background px-3.5 py-3 text-sm">
-          <div className="text-[13px] text-muted">Your reason</div>
-          {job.release.reason}
-        </div>
-      )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-separator pt-3.5 text-sm">
-        <dt className="text-muted">Customer</dt>
-        <dd className="text-right">{job.customer.name}</dd>
-        <dt className="text-muted">Accepted</dt>
-        <dd className="text-right">
-          <Num>{formatDateTime(job.acceptedAt)}</Num>
-        </dd>
-        {endedAt && (
-          <>
-            <dt className="text-muted">
-              {cancelled ? "Cancelled" : "Released"}
-            </dt>
-            <dd className="text-right">
-              <Num>{formatDateTime(endedAt)}</Num>
-            </dd>
-          </>
+    <Card role="region" aria-labelledby="end-heading">
+      <Card.Header>
+        <Card.Title id="end-heading">
+          {cancelled
+            ? `${job.customer.firstName} cancelled this order`
+            : "You released this order"}
+        </Card.Title>
+        <Card.Description>
+          {cancelled
+            ? "Stop printing. The order is closed and nothing is handed over."
+            : `${job.customer.firstName} is choosing new makers. You won't be asked for this order again.`}
+        </Card.Description>
+      </Card.Header>
+      <Card.Content className="gap-4">
+        {!cancelled && job.release && (
+          <div className="flex flex-col gap-0.5 text-sm">
+            <span className="text-muted">Your reason</span>
+            {job.release.reason}
+          </div>
         )}
-        <dt className="text-muted">Chat deleted</dt>
-        <dd className="text-right">
-          {chat.deletesOn ? (
-            <Num>{formatDay(chat.deletesOn)}</Num>
-          ) : (
-            "Kept for the dispute"
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <dt className="text-muted">Customer</dt>
+          <dd className="text-right">{job.customer.name}</dd>
+          <dt className="text-muted">Accepted</dt>
+          <dd className="text-right">
+            <Num>{formatDateTime(job.acceptedAt)}</Num>
+          </dd>
+          {endedAt && (
+            <>
+              <dt className="text-muted">
+                {cancelled ? "Cancelled" : "Released"}
+              </dt>
+              <dd className="text-right">
+                <Num>{formatDateTime(endedAt)}</Num>
+              </dd>
+            </>
           )}
-        </dd>
-      </dl>
+          <dt className="text-muted">Chat deleted</dt>
+          <dd className="text-right">
+            {chat.deletesOn ? (
+              <Num>{formatDay(chat.deletesOn)}</Num>
+            ) : (
+              "Kept for the dispute"
+            )}
+          </dd>
+        </dl>
+      </Card.Content>
     </Card>
   );
 }

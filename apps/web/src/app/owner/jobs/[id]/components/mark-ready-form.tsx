@@ -110,7 +110,7 @@ export function MarkReadyForm({
             )}
           </Button>
           {modelsLeft > 0 && (
-            <p id="ready-help" className="text-[13px] text-muted">
+            <p id="ready-help" className="text-sm text-muted">
               {modelCount === 1 ? (
                 "Tick the model as printed first."
               ) : (

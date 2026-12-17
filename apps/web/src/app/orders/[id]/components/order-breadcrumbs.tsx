@@ -7,7 +7,7 @@ export function OrderBreadcrumbs({ id }: { id: string }) {
   const router = useRouter();
   return (
     <RouterProvider navigate={router.push}>
-      <Breadcrumbs className="mb-3 text-[13px]">
+      <Breadcrumbs className="mb-3">
         <Breadcrumbs.Item href="/orders">My orders</Breadcrumbs.Item>
         <Breadcrumbs.Item>
           <span className="font-mono tabular-nums">{id}</span>

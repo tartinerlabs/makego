@@ -16,14 +16,14 @@ export function CustomerCard({ job }: { job: Job }) {
     <Card
       role="region"
       aria-label="Customer"
-      className="flex-row flex-wrap items-center gap-3.5"
+      className="flex-row flex-wrap items-center gap-3"
     >
-      <Avatar size="lg">
+      <Avatar>
         <Avatar.Fallback>{customer.initials}</Avatar.Fallback>
       </Avatar>
-      <div className="min-w-0 flex-[1_1_200px]">
+      <div className="min-w-0 flex-1">
         <div className="font-medium">{customer.name}</div>
-        <div className="text-[13px] text-muted">
+        <div className="text-sm text-muted">
           {customer.area} ·{" "}
           <span className="font-mono tabular-nums">
             {formatKm(customer.distanceKm)}

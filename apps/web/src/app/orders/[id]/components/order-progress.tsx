@@ -87,7 +87,7 @@ function steps(order: Order): Step[] {
   if (order.status === "requested") {
     list.push({
       key: "waiting",
-      title: "Waiting for an owner",
+      title: "Waiting for a Maker",
       state: "current",
     });
   }
@@ -108,12 +108,12 @@ function steps(order: Order): Step[] {
       state(2) === "current" ? (
         <>
           {printingAt ? (
-            <p className="text-[13px] text-muted">
+            <p className="text-sm text-muted">
               Started <Num>{formatDateTime(printingAt)}</Num>
             </p>
           ) : null}
-          <p className="mt-0.5 text-[13px] text-muted">
-            {owner ?? "The owner"} marks it ready when it's done.
+          <p className="mt-0.5 text-sm text-muted">
+            {owner ?? "The Maker"} marks it ready when it's done.
           </p>
         </>
       ) : undefined,
@@ -127,7 +127,7 @@ function steps(order: Order): Step[] {
     at: reached(3) ? lastAt("ready") : undefined,
     detail:
       !reached(3) && owner && order.expectedReadyOn ? (
-        <p className="text-[13px] text-muted">
+        <p className="text-sm text-muted">
           {owner} expects <Num>{formatDay(order.expectedReadyOn)}</Num>
         </p>
       ) : undefined,
@@ -170,7 +170,7 @@ export function OrderProgress({ order }: { order: Order }) {
                   {step.title}
                 </p>
                 {step.at ? (
-                  <p className="text-[13px] text-muted">
+                  <p className="text-sm text-muted">
                     <Num>{formatDateTime(step.at)}</Num>
                   </p>
                 ) : null}

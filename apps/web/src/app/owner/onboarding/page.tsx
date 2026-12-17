@@ -15,14 +15,8 @@ import {
 import { formatSgd } from "@web/lib/format";
 import { Check, Clock, MapPin, Package } from "lucide-react";
 import type { Metadata } from "next";
-import Image, { type StaticImageData } from "next/image";
 import NextLink from "next/link";
 import { type ReactNode, Suspense } from "react";
-import cup from "../../(marketing)/models/cup.webp";
-import organiser from "../../(marketing)/models/organiser.webp";
-import planter from "../../(marketing)/models/planter.webp";
-import shelf from "../../(marketing)/models/shelf.webp";
-import vase from "../../(marketing)/models/vase.webp";
 import { FilamentForm } from "./components/filament-form";
 import { GoLiveCard } from "./components/go-live-card";
 import { PickupForm } from "./components/pickup-form";
@@ -218,7 +212,7 @@ async function Onboarding({ searchParams }: Props) {
       maxValue={5}
       valueLabel={`${state.doneCount} of 5 done`}
     >
-      <ProgressBar.Track className="h-2 rounded-full bg-separator">
+      <ProgressBar.Track>
         <ProgressBar.Fill />
       </ProgressBar.Track>
     </ProgressBar>
@@ -237,85 +231,83 @@ async function Onboarding({ searchParams }: Props) {
 
   if (!active)
     return (
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-14 md:pt-4">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
         <Intro />
-        <section aria-labelledby="setup-h" className="flex flex-col gap-5">
+        <section aria-labelledby="setup-h" className="flex flex-col gap-4">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2
-                id="setup-h"
-                className="text-[26px] leading-[1.1] font-extrabold tracking-[-0.025em] md:text-[30px]"
-              >
+              <h2 id="setup-h" className="font-semibold text-lg">
                 Set up five things
               </h2>
-              <span className="text-[15px] text-muted">
+              <span className="text-muted text-sm">
                 About <span className="font-mono tabular-nums">5</span> minutes
                 · <DoneCount state={state} />
               </span>
             </div>
             {progress}
           </div>
-          <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {SETUP_STEPS.map((s, i) => (
-              <li key={s} className="flex">
-                <StepCard
-                  step={s}
-                  n={i + 1}
-                  done={state[s]}
-                  isNext={s === nextStep}
-                  summary={summary(s, profile, options.materials)}
-                  todo={s === "printers" ? photosNeeded(profile) : undefined}
-                />
-              </li>
-            ))}
-          </ul>
+          <Card>
+            <Card.Content>
+              <ul className="flex flex-col divide-y divide-separator">
+                {SETUP_STEPS.map((s, i) => (
+                  <li key={s} className="py-4 first:pt-0 last:pb-0">
+                    <StepRow
+                      step={s}
+                      n={i + 1}
+                      done={state[s]}
+                      isNext={s === nextStep}
+                      summary={summary(s, profile, options.materials)}
+                      todo={
+                        s === "printers" ? photosNeeded(profile) : undefined
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            </Card.Content>
+          </Card>
           {goLive}
         </section>
       </div>
     );
 
   return (
-    <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4 md:pt-4">
-      <div className="mb-3 flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-          <h1
-            id="setup-h"
-            className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em] md:text-[44px]"
-          >
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <header className="mb-2 flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 id="setup-h" className="font-semibold text-2xl">
             Set up five things
           </h1>
-          <span className="pb-1 text-[15px] text-muted">
+          <span className="text-muted text-sm">
             <DoneCount state={state} />
           </span>
         </div>
         {progress}
-      </div>
+      </header>
 
       {SETUP_STEPS.map((s, i) =>
         s === active ? (
-          <Card key={s} className="gap-6 border-2 border-foreground p-5 md:p-7">
-            <div className="flex items-start gap-4">
-              <StepBadge state="active" n={i + 1} />
-              <div>
-                <h2 className="text-[22px] font-bold tracking-[-0.01em]">
-                  {STEP_COPY[s].title}
-                </h2>
-                <p className="mt-1 text-[15px] text-muted">
-                  {STEP_COPY[s].active}
-                </p>
-              </div>
-            </div>
-            <div className="md:pl-[52px]">{forms[s]}</div>
+          <Card key={s} role="region" aria-labelledby={`step-${s}-h`}>
+            <Card.Header>
+              <Card.Title id={`step-${s}-h`}>
+                {i + 1}. {STEP_COPY[s].title}
+              </Card.Title>
+              <Card.Description>{STEP_COPY[s].active}</Card.Description>
+            </Card.Header>
+            <Card.Content>{forms[s]}</Card.Content>
           </Card>
         ) : (
-          <StepRow
-            key={s}
-            step={s}
-            n={i + 1}
-            done={state[s]}
-            summary={summary(s, profile, options.materials)}
-            todo={s === "printers" ? photosNeeded(profile) : undefined}
-          />
+          <Card key={s}>
+            <Card.Content>
+              <StepRow
+                step={s}
+                n={i + 1}
+                done={state[s]}
+                summary={summary(s, profile, options.materials)}
+                todo={s === "printers" ? photosNeeded(profile) : undefined}
+              />
+            </Card.Content>
+          </Card>
         ),
       )}
 
@@ -323,34 +315,6 @@ async function Onboarding({ searchParams }: Props) {
     </div>
   );
 }
-
-const COLLAGE: {
-  src: StaticImageData;
-  className: string;
-}[] = [
-  {
-    src: shelf,
-    className: "top-6 left-[122px] size-[220px] rotate-[4deg] rounded-3xl",
-  },
-  {
-    src: cup,
-    className: "top-24 left-0 size-[170px] -rotate-[9deg] rounded-[22px]",
-  },
-  {
-    src: vase,
-    className: "top-[130px] left-[304px] size-40 rotate-[9deg] rounded-[22px]",
-  },
-  {
-    src: organiser,
-    className:
-      "top-[270px] left-[70px] size-[150px] -rotate-[4deg] rounded-[20px]",
-  },
-  {
-    src: planter,
-    className:
-      "top-[288px] left-[236px] size-[140px] rotate-[6deg] rounded-[20px]",
-  },
-];
 
 function Intro() {
   const points = [
@@ -390,55 +354,28 @@ function Intro() {
     },
   ];
   return (
-    <section
-      aria-labelledby="intro-h"
-      className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_480px]"
-    >
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-3.5">
-          <h1
-            id="intro-h"
-            className="text-[36px] leading-[1.05] font-extrabold tracking-[-0.03em] md:text-[52px]"
-          >
-            Print for people near you
-          </h1>
-          <p className="text-[17px] text-muted md:text-[19px]">
-            Makers are people near you with a 3D printer. You print, they
-            collect.
-          </p>
-        </div>
-        <ul className="flex flex-col gap-3.5">
-          {points.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex items-start gap-3.5">
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-separator bg-surface"
-              >
-                <Icon className="size-[22px] text-foreground" />
-              </span>
-              <span>
-                <span className="block font-semibold">{title}</span>
-                <span className="block text-[15px] text-muted">{text}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="rounded-[14px] bg-default-soft px-4 py-3.5 text-[15px] text-default-soft-foreground">
-          You stay a customer too. Your Saved, Cart and Orders in the app don't
-          change, and you're never offered as a maker for your own requests.
+    <section aria-labelledby="intro-h" className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 id="intro-h" className="font-semibold text-2xl">
+          Print for people near you
+        </h1>
+        <p className="text-muted text-sm">
+          Makers are people near you with a 3D printer. You print, they collect.
         </p>
-      </div>
-      <div aria-hidden="true" className="relative hidden h-[460px] lg:block">
-        {COLLAGE.map(({ src, className }) => (
-          <Image
-            key={src.src}
-            src={src}
-            alt=""
-            sizes="220px"
-            className={`absolute object-cover shadow-[0_14px_34px_rgb(28_25_23/0.18)] ${className}`}
-          />
+      </header>
+      <ul className="grid gap-6 md:grid-cols-3">
+        {points.map(({ icon: Icon, title, text }) => (
+          <li key={title} className="flex flex-col gap-2">
+            <Icon aria-hidden="true" className="size-5 text-muted" />
+            <span className="font-medium">{title}</span>
+            <span className="text-muted text-sm">{text}</span>
+          </li>
         ))}
-      </div>
+      </ul>
+      <p className="text-muted text-sm">
+        You stay a customer too. Your Saved, Cart and Orders in the app don't
+        change, and you're never offered as a maker for your own requests.
+      </p>
     </section>
   );
 }
@@ -463,9 +400,9 @@ function StepBadge({
     return (
       <span
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground"
       >
-        <Check className="size-[18px]" strokeWidth={2.5} />
+        <Check className="size-4" />
       </span>
     );
   return (
@@ -473,8 +410,8 @@ function StepBadge({
       aria-hidden="true"
       className={
         state === "active"
-          ? "flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-base font-bold text-accent-foreground"
-          : "flex size-9 shrink-0 items-center justify-center rounded-full bg-default-soft font-mono text-base font-bold text-default-soft-foreground"
+          ? "flex size-8 shrink-0 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground text-sm tabular-nums"
+          : "flex size-8 shrink-0 items-center justify-center rounded-full bg-default font-medium text-default-foreground text-sm tabular-nums"
       }
     >
       {n}
@@ -482,15 +419,12 @@ function StepBadge({
   );
 }
 
-const EDIT_LINK =
-  "flex h-11 shrink-0 items-center px-3 font-semibold text-link hover:text-[#9a3412]";
-
-/** One step on the overview, in the three-column grid. */
-function StepCard({
+/** One setup step: what it is, where it stands, and the way in. */
+function StepRow({
   step,
   n,
   done,
-  isNext,
+  isNext = false,
   summary,
   todo,
 }: {
@@ -498,7 +432,7 @@ function StepCard({
   n: number;
   done: boolean;
   /** The first step still to do gets the primary button. */
-  isNext: boolean;
+  isNext?: boolean;
   summary: string;
   /** Shown instead of "Not set up" when the step is started but not done. */
   todo?: string;
@@ -506,17 +440,11 @@ function StepCard({
   const copy = STEP_COPY[step];
   const href = `/owner/onboarding?step=${step}`;
   return (
-    <Card className="flex-1 gap-4 p-6">
+    <div className="flex flex-wrap items-center gap-4">
       <StepBadge state={done ? "done" : isNext ? "active" : "todo"} n={n} />
-      <div className="flex flex-1 flex-col gap-1">
-        <h3 className="text-[19px] font-bold">{copy.title}</h3>
-        <p
-          className={
-            done
-              ? "text-[15px] text-default-soft-foreground"
-              : "text-[15px] text-muted"
-          }
-        >
+      <div className="min-w-0 flex-1">
+        <h3 className="font-medium">{copy.title}</h3>
+        <p className="text-muted text-sm">
           {done ? summary : (todo ?? `Not set up. ${copy.help}`)}
         </p>
       </div>
@@ -524,73 +452,24 @@ function StepCard({
         <NextLink
           href={href}
           aria-label={`Edit ${copy.title.toLowerCase()}`}
-          className={`${EDIT_LINK} -ml-3 self-start`}
+          className={buttonVariants({ variant: "ghost" })}
         >
           Edit
         </NextLink>
       ) : (
         <NextLink
           href={href}
-          className={`${buttonVariants({ variant: isNext ? "primary" : "outline" })} self-start`}
+          className={buttonVariants({
+            variant: isNext ? "primary" : "outline",
+          })}
         >
           {copy.cta}
         </NextLink>
       )}
-    </Card>
+    </div>
   );
 }
 
-/** A step above or below the one being edited. */
-function StepRow({
-  step,
-  n,
-  done,
-  summary,
-  todo,
-}: {
-  step: SetupStep;
-  n: number;
-  done: boolean;
-  summary: string;
-  /** Shown instead of "Not set up" when the step is started but not done. */
-  todo?: string;
-}) {
-  const copy = STEP_COPY[step];
-  const href = `/owner/onboarding?step=${step}`;
-  return (
-    <Card className="flex-row items-center gap-4 px-6 py-5">
-      <StepBadge state={done ? "done" : "todo"} n={n} />
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[17px] font-semibold">{copy.title}</h2>
-        <p
-          className={
-            done
-              ? "mt-0.5 text-[15px] text-default-soft-foreground"
-              : "mt-0.5 text-[15px] text-muted"
-          }
-        >
-          {done ? summary : (todo ?? "Not set up")}
-        </p>
-      </div>
-      {done ? (
-        <NextLink
-          href={href}
-          aria-label={`Edit ${copy.title.toLowerCase()}`}
-          className={EDIT_LINK}
-        >
-          Edit
-        </NextLink>
-      ) : (
-        <NextLink
-          href={href}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          {copy.cta}
-        </NextLink>
-      )}
-    </Card>
-  );
-}
 function summary(
   step: SetupStep,
   profile: OwnerProfile,

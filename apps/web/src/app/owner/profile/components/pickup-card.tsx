@@ -67,10 +67,10 @@ export function PickupCard({
   return (
     <Card>
       <Card.Header className="flex-row items-start justify-between gap-4">
-        <h2 className="text-[17px] font-semibold">Pickup location</h2>
+        <Card.Title>Pickup location</Card.Title>
         <SaveStatus isPending={autosave.isPending} saved={autosave.saved} />
       </Card.Header>
-      <Card.Content className="gap-3.5">
+      <Card.Content className="gap-4">
         <SaveError error={areaError} />
         <Select
           fullWidth
@@ -96,7 +96,7 @@ export function PickupCard({
               ))}
             </ListBox>
           </Select.Popover>
-          <Description>Shown to customers choosing a maker</Description>
+          <Description>Shown to customers choosing a Maker</Description>
         </Select>
         <TextField
           fullWidth

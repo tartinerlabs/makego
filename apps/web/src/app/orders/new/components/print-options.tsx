@@ -1,14 +1,12 @@
 "use client";
 
 import {
-  Button,
   Card,
   Chip,
   ColorSwatchPicker,
   Description,
   Label,
   NumberField,
-  Separator,
   TextArea,
   TextField,
 } from "@heroui/react";
@@ -32,8 +30,6 @@ type Props = {
   notes: string;
   onNotesChange: (notes: string) => void;
   showEstimate: boolean;
-  canReview: boolean;
-  onReview: () => void;
 };
 
 /** Step 1, right column: material, colour, quantity and notes. */
@@ -49,19 +45,13 @@ export function PrintOptions({
   notes,
   onNotesChange,
   showEstimate,
-  canReview,
-  onReview,
 }: Props) {
   const colour = colours.find((c) => c.id === colourId);
 
   return (
-    <Card className="min-w-0 border border-border md:p-6">
+    <Card className="min-w-0">
       <Card.Header>
-        <Card.Title
-          id="options-h"
-          className="text-[17px] leading-6 font-semibold"
-          render={(p) => <h2 {...p} />}
-        >
+        <Card.Title id="options-h" render={(p) => <h2 {...p} />}>
           Print options
         </Card.Title>
       </Card.Header>
@@ -97,8 +87,8 @@ export function PrintOptions({
             <span id="colour-label" className="text-sm font-semibold">
               Colour
             </span>
-            <p id="colour-help" className="text-[13px] text-muted">
-              In stock with owners near you
+            <p id="colour-help" className="text-sm text-muted">
+              In stock with Makers near you
             </p>
           </div>
           <ColorSwatchPicker
@@ -155,23 +145,10 @@ export function PrintOptions({
         </NumberField>
 
         <TextField value={notes} onChange={onNotesChange}>
-          <Label className="font-semibold">Notes for the owner</Label>
+          <Label className="font-semibold">Notes for the Maker</Label>
           <TextArea rows={3} maxLength={500} />
           <Description>Optional</Description>
         </TextField>
-
-        <Separator />
-
-        <div className="flex flex-col gap-2">
-          <Button fullWidth isDisabled={!canReview} onPress={onReview}>
-            Review order
-          </Button>
-          {!canReview && (
-            <p className="text-center text-[13px] text-muted">
-              Add a model, then choose a material and colour.
-            </p>
-          )}
-        </div>
       </Card.Content>
     </Card>
   );

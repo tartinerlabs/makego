@@ -16,8 +16,8 @@ export const metadata: Metadata = { title: "Profile and stock" };
 
 export default function ProfilePage() {
   return (
-    <div className="grid w-full gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-6">
+    <div className="grid gap-6 pt-6 2xl:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-6 2xl:col-span-2">
         <Suspense fallback={<HeaderSkeleton />}>
           <Header />
         </Suspense>
@@ -25,15 +25,10 @@ export default function ProfilePage() {
           <ProfileSections />
         </Suspense>
       </div>
-      <aside
-        aria-label="How customers see you"
-        className="hidden min-[1400px]:block"
-      >
-        <div className="sticky top-6 flex flex-col gap-4">
-          <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}>
-            <CustomerPreview />
-          </Suspense>
-        </div>
+      <aside aria-label="How customers see you" className="2xl:pt-20">
+        <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}>
+          <CustomerPreview />
+        </Suspense>
       </aside>
     </div>
   );
@@ -72,21 +67,21 @@ async function ProfileSections() {
         stock={profile.stock}
         palette={[...palette.values()]}
       />
-      <div className="grid gap-6 md:grid-cols-2">
-        <PickupCard
-          area={profile.area}
-          postalCode={profile.postalCode}
-          areas={options.areas}
-        />
-        <PrinterCard
-          printers={profile.printers}
-          printsDone={profile.printsDone}
-        />
-      </div>
+      <PickupCard
+        area={profile.area}
+        postalCode={profile.postalCode}
+        areas={options.areas}
+      />
+      <PrinterCard
+        printers={profile.printers}
+        printsDone={profile.printsDone}
+      />
       <MakerProfileCard profile={profile.profile} />
       <PricesCard prices={profile.prices} materials={options.materials} />
       <Card id="alerts" className="scroll-mt-6">
-        <AlertSettings emailAlerts={profile.emailAlerts} />
+        <Card.Content>
+          <AlertSettings emailAlerts={profile.emailAlerts} />
+        </Card.Content>
       </Card>
     </>
   );
@@ -117,15 +112,13 @@ function SectionsSkeleton() {
           <Skeleton key={i} className="h-10 w-full rounded-lg" />
         ))}
       </Card>
-      <div className="grid gap-6 md:grid-cols-2">
-        {[0, 1].map((i) => (
-          <Card key={i} aria-hidden="true" className="gap-4">
-            <Skeleton className="h-5 w-32 rounded-lg" />
-            <Skeleton className="h-11 w-full rounded-lg" />
-            <Skeleton className="h-11 w-full rounded-lg" />
-          </Card>
-        ))}
-      </div>
+      {[0, 1].map((i) => (
+        <Card key={i} aria-hidden="true" className="gap-4">
+          <Skeleton className="h-5 w-32 rounded-lg" />
+          <Skeleton className="h-11 w-full rounded-lg" />
+          <Skeleton className="h-11 w-full rounded-lg" />
+        </Card>
+      ))}
     </>
   );
 }
@@ -144,14 +137,14 @@ async function CustomerPreview() {
   const stocked = profile.stock.filter((s) => s.colours.length > 0);
 
   return (
-    <Card className="gap-4">
-      <div>
-        <h2 className="font-semibold">How customers see you</h2>
-        <p className="text-sm text-muted">
-          Shown when they choose a maker. Updates as you edit.
-        </p>
-      </div>
-      <div className="flex flex-col gap-4 rounded-xl border border-separator bg-background p-4">
+    <Card>
+      <Card.Header>
+        <Card.Title>How customers see you</Card.Title>
+        <Card.Description>
+          Shown when they choose a Maker. Updates as you edit.
+        </Card.Description>
+      </Card.Header>
+      <Card.Content className="gap-4">
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
@@ -166,14 +159,14 @@ async function CustomerPreview() {
             </p>
           </div>
         </div>
-        <dl className="grid grid-cols-2 divide-x divide-separator rounded-lg bg-surface text-center">
-          <div className="px-2 py-2.5">
+        <dl className="grid grid-cols-2 gap-4">
+          <div>
             <dt className="text-xs text-muted">Orders done</dt>
             <dd className="font-mono font-semibold tabular-nums">
-              {profile.printsDone > 0 ? profile.printsDone : "New maker"}
+              {profile.printsDone > 0 ? profile.printsDone : "New Maker"}
             </dd>
           </div>
-          <div className="px-2 py-2.5">
+          <div>
             <dt className="text-xs text-muted">Making since</dt>
             <dd className="font-mono font-semibold tabular-nums">{since}</dd>
           </div>
@@ -215,7 +208,7 @@ async function CustomerPreview() {
                     <span
                       key={c.id}
                       title={c.name}
-                      className="size-3.5 rounded-full border border-foreground/15"
+                      className="size-3.5 rounded-full border border-border"
                       style={{ backgroundColor: c.hex }}
                     />
                   ))}
@@ -230,10 +223,10 @@ async function CustomerPreview() {
             <p className="text-sm">{profile.profile.hours}</p>
           </div>
         )}
-      </div>
-      <p className="text-xs text-muted">
+      </Card.Content>
+      <Card.Footer className="text-muted text-xs">
         Customers never see your rates, phone or postal code before you accept.
-      </p>
+      </Card.Footer>
     </Card>
   );
 }

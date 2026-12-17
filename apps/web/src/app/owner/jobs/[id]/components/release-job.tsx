@@ -55,11 +55,9 @@ export function ReleaseJob({ jobId, models, firstName }: Props) {
   };
 
   return (
-    <Card role="region" aria-labelledby="release-heading" className="gap-3">
+    <Card role="region" aria-labelledby="release-heading">
       <Card.Header>
-        <h2 id="release-heading" className="text-[17px] font-semibold">
-          Can't finish this order?
-        </h2>
+        <Card.Title id="release-heading">Can't finish this order?</Card.Title>
         <Card.Description>
           Releasing returns the whole order
           {models > 1 && (

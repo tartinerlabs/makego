@@ -8,7 +8,7 @@ export function PrinterCard({ printers, printsDone }: Props) {
   return (
     <Card>
       <Card.Header>
-        <h2 className="text-[17px] font-semibold">Printers</h2>
+        <Card.Title>Printers</Card.Title>
         <Card.Description>
           A request comes to you if it fits any one of them. Each needs a photo,
           which only Tinkroo sees.
@@ -16,10 +16,10 @@ export function PrinterCard({ printers, printsDone }: Props) {
       </Card.Header>
       <Card.Content className="gap-3.5">
         <PrintersList printers={printers} fromProfile />
-        <div className="rounded-xl bg-background p-3">
-          <p className="text-[13px] text-muted">Prints done</p>
-          <p className="font-mono font-medium tabular-nums">{printsDone}</p>
-        </div>
+        <dl className="flex flex-col gap-0.5">
+          <dt className="text-muted text-sm">Prints done</dt>
+          <dd className="font-medium font-mono tabular-nums">{printsDone}</dd>
+        </dl>
       </Card.Content>
     </Card>
   );

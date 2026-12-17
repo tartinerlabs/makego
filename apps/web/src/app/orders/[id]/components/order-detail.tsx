@@ -84,22 +84,23 @@ export async function OrderDetail({
   return (
     <>
       <OrderBreadcrumbs id={order.id} />
-      <div className="mb-7 flex flex-wrap items-center gap-3">
-        <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
-          {order.title}
-        </h1>
-        <StatusChip status={order.status} />
-        <span className="grow" />
-        <span className="text-[13px] text-muted">
-          Ordered <Num>{formatDateTime(order.createdAt)}</Num>
-        </span>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-semibold text-2xl">{order.title}</h1>
+            <StatusChip status={order.status} />
+          </div>
+          <p className="text-muted text-sm">
+            Ordered <Num>{formatDateTime(order.createdAt)}</Num>
+          </p>
+        </header>
         {order.status === "requested" && !notice ? (
           <CancelOrderButton orderId={order.id} title={order.title} />
         ) : null}
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           {order.status === "collected" ? (
             <CollectedCard order={order} />
           ) : null}
@@ -124,7 +125,7 @@ export async function OrderDetail({
 
 function CollectedCard({ order }: { order: Order }) {
   const at = order.events.findLast((e) => e.status === "collected")?.at;
-  const owner = order.owner?.name ?? "the owner";
+  const owner = order.owner?.name ?? "the Maker";
   return (
     <Card
       role="status"
@@ -134,7 +135,7 @@ function CollectedCard({ order }: { order: Order }) {
       <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success-soft-foreground">
         <Check />
       </span>
-      <h2 id="done-h" className="text-[22px] font-semibold tracking-[-0.02em]">
+      <h2 id="done-h" className="font-semibold text-xl">
         Collected
       </h2>
       <p className="text-default-soft-foreground">
@@ -147,8 +148,8 @@ function CollectedCard({ order }: { order: Order }) {
         ) : null}
         .
       </p>
-      <p className="text-[13px] text-muted">
-        {order.owner ? `${order.owner.name}'s` : "The owner's"} address is
+      <p className="text-sm text-muted">
+        {order.owner ? `${order.owner.name}'s` : "The Maker's"} address is
         hidden again.
       </p>
       <div className="mt-2 grid w-full max-w-md gap-2 sm:grid-cols-2">
@@ -191,7 +192,7 @@ function PickupCard({ order }: { order: Order }) {
   if (order.status === "collected" || order.status === "cancelled") return null;
 
   if (order.status === "ready" && order.pickup) {
-    const owner = order.owner?.name ?? "The owner";
+    const owner = order.owner?.name ?? "The Maker";
     return (
       <Card aria-labelledby="pickup-h">
         <Card.Header>
@@ -206,7 +207,7 @@ function PickupCard({ order }: { order: Order }) {
               <p className="font-medium tabular-nums">
                 {order.pickup.postalCode}
               </p>
-              <p className="text-[13px] text-muted">{order.pickupArea}</p>
+              <p className="text-sm text-muted">{order.pickupArea}</p>
             </div>
           </div>
           {order.pickup.window ? (
@@ -216,16 +217,16 @@ function PickupCard({ order }: { order: Order }) {
                 <p className="font-medium tabular-nums">
                   {order.pickup.window}
                 </p>
-                <p className="text-[13px] text-muted">
+                <p className="text-sm text-muted">
                   {owner} will be home in this window
                 </p>
               </div>
             </div>
           ) : null}
           {order.collectionCode ? (
-            <div className="rounded-xl bg-background p-4 text-center">
-              <p className="text-[13px] text-muted">Show this code at pickup</p>
-              <p className="mt-0.5 font-mono text-[32px] font-medium tracking-[0.18em] tabular-nums">
+            <div className="rounded-xl bg-surface-secondary p-4 text-center">
+              <p className="text-sm text-muted">Show this code at pickup</p>
+              <p className="mt-1 font-medium font-mono text-3xl tabular-nums tracking-widest">
                 {order.collectionCode}
               </p>
             </div>
@@ -253,7 +254,7 @@ function PickupCard({ order }: { order: Order }) {
             The exact address and a pickup window appear here once your order is
             ready to collect.
           </Card.Description>
-          <span className="mt-2 flex items-center gap-1.5 text-[13px] text-muted">
+          <span className="mt-2 flex items-center gap-1.5 text-sm text-muted">
             <Lock />
             Hidden until ready
           </span>
@@ -328,8 +329,8 @@ function ModelCard({ order }: { order: Order }) {
           ))}
         </dl>
         {order.notes ? (
-          <div className="rounded-xl bg-background px-3.5 py-3 text-sm">
-            <p className="mb-0.5 text-[13px] text-muted">Your notes</p>
+          <div className="rounded-xl bg-surface-secondary px-3.5 py-3 text-sm">
+            <p className="mb-0.5 text-sm text-muted">Your notes</p>
             <p>{order.notes}</p>
           </div>
         ) : null}
@@ -343,7 +344,7 @@ function OwnerCard({ owner }: { owner: NonNullable<Order["owner"]> }) {
     <Card aria-labelledby="owner-h">
       <Card.Header>
         <Card.Title id="owner-h" aria-level={2}>
-          Printer owner
+          Maker
         </Card.Title>
       </Card.Header>
       <Card.Content className="flex-row items-center gap-3">
@@ -352,7 +353,7 @@ function OwnerCard({ owner }: { owner: NonNullable<Order["owner"]> }) {
         </AvatarRoot>
         <div>
           <p className="font-medium">{owner.name}</p>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm text-muted">
             {owner.area} · {owner.printer} · <Num>{owner.printsDone}</Num>{" "}
             prints
           </p>
@@ -381,13 +382,13 @@ function PriceCard({
           <span className="text-sm text-muted">
             {name ? `${name}'s price` : "Maker's price"}
           </span>
-          <span className="text-[22px] font-semibold tabular-nums">
+          <span className="font-semibold text-xl tabular-nums">
             {formatSgd(quote.totalCents)}
           </span>
         </div>
         {quote.note ? (
-          <div className="rounded-xl bg-background px-3.5 py-3 text-sm">
-            <p className="mb-0.5 text-[13px] text-muted">
+          <div className="rounded-xl bg-surface-secondary px-3.5 py-3 text-sm">
+            <p className="mb-0.5 text-sm text-muted">
               Note from {name ?? "the Maker"}
             </p>
             <p>{quote.note}</p>

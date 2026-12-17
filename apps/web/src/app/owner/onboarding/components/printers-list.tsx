@@ -136,7 +136,7 @@ export function PrintersList({ printers, fromProfile }: Props) {
         onOpenChange={(open) => !open && setRemoving(null)}
       >
         <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[400px]">
+          <AlertDialog.Dialog className="sm:max-w-sm">
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
               <AlertDialog.Heading>Remove this printer?</AlertDialog.Heading>

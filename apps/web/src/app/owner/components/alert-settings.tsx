@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Link, Switch, toast } from "@heroui/react";
+import { Alert, Button, Link, Switch, toast } from "@heroui/react";
 import { setEmailAlertsAction } from "@web/lib/actions";
 import { authClient } from "@web/lib/auth-client";
 import { Bell, BellOff, Mail } from "lucide-react";
@@ -56,7 +56,7 @@ export function AlertSettings({
         <h3 id="alerts-h" className="font-semibold">
           How you'll hear about new requests
         </h3>
-        <p className="mt-0.5 text-sm text-default-soft-foreground">
+        <p className="mt-0.5 text-muted text-sm">
           Requests expire after{" "}
           <span className="font-mono tabular-nums">24</span> hours, so we tell
           you as soon as one arrives. Only about requests and your jobs.
@@ -113,7 +113,7 @@ export function AlertSettings({
           )}
         </li>
       </ul>
-      {footnote && <p className="text-[13px] text-muted">{footnote}</p>}
+      {footnote && <p className="text-muted text-sm">{footnote}</p>}
     </section>
   );
 }
@@ -132,19 +132,23 @@ export function AlertsBar({ emailAlerts }: { emailAlerts: boolean }) {
           : "Alerts are off. Check Requests often: each one expires after 24 hours.";
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-default-soft px-4 py-2.5 text-sm text-default-soft-foreground">
-      {emailAlerts || browser ? (
-        <Bell aria-hidden="true" className="size-4 shrink-0" />
-      ) : (
-        <BellOff aria-hidden="true" className="size-4 shrink-0" />
-      )}
-      <span className="min-w-0 flex-1">{text}</span>
-      {permission === "default" && (
-        <Button size="sm" variant="outline" onPress={turnOn}>
-          Turn on
-        </Button>
-      )}
-      <Link href="/owner/profile#alerts">Alert settings</Link>
-    </div>
+    <Alert status="default">
+      <Alert.Indicator>
+        {emailAlerts || browser ? <Bell /> : <BellOff />}
+      </Alert.Indicator>
+      <Alert.Content>
+        <Alert.Description>{text}</Alert.Description>
+      </Alert.Content>
+      <div className="flex shrink-0 items-center gap-3">
+        {permission === "default" && (
+          <Button size="sm" variant="outline" onPress={turnOn}>
+            Turn on
+          </Button>
+        )}
+        <Link href="/owner/profile#alerts" className="text-sm">
+          Alert settings
+        </Link>
+      </div>
+    </Alert>
   );
 }

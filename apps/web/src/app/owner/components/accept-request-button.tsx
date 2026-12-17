@@ -157,7 +157,7 @@ export function AcceptRequestButton({
         <Modal.Container size="md" scroll="inside">
           <Modal.Dialog>
             <Modal.CloseTrigger />
-            <Modal.Header className="border-b border-separator pb-4">
+            <Modal.Header>
               <Modal.Heading>
                 Accept order <span className="font-mono">{request.id}</span>?
               </Modal.Heading>
@@ -178,12 +178,12 @@ export function AcceptRequestButton({
             <Modal.Body className="flex flex-col gap-5">
               <ul
                 aria-label="Models in this order"
-                className="border-t border-separator"
+                className="flex flex-col divide-y divide-separator"
               >
                 {request.lines.map((line) => (
                   <li
                     key={line.id}
-                    className="flex items-center gap-3 border-b border-separator py-2.5 text-sm"
+                    className="flex items-center gap-3 py-2 text-sm"
                   >
                     <span
                       aria-hidden="true"
@@ -192,7 +192,7 @@ export function AcceptRequestButton({
                     />
                     <span className="min-w-0 grow">
                       <span className="block font-medium">{line.name}</span>
-                      <span className="block text-[13px] text-muted">
+                      <span className="block text-sm text-muted">
                         {MATERIAL_NAME[line.material]} · {line.colour.name} ·{" "}
                         <span className="font-mono tabular-nums">
                           ×{line.quantity}
@@ -202,12 +202,12 @@ export function AcceptRequestButton({
                     {line.sourceUrl ? (
                       <ModelLink
                         url={line.sourceUrl}
-                        className="text-[13px] whitespace-nowrap"
+                        className="text-sm whitespace-nowrap"
                       />
                     ) : (
                       line.grams !== undefined &&
                       line.minutes !== undefined && (
-                        <span className="text-right text-[13px] whitespace-nowrap text-default-soft-foreground font-mono tabular-nums">
+                        <span className="text-right text-sm whitespace-nowrap text-default-soft-foreground font-mono tabular-nums">
                           {line.grams} g · {formatMinutes(line.minutes)}
                         </span>
                       )
@@ -232,34 +232,26 @@ export function AcceptRequestButton({
                 }}
                 isRequired
                 isDisabled={isPending}
-                className="grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_200px]"
               >
-                <Label className="text-[15px] font-medium sm:col-start-1 sm:row-start-1">
-                  Your total for this order
-                </Label>
-                <NumberField.Group className="h-[52px] grid-cols-[auto_1fr] sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-end">
-                  <span
-                    id={totalPrefixId}
-                    className="pl-3.5 text-default-soft-foreground"
-                  >
+                <Label>Your total for this order</Label>
+                <NumberField.Group>
+                  <span id={totalPrefixId} className="pl-3 text-muted">
                     S$
                   </span>
-                  <NumberField.Input className="text-right font-mono text-[22px] font-medium tabular-nums" />
+                  <NumberField.Input className="font-mono tabular-nums" />
                 </NumberField.Group>
-                <Description className="sm:col-start-1 sm:row-start-2">
+                <Description>
                   One price for everything. The customer pays it before you
                   start printing.
                 </Description>
-                <FieldError className="sm:col-span-2">{totalError}</FieldError>
+                <FieldError>{totalError}</FieldError>
               </NumberField>
 
-              <div className="flex flex-col gap-2 rounded-xl border border-separator bg-background px-3.5 py-3 text-sm">
+              <div className="flex flex-col gap-2 rounded-xl bg-surface-secondary p-4 text-sm">
                 {prices ? (
                   <>
                     <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="text-xs font-semibold tracking-[0.04em] text-muted uppercase">
-                        Your rates
-                      </h3>
+                      <h3 className="font-medium">Your rates</h3>
                       <Link
                         href="/owner/onboarding?step=prices"
                         className="font-semibold no-underline"
@@ -267,11 +259,11 @@ export function AcceptRequestButton({
                         Edit rates
                       </Link>
                     </div>
-                    <dl className="grid gap-x-5 gap-y-1 text-[13px] sm:grid-cols-2">
+                    <dl className="grid gap-x-5 gap-y-1 text-sm sm:grid-cols-2">
                       {rateRows(prices).map(([k, v]) => (
                         <div
                           key={k}
-                          className="flex justify-between gap-2 border-b border-separator py-[3px]"
+                          className="flex justify-between gap-2 py-1"
                         >
                           <dt className="text-muted">{k}</dt>
                           <dd className="text-right font-mono tabular-nums">
@@ -281,7 +273,7 @@ export function AcceptRequestButton({
                       ))}
                     </dl>
                     {facts.length > 0 && (
-                      <p className="text-[13px] text-default-soft-foreground tabular-nums">
+                      <p className="text-sm text-default-soft-foreground tabular-nums">
                         This order: {facts.join(" · ")}.
                       </p>
                     )}
@@ -295,7 +287,7 @@ export function AcceptRequestButton({
               </div>
 
               <TextField value={note} onChange={setNote} isDisabled={isPending}>
-                <Label className="text-[15px] font-medium">
+                <Label>
                   Note for the customer{" "}
                   <span className="font-normal text-muted">(optional)</span>
                 </Label>
@@ -316,11 +308,7 @@ export function AcceptRequestButton({
               >
                 <Label className="col-span-full">When will it be ready?</Label>
                 {readyOn.map((d) => (
-                  <RadioButtonGroup.Item
-                    key={d.isoDate}
-                    value={d.isoDate}
-                    className="rounded-[10px]! border-field-border! px-3! py-2.5! data-[selected=true]:border-transparent! data-[selected=true]:bg-[#ffedd5]! data-[selected=true]:ring-link!"
-                  >
+                  <RadioButtonGroup.Item key={d.isoDate} value={d.isoDate}>
                     <RadioButtonGroup.Indicator />
                     <RadioButtonGroup.ItemContent>
                       <Label>{d.suggested ? "Suggested" : d.label}</Label>
@@ -330,7 +318,7 @@ export function AcceptRequestButton({
                     </RadioButtonGroup.ItemContent>
                   </RadioButtonGroup.Item>
                 ))}
-                <Description className="col-span-full text-[13px] text-pretty">
+                <Description className="col-span-full text-pretty">
                   {known && request.minutes !== undefined ? (
                     <>
                       About{" "}
@@ -350,10 +338,13 @@ export function AcceptRequestButton({
                 </Description>
               </RadioButtonGroup>
 
-              <ul className="flex flex-col gap-2.5 rounded-[10px] bg-background px-3.5 py-3 text-sm text-default-soft-foreground [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0">
+              <ul className="flex flex-col gap-2.5 text-muted text-sm">
                 {linked && (
                   <li className="flex items-start gap-2.5">
-                    <LinkIcon aria-hidden="true" />
+                    <LinkIcon
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0"
+                    />
                     <span>
                       Linked models come with no size or estimates. Open each
                       link and check it fits your printer before you accept.
@@ -361,14 +352,20 @@ export function AcceptRequestButton({
                   </li>
                 )}
                 <li className="flex items-start gap-2.5">
-                  <Wallet aria-hidden="true" />
+                  <Wallet
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0"
+                  />
                   <span>
                     The customer sees your total and your note, then pays or
                     chooses another maker. You start printing once they've paid.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <Users aria-hidden="true" />
+                  <Users
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0"
+                  />
                   <span>
                     {request.otherOwners > 0
                       ? `Sent to you and ${plural(request.otherOwners, "other maker")}. The first to accept gets it.`
@@ -380,7 +377,10 @@ export function AcceptRequestButton({
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <MapPin aria-hidden="true" />
+                  <MapPin
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0"
+                  />
                   <span>
                     After you accept, the customer sees your postal code,{" "}
                     <span className="font-mono tabular-nums">{postalCode}</span>{" "}
@@ -401,7 +401,7 @@ export function AcceptRequestButton({
                 )}
               </div>
             </Modal.Body>
-            <Modal.Footer className="border-t border-separator pt-4">
+            <Modal.Footer>
               <Button slot="close" variant="outline" isDisabled={isPending}>
                 Cancel
               </Button>

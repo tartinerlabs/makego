@@ -62,13 +62,11 @@ const sections = [
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto flex w-full max-w-[720px] flex-col gap-8 px-6 py-12">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-12">
       <header className="flex flex-col gap-2">
-        <h1 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[34px]">
-          Privacy Policy
-        </h1>
+        <h1 className="font-semibold text-3xl">Privacy Policy</h1>
         <p className="text-sm text-muted">Last updated 13 December 2026</p>
-        <p className="text-default-soft-foreground">
+        <p className="text-muted">
           How {brand.name} handles your personal data, in the app and on the
           web. See also our <Link href="/terms">Terms</Link>.
         </p>
@@ -77,14 +75,14 @@ export default function PrivacyPage() {
         <section key={s.title} className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">{s.title}</h2>
           {"list" in s ? (
-            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-default-soft-foreground">
+            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-muted">
               {s.body.map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
           ) : (
             s.body.map((p) => (
-              <p key={p} className="text-default-soft-foreground">
+              <p key={p} className="text-muted">
                 {p}
               </p>
             ))

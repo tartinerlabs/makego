@@ -7,8 +7,8 @@ export function ChatSkeleton() {
       <span className="sr-only">Loading chat</span>
       <Skeleton className="mb-3 h-4 w-36 rounded" />
       <Skeleton className="mb-6 h-8 w-72 max-w-full rounded-lg" />
-      <div className="flex flex-wrap items-start gap-6">
-        <Card className="max-w-[420px] min-w-0 flex-[1_1_360px] gap-4">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <Card className="min-w-0 gap-4">
           <Skeleton className="h-5 w-32 rounded" />
           {["a", "b", "c"].map((k) => (
             <div key={k} className="flex items-center gap-3">
@@ -21,7 +21,7 @@ export function ChatSkeleton() {
           ))}
           <Skeleton className="h-24 rounded-lg" />
         </Card>
-        <Card className="h-[760px] min-w-0 flex-[999_1_560px] gap-4">
+        <Card className="h-192 min-w-0 gap-4 lg:col-span-2">
           <div className="flex items-center gap-3">
             <Skeleton className="size-10 shrink-0 rounded-full" />
             <Skeleton className="h-4 w-40 rounded" />

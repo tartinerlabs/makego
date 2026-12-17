@@ -11,7 +11,7 @@ export default function OrderSubmittedPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <div className="mx-auto max-w-[640px] md:pt-8">
+    <div className="mx-auto w-full max-w-xl pt-4 md:pt-8">
       <Suspense fallback={<SubmittedSkeleton />}>
         <SubmittedCard params={params} />
       </Suspense>

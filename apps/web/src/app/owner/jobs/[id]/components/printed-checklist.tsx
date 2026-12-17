@@ -37,39 +37,31 @@ export function PrintedChecklist({ jobId, lines, printedLineIds }: Props) {
     <fieldset aria-busy={isPending}>
       <legend className="mb-2 flex w-full items-baseline gap-2">
         <span className="flex-1 font-medium">Printed</span>
-        <span className="text-[13px] text-muted">
+        <span className="text-sm text-muted">
           <span className="font-mono tabular-nums">{doneCount}</span> of{" "}
           <span className="font-mono tabular-nums">{lines.length}</span>{" "}
           {lines.length === 1 ? "model" : "models"} done
         </span>
       </legend>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {lines.map((line) => {
           const isSelected = printed.includes(line.id);
           return (
-            <div
+            <Checkbox
               key={line.id}
-              className={`rounded-[10px] border px-3 py-2.5 text-sm ${
-                isSelected
-                  ? "border-accent bg-accent-soft"
-                  : "border-separator bg-surface"
-              }`}
+              isSelected={isSelected}
+              onChange={(on) => toggle(line.id, on)}
             >
-              <Checkbox
-                isSelected={isSelected}
-                onChange={(on) => toggle(line.id, on)}
-              >
-                <Checkbox.Content className="w-full">
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <span className="min-w-0 flex-1">{line.name}</span>
-                  <span className="font-mono text-[13px] whitespace-nowrap text-muted tabular-nums">
-                    ×{line.quantity}
-                  </span>
-                </Checkbox.Content>
-              </Checkbox>
-            </div>
+              <Checkbox.Content className="w-full">
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <span className="min-w-0 flex-1">{line.name}</span>
+                <span className="font-mono text-sm whitespace-nowrap text-muted tabular-nums">
+                  ×{line.quantity}
+                </span>
+              </Checkbox.Content>
+            </Checkbox>
           );
         })}
       </div>

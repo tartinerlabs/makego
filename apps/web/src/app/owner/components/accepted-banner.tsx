@@ -26,14 +26,12 @@ export function AcceptedBanner({
         </span>
         <div className="min-w-0 grow basis-60">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg leading-[1.3] font-semibold tracking-[-0.01em]">
-              Accepted and cleared
-            </h2>
+            <h2 className="font-semibold text-lg">Accepted and cleared</h2>
             <Chip size="sm" variant="soft" className="font-mono">
               {job.id}
             </Chip>
           </div>
-          <p className="text-sm text-default-soft-foreground">
+          <p className="text-sm text-muted">
             The whole order is yours: {job.title} ·{" "}
             <span className="tabular-nums">
               {plural(job.models, "model")} · {plural(job.pieces, "piece")}
@@ -65,11 +63,9 @@ export function AcceptedBanner({
         </div>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-6 border-t border-separator pt-4 text-sm">
+      <div className="grid gap-6 border-separator border-t pt-4 text-sm md:grid-cols-3">
         <section>
-          <h3 className="mb-2 text-[13px] font-medium text-muted">
-            In this order
-          </h3>
+          <h3 className="mb-2 font-medium text-muted text-sm">In this order</h3>
           <ul className="flex flex-col gap-2">
             {job.lines.map((line) => (
               <li key={line.id} className="flex items-center gap-2.5">
@@ -79,14 +75,12 @@ export function AcceptedBanner({
                   style={{ backgroundColor: line.colour.hex }}
                 />
                 <span className="min-w-0 grow">
-                  <span className="block leading-[1.3] font-medium">
-                    {line.name}
-                  </span>
-                  <span className="block text-[13px] text-muted">
+                  <span className="block font-medium">{line.name}</span>
+                  <span className="block text-muted text-sm">
                     {MATERIAL_NAME[line.material]} · {line.colour.name}
                   </span>
                 </span>
-                <span className="text-default-soft-foreground font-mono tabular-nums">
+                <span className="text-muted font-mono tabular-nums">
                   ×{line.quantity}
                 </span>
               </li>
@@ -95,10 +89,8 @@ export function AcceptedBanner({
         </section>
 
         <section>
-          <h3 className="mb-2 text-[13px] font-medium text-muted">
-            What changed
-          </h3>
-          <ul className="flex flex-col gap-2.5 text-default-soft-foreground [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted">
+          <h3 className="mb-2 font-medium text-muted text-sm">What changed</h3>
+          <ul className="flex flex-col gap-2.5 text-muted [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted">
             <li className="flex items-start gap-2">
               <User aria-hidden="true" />
               <span>
@@ -120,8 +112,8 @@ export function AcceptedBanner({
                 <Users aria-hidden="true" />
                 <span>
                   {clearedOwners === 1
-                    ? "The other maker was"
-                    : `The ${clearedOwners} other makers were`}{" "}
+                    ? "The other Maker was"
+                    : `The ${clearedOwners} other Makers were`}{" "}
                   cleared. The request is gone from their Requests.
                 </span>
               </li>
@@ -138,17 +130,15 @@ export function AcceptedBanner({
         </section>
 
         <section>
-          <h3 className="mb-2 text-[13px] font-medium text-muted">
-            Next steps
-          </h3>
-          <ol className="flex flex-col gap-2.5 text-default-soft-foreground">
+          <h3 className="mb-2 font-medium text-muted text-sm">Next steps</h3>
+          <ol className="flex flex-col gap-2.5 text-muted">
             {[
               `Print ${job.pieces === 1 ? "the piece" : `all ${plural(job.pieces, "piece")}`}. Tick each model off in the job as you go.`,
               "Mark the order Ready only when everything is done.",
               `Hand over all pieces together. ${customer.name} shows one 4-digit collection code.`,
             ].map((step, i) => (
               <li key={step} className="flex items-start gap-2.5">
-                <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-default text-xs text-foreground font-mono tabular-nums">
+                <span className="flex size-5.5 shrink-0 items-center justify-center rounded-full bg-default font-mono text-foreground text-xs tabular-nums">
                   {i + 1}
                 </span>
                 <span>{step}</span>

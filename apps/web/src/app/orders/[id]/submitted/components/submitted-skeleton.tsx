@@ -8,7 +8,7 @@ export function SubmittedSkeleton() {
         <Skeleton className="h-8 w-60 rounded-lg" />
         <Skeleton className="h-4 w-full rounded" />
       </div>
-      <Skeleton className="h-[68px] rounded-xl" />
+      <Skeleton className="h-16 rounded-xl" />
       <div className="flex flex-col gap-3">
         <Skeleton className="h-5 w-40 rounded" />
         <Skeleton className="h-4 w-full rounded" />

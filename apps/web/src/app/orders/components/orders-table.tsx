@@ -36,7 +36,7 @@ const COLUMNS: { id: ColumnId; name: string; className?: string }[] = [
   { id: "order", name: "Order" },
   { id: "material", name: "Material and colour" },
   { id: "status", name: "Status", className: "max-md:w-36" },
-  { id: "owner", name: "Owner" },
+  { id: "owner", name: "Maker" },
   { id: "updated", name: "Updated", className: "text-right" },
 ];
 
@@ -115,7 +115,7 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
             <Table.Content
               aria-label="Orders"
               // Fixed layout lets titles truncate on phones
-              className="max-md:table-fixed md:min-w-[860px]"
+              className="max-md:table-fixed md:min-w-3xl"
             >
               <Table.Header columns={columns}>
                 {(c) => (
@@ -168,7 +168,7 @@ function renderCell(o: OrderRow, column: ColumnId) {
           />
           <span className="min-w-0">
             <span className="block truncate font-medium">{o.title}</span>
-            <span className="block text-[13px] text-muted tabular-nums">
+            <span className="block text-sm text-muted tabular-nums">
               <span className="font-mono">{o.id}</span> · qty {o.quantity}
             </span>
           </span>
@@ -191,7 +191,7 @@ function renderCell(o: OrderRow, column: ColumnId) {
       return <span className="text-muted">{o.owner}</span>;
     case "updated":
       return (
-        <span className="block text-right text-[13px] text-muted tabular-nums">
+        <span className="block text-right text-sm text-muted tabular-nums">
           {[o.updated.text, o.updated.mono].filter(Boolean).join(" ")}
         </span>
       );

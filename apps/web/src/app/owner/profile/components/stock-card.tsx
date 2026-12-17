@@ -90,8 +90,8 @@ export function StockCard({ materials, stock, palette }: Props) {
   return (
     <Card>
       <Card.Header className="flex-row flex-wrap items-start justify-between gap-x-4">
-        <div>
-          <h2 className="text-[17px] font-semibold">Filament in stock</h2>
+        <div className="flex flex-col gap-1">
+          <Card.Title>Filament in stock</Card.Title>
           <Card.Description>
             Remove a colour when it runs out, or switch off a whole material.
             You only get requests where one of your printers fits every model
@@ -126,19 +126,15 @@ export function StockCard({ materials, stock, palette }: Props) {
                     </Switch.Control>
                   </Switch.Content>
                 </Switch>
-                <div className="w-[150px]">
+                <div className="w-36">
                   <div className="font-medium">{m.name}</div>
-                  <div className="text-[13px] text-muted">
+                  <div className="text-muted text-sm">
                     <SpoolsNote row={row} />
                   </div>
                 </div>
-                <div className="flex flex-[1_1_300px] flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                   {row.colours.map((c) => (
-                    <Chip
-                      key={c.id}
-                      variant="secondary"
-                      className="h-8 rounded-full border border-separator bg-surface pr-1"
-                    >
+                    <Chip key={c.id} variant="secondary">
                       <span
                         aria-hidden="true"
                         className="size-4 shrink-0 rounded-full border border-separator"
@@ -162,10 +158,9 @@ export function StockCard({ materials, stock, palette }: Props) {
                       aria-label={`Add ${m.name} colour`}
                       size="sm"
                       variant="outline"
-                      className="rounded-full border-dashed border-field-border"
                       isDisabled={isSaving || available.length === 0}
                     >
-                      + Colour
+                      Add colour
                     </Button>
                     <Dropdown.Popover>
                       <Dropdown.Menu

@@ -66,9 +66,7 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
   return (
     <Form onSubmit={submit} className="flex flex-col gap-6">
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          Customers see
-        </Fieldset.Legend>
+        <Fieldset.Legend>Customers see</Fieldset.Legend>
         <Description>
           Your name, experience and hours. They help customers choose you.
         </Description>
@@ -79,7 +77,7 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
             onChange={setDisplayName}
             isRequired
             maxLength={60}
-            className="max-w-[480px]"
+            className="max-w-md"
             fullWidth
           >
             <Label>Your name or company name</Label>
@@ -111,7 +109,7 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
             value={hours}
             onChange={setHours}
             maxLength={120}
-            className="max-w-[480px]"
+            className="max-w-md"
             fullWidth
           >
             <Label>Opening hours (recommended)</Label>
@@ -125,9 +123,7 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          Only Tinkroo sees
-        </Fieldset.Legend>
+        <Fieldset.Legend>Only Tinkroo sees</Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <RadioGroup
             name="kind"
@@ -161,7 +157,7 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
               onChange={setUen}
               isRequired
               maxLength={12}
-              className="max-w-[320px]"
+              className="max-w-xs"
               fullWidth
             >
               <Label>Business registration number (UEN)</Label>
@@ -179,7 +175,7 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
             value={phone}
             onChange={setPhone}
             maxLength={20}
-            className="max-w-[320px]"
+            className="max-w-xs"
             fullWidth
           >
             <Label>Phone number (optional)</Label>

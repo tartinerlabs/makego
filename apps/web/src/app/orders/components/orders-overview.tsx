@@ -67,8 +67,8 @@ export async function OrdersOverview() {
             </EmptyStateMedia>
             <EmptyStateTitle>No orders yet</EmptyStateTitle>
             <EmptyStateDescription>
-              Upload a 3D model or paste a link, and a printer owner near you
-              prints it. Your orders show up here.
+              Upload a 3D model or paste a link, and a Maker near you prints it.
+              Your orders show up here.
             </EmptyStateDescription>
           </EmptyStateHeader>
           <EmptyStateContent>
@@ -83,35 +83,5 @@ export async function OrdersOverview() {
 
   // Read after the data so the time is per request, not prerendered
   const now = Date.now();
-  const count = (statuses: Order["status"][]) =>
-    orders.filter((o) => statuses.includes(o.status)).length;
-  const stats = [
-    {
-      label: "In progress",
-      value: count(["requested", "accepted", "printing"]),
-    },
-    { label: "Ready to collect", value: count(["ready"]) },
-    { label: "Collected", value: count(["collected"]) },
-  ];
-
-  return (
-    <>
-      <section
-        aria-label="Summary"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4"
-      >
-        {stats.map((s) => (
-          <Card key={s.label}>
-            <Card.Header>
-              <Card.Description>{s.label}</Card.Description>
-            </Card.Header>
-            <Card.Content>
-              <p className="text-[26px] font-medium tabular-nums">{s.value}</p>
-            </Card.Content>
-          </Card>
-        ))}
-      </section>
-      <OrdersTable orders={orders.map((o) => toRow(o, now))} />
-    </>
-  );
+  return <OrdersTable orders={orders.map((o) => toRow(o, now))} />;
 }

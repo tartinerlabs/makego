@@ -229,9 +229,7 @@ export function PrinterForm({
   return (
     <Form onSubmit={submit} className="flex flex-col gap-6">
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          Which printer
-        </Fieldset.Legend>
+        <Fieldset.Legend>Which printer</Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <Select
             name="brand"
@@ -242,7 +240,7 @@ export function PrinterForm({
               setBrand(key as PrinterBrand);
             }}
             isRequired
-            className="max-w-[320px]"
+            className="max-w-xs"
             fullWidth
           >
             <Label>Brand</Label>
@@ -275,7 +273,7 @@ export function PrinterForm({
                 if (picked) setMm(picked.buildVolumeMm);
               }}
               isRequired
-              className="max-w-[480px]"
+              className="max-w-md"
               fullWidth
             >
               <Label>Model</Label>
@@ -306,7 +304,7 @@ export function PrinterForm({
               onChange={setModel}
               isRequired
               maxLength={60}
-              className="max-w-[480px]"
+              className="max-w-md"
               fullWidth
             >
               <Label>Model</Label>
@@ -320,7 +318,7 @@ export function PrinterForm({
             value={nickname}
             onChange={setNickname}
             maxLength={40}
-            className="max-w-[320px]"
+            className="max-w-xs"
             fullWidth
           >
             <Label>Nickname (optional)</Label>
@@ -354,9 +352,7 @@ export function PrinterForm({
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          Build volume
-        </Fieldset.Legend>
+        <Fieldset.Legend>Build volume</Fieldset.Legend>
         <Fieldset.Group className="flex flex-row flex-wrap gap-3">
           {DIMENSIONS.map((label, i) => (
             <NumberField
@@ -397,7 +393,7 @@ export function PrinterForm({
           </Disclosure.Trigger>
         </Disclosure.Heading>
         <Disclosure.Content>
-          <Disclosure.Body className="max-w-[560px] text-sm text-default-soft-foreground">
+          <Disclosure.Body className="max-w-xl text-sm text-default-soft-foreground">
             The largest object your printer can make in one piece, as width,
             depth and height. A model bigger than this in any direction won't be
             sent to you, unless another of your printers fits it.
@@ -406,9 +402,7 @@ export function PrinterForm({
       </Disclosure>
 
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          Colours
-        </Fieldset.Legend>
+        <Fieldset.Legend>Colours</Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           <RadioGroup
             name="colours"
@@ -486,9 +480,7 @@ export function PrinterForm({
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          Photos for our check
-        </Fieldset.Legend>
+        <Fieldset.Legend>Photos for our check</Fieldset.Legend>
         <Description>
           Only the Tinkroo team sees these, to check your printer is real.
           Customers never see them.
@@ -519,9 +511,7 @@ export function PrinterForm({
       </Fieldset>
 
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          More details (optional)
-        </Fieldset.Legend>
+        <Fieldset.Legend>More details (optional)</Fieldset.Legend>
         <Fieldset.Group className="flex flex-col gap-4">
           {technology === "FDM" && (
             <CheckboxGroup name="nozzles" value={nozzles} onChange={setNozzles}>

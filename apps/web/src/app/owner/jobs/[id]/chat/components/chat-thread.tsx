@@ -99,7 +99,7 @@ export function ChatThread({
           {shown.map((m, i) => (
             <div key={m.id} className="contents">
               {i === unreadAt && unreadCount > 0 && (
-                <div className="flex items-center gap-3 text-xs font-medium text-accent">
+                <div className="flex items-center gap-3 text-xs font-medium text-muted">
                   <Separator className="flex-1" />
                   <span className="font-mono tabular-nums">
                     {unreadCount} new
@@ -107,7 +107,7 @@ export function ChatThread({
                   <Separator className="flex-1" />
                 </div>
               )}
-              <MessageRow message={m} />
+              <MessageRow message={m} customerFirstName={customerFirstName} />
             </div>
           ))}
         </ChatConversation.Content>
@@ -197,9 +197,15 @@ function ScrollOnSend({ last }: { last?: Message }) {
   return null;
 }
 
-function MessageRow({ message: m }: { message: Message }) {
+function MessageRow({
+  message: m,
+  customerFirstName,
+}: {
+  message: Message;
+  customerFirstName: string;
+}) {
   if (m.kind === "system") {
-    return <p className="my-1 text-center text-[13px] text-muted">{m.text}</p>;
+    return <p className="my-1 text-center text-sm text-muted">{m.text}</p>;
   }
 
   const time = (
@@ -212,7 +218,7 @@ function MessageRow({ message: m }: { message: Message }) {
       <figure
         role="img"
         aria-label={PHOTO_ALT[m.photo] ?? "Photo"}
-        className="flex aspect-[260/176] w-[260px] max-w-full items-center justify-center rounded-xl border border-separator bg-default text-muted"
+        className="flex aspect-video w-64 max-w-full items-center justify-center rounded-xl bg-default text-muted"
       >
         <ImageIcon aria-hidden className="size-8" />
       </figure>
@@ -224,7 +230,7 @@ function MessageRow({ message: m }: { message: Message }) {
       <ChatMessage.User className="gap-1">
         {photo}
         {m.text && (
-          <ChatMessage.Bubble className="max-w-[420px] rounded-[16px_16px_4px_16px] bg-foreground px-3.5 py-2.5 text-background">
+          <ChatMessage.Bubble className="max-w-md">
             <ChatMessage.Content>{m.text}</ChatMessage.Content>
           </ChatMessage.Bubble>
         )}
@@ -235,12 +241,16 @@ function MessageRow({ message: m }: { message: Message }) {
 
   return (
     <ChatMessage.Assistant>
+      <ChatMessage.Avatar
+        alt={customerFirstName}
+        fallback={customerFirstName[0]}
+      />
       <ChatMessage.Body className="items-start gap-1">
         {photo}
         {m.text && (
-          <div className="max-w-[420px] rounded-[16px_16px_16px_4px] border border-separator bg-surface px-3.5 py-2.5">
+          <ChatMessage.Bubble className="max-w-md">
             <ChatMessage.Content>{m.text}</ChatMessage.Content>
-          </div>
+          </ChatMessage.Bubble>
         )}
         {time}
       </ChatMessage.Body>

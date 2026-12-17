@@ -10,16 +10,14 @@ export const metadata: Metadata = { title: "My orders" };
 
 export default function MyOrdersPage() {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
-            My orders
-          </h1>
-          <p className="mt-1 text-sm text-muted md:mt-1.5 md:text-[15px]">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-1">
+          <h1 className="font-semibold text-2xl">My orders</h1>
+          <p className="text-muted text-sm">
             Track prints from submission to collection.
           </p>
-        </div>
+        </header>
         <Link href="/orders/new" className={buttonVariants()}>
           <Plus />
           New order

@@ -63,11 +63,9 @@ export function HandoverCard({ jobId, firstName, pieces, isOpen }: Props) {
   };
 
   return (
-    <Card role="region" aria-labelledby="handover-heading" className="gap-3">
+    <Card role="region" aria-labelledby="handover-heading">
       <Card.Header>
-        <h2 id="handover-heading" className="text-[17px] font-semibold">
-          Handover
-        </h2>
+        <Card.Title id="handover-heading">Handover</Card.Title>
         <Card.Description>
           {pieces === 1 ? (
             "Hand over the piece."

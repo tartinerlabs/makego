@@ -4,14 +4,6 @@ export function OrdersSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
       <span className="sr-only">Loading orders</span>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
-        {["in-progress", "ready", "collected"].map((k) => (
-          <Card key={k}>
-            <Skeleton className="h-3.5 w-24 rounded" />
-            <Skeleton className="h-7 w-8 rounded" />
-          </Card>
-        ))}
-      </div>
       <Card className="gap-0 overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 md:px-6">
           <Skeleton className="h-9 w-64 rounded-lg" />

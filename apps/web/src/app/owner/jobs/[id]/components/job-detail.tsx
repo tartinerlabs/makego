@@ -34,21 +34,17 @@ async function StatusCard({ job }: { job: Job }) {
   ).length;
 
   return (
-    <Card role="region" aria-labelledby="status-heading" className="gap-4">
+    <Card role="region" aria-labelledby="status-heading">
       <Card.Header>
-        <h2
-          id="status-heading"
-          tabIndex={-1}
-          className="text-[17px] font-semibold"
-        >
+        <Card.Title id="status-heading" tabIndex={-1}>
           Status
-        </h2>
+        </Card.Title>
       </Card.Header>
       <Card.Content className="gap-4">
         <JobStepper steps={job.steps} />
 
         {inProgress && job.readyOn && (
-          <p className="text-[13px] text-muted">
+          <p className="text-sm text-muted">
             You told {customer.firstName} it would be ready by{" "}
             {nums(formatDay(job.readyOn))}.
           </p>
@@ -57,7 +53,7 @@ async function StatusCard({ job }: { job: Job }) {
           <div className="text-sm">
             Your total: {nums(formatSgd(job.quote.totalCents))}
             {job.quote.note && (
-              <p className="mt-1 text-[13px] text-muted">
+              <p className="mt-1 text-sm text-muted">
                 Your note to the customer: {job.quote.note}
               </p>
             )}
@@ -133,17 +129,13 @@ function EndedCard({ job }: { job: Job }) {
   const endedAt = isReleased ? job.release?.at : job.cancelledAt;
 
   return (
-    <Card role="region" aria-labelledby="status-heading" className="gap-3.5">
+    <Card role="region" aria-labelledby="status-heading">
       <Card.Header>
-        <h2
-          id="status-heading"
-          tabIndex={-1}
-          className="text-[17px] font-semibold"
-        >
+        <Card.Title id="status-heading" tabIndex={-1}>
           {isReleased
             ? "You released this order"
             : `${customer.firstName} cancelled this order`}
-        </h2>
+        </Card.Title>
         <Card.Description>
           {isReleased
             ? `${customer.firstName} is choosing new makers. You won't be asked for this order again.`
@@ -152,12 +144,12 @@ function EndedCard({ job }: { job: Job }) {
       </Card.Header>
       <Card.Content className="gap-3.5">
         {isReleased && job.release && (
-          <div className="rounded-[10px] bg-background px-3.5 py-3 text-sm">
-            <div className="text-[13px] text-muted">Your reason</div>
+          <div className="flex flex-col gap-0.5 text-sm">
+            <span className="text-muted">Your reason</span>
             {job.release.reason}
           </div>
         )}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-separator pt-3.5 text-sm">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted">Customer</dt>
           <dd className="text-right">{customer.name}</dd>
           <dt className="text-muted">Accepted</dt>
@@ -197,28 +189,27 @@ export async function JobDetail({
 
   return (
     <div>
-      <Breadcrumbs className="mb-3">
+      <Breadcrumbs className="mb-4">
         <Breadcrumbs.Item href="/owner/jobs">My jobs</Breadcrumbs.Item>
         <Breadcrumbs.Item>
           <span className="font-mono tabular-nums">{job.id}</span>
         </Breadcrumbs.Item>
       </Breadcrumbs>
 
-      <div className="mb-7 flex flex-wrap items-center gap-3">
-        <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
-          {job.title}
-        </h1>
-        <StatusChip status={job.status} />
-        <span className="grow" />
-        <span className="text-[13px] text-muted">
+      <header className="mb-6 flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-semibold text-2xl">{job.title}</h1>
+          <StatusChip status={job.status} />
+        </div>
+        <p className="text-muted text-sm">
           {nums(String(job.models))} {job.models === 1 ? "model" : "models"} ·{" "}
           {nums(String(job.pieces))} {job.pieces === 1 ? "piece" : "pieces"} ·
           Accepted {nums(formatDateTime(job.acceptedAt))}
-        </span>
-      </div>
+        </p>
+      </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <LinesCard job={job} />
           {/* Files stay with the owner only while the order is theirs */}
           {!ended && <FilesCard files={job.files} lines={job.lines} />}

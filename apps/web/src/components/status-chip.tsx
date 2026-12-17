@@ -7,7 +7,7 @@ const COLOR = {
   expired: "warning",
   released: "default",
   accepted: "default",
-  printing: "default",
+  printing: "accent",
   ready: "success",
   collected: "default",
   cancelled: "default",
@@ -15,21 +15,8 @@ const COLOR = {
 
 /** The one status badge used on every list and detail page. */
 export function StatusChip({ status }: { status: OrderStatus }) {
-  const done =
-    status === "collected" || status === "cancelled" || status === "released";
   return (
-    <Chip
-      color={COLOR[status]}
-      variant="soft"
-      size="sm"
-      className={
-        status === "printing"
-          ? "bg-printing-soft text-printing-soft-foreground"
-          : done
-            ? "border border-separator bg-surface text-muted"
-            : undefined
-      }
-    >
+    <Chip color={COLOR[status]} variant="soft" size="sm">
       {STATUS_LABEL[status]}
     </Chip>
   );

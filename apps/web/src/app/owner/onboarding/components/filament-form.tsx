@@ -78,20 +78,14 @@ export function FilamentForm({ materials, stock, palette, next }: Props) {
   return (
     <Form onSubmit={submit} className="flex flex-col gap-5">
       <Fieldset>
-        <Fieldset.Legend className="text-[13px] font-semibold tracking-[0.04em] text-muted uppercase">
-          Materials
-        </Fieldset.Legend>
-        <ul className="flex flex-col gap-2.5">
+        <Fieldset.Legend>Materials</Fieldset.Legend>
+        <ul className="flex flex-col divide-y divide-separator">
           {materials.map((m) => {
             const row = rows[m.id];
             return (
               <li
                 key={m.id}
-                className={
-                  row.on
-                    ? "flex flex-col gap-2.5 rounded-[14px] bg-surface px-4.5 py-3.5 ring-2 ring-foreground"
-                    : "flex flex-col gap-2.5 rounded-[14px] bg-surface px-4.5 py-3.5 ring-1 ring-separator"
-                }
+                className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0"
               >
                 <Checkbox
                   isSelected={row.on}
@@ -141,7 +135,7 @@ export function FilamentForm({ materials, stock, palette, next }: Props) {
       </Fieldset>
 
       {matched.length > 0 && (
-        <p className="rounded-xl bg-default-soft px-4 py-3 text-sm text-default-soft-foreground">
+        <p className="text-muted text-sm">
           You'll match requests for{" "}
           {new Intl.ListFormat("en-GB", { type: "conjunction" }).format(
             matched.map(

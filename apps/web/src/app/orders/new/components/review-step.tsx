@@ -53,29 +53,18 @@ function Fact({
   mono?: boolean;
 }) {
   return (
-    <div className="rounded-lg bg-background p-3">
-      <dt className="text-[13px] text-muted">{label}</dt>
+    <>
+      <dt className="text-muted">{label}</dt>
       <dd
-        className={`min-w-0 font-medium ${mono ? "font-mono tabular-nums" : "break-words tabular-nums"}`}
+        className={`min-w-0 text-right ${mono ? "font-mono tabular-nums" : "break-words tabular-nums"}`}
       >
         {children}
       </dd>
-    </div>
+    </>
   );
 }
 
-function NextStep({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-default text-[13px] tabular-nums">
-        {n}
-      </span>
-      <span>{children}</span>
-    </li>
-  );
-}
-
-/** Step 2: check the print, choose where to collect, submit. */
+/** Step 2: choose where to collect, check the summary, submit. */
 export function ReviewStep({
   file,
   title,
@@ -98,76 +87,11 @@ export function ReviewStep({
   const few = owners < 2;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <Card className="min-w-0 border border-border md:p-6">
-          <Card.Header className="flex-row items-center justify-between gap-3">
-            <Card.Title
-              id="print-h"
-              className="text-[17px] leading-6 font-semibold"
-              render={(p) => <h2 {...p} />}
-            >
-              Your print
-            </Card.Title>
-            <Link onPress={onBack} className="font-medium">
-              Edit
-            </Link>
-          </Card.Header>
-          <Card.Content className="gap-4">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-              <div
-                role="img"
-                aria-label={`Preview of ${title}`}
-                className="flex size-40 shrink-0 items-center justify-center rounded-xl bg-default text-muted"
-              >
-                <span style={{ color: colour.hex }}>
-                  <Box />
-                </span>
-              </div>
-              <dl className="grid grow grid-cols-1 gap-3 sm:grid-cols-2">
-                <Fact label="File">{file.name}</Fact>
-                <Fact label="Size" mono>
-                  {formatDimensions(file.dimensionsMm)}
-                </Fact>
-                <Fact label="Material and colour">
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="size-3 shrink-0 rounded-full border border-border"
-                      style={{ backgroundColor: colour.hex }}
-                    />
-                    {material.name} · {colour.name}
-                  </span>
-                </Fact>
-                <Fact label="Quantity">{quantity}</Fact>
-                <Fact label="Filament, estimated">
-                  ≈ {GRAMS_EACH * quantity} g
-                </Fact>
-                <Fact label="Print time, estimated">
-                  ≈ {formatMinutes(MINUTES_EACH * quantity)}
-                </Fact>
-              </dl>
-            </div>
-            {notes.trim() && (
-              <div className="rounded-lg border border-border px-3.5 py-3 text-sm">
-                <div className="text-[13px] text-muted">
-                  Notes for the owner
-                </div>
-                <p className="break-words whitespace-pre-line">
-                  {notes.trim()}
-                </p>
-              </div>
-            )}
-          </Card.Content>
-        </Card>
-
-        <Card className="min-w-0 border border-border md:p-6">
+    <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+        <Card className="min-w-0">
           <Card.Header>
-            <Card.Title
-              id="pickup-h"
-              className="text-[17px] leading-6 font-semibold"
-              render={(p) => <h2 {...p} />}
-            >
+            <Card.Title id="pickup-h" render={(p) => <h2 {...p} />}>
               Pickup
             </Card.Title>
           </Card.Header>
@@ -188,7 +112,7 @@ export function ReviewStep({
                 </Select.Trigger>
                 <Description>
                   Your area, not your address. We use it to match you with
-                  owners nearby.
+                  Makers nearby.
                 </Description>
                 <Select.Popover>
                   <ListBox>
@@ -202,7 +126,7 @@ export function ReviewStep({
                 </Select.Popover>
               </Select>
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span id="travel-label" className="text-sm font-medium">
+                <span id="travel-label" className="font-medium text-sm">
                   How far will you travel?
                 </span>
                 <Segment
@@ -223,62 +147,110 @@ export function ReviewStep({
               </div>
             </div>
             <div aria-live="polite">
-              <Alert
-                status={few ? "warning" : "success"}
-                className="border border-border"
-              >
+              <Alert status={few ? "warning" : "success"}>
                 <Alert.Indicator>
                   {few ? <TriangleAlert /> : <CircleCheck />}
                 </Alert.Indicator>
                 <Alert.Content>
                   <Alert.Title>
                     <span className="tabular-nums">{owners}</span>{" "}
-                    {owners === 1 ? "owner" : "owners"} nearby can print this
+                    {owners === 1 ? "Maker" : "Makers"} nearby can print this
                   </Alert.Title>
                   <Alert.Description>
                     {few
-                      ? "With only one owner, it may take longer to be claimed. Travelling a bit further gives you more options."
-                      : `They have ${material.name} in ${colour.name} in stock. Pickup is at the owner's place, which you'll see once your print is ready.`}
+                      ? "With only one Maker, it may take longer to be claimed. Travelling a bit further gives you more options."
+                      : `They have ${material.name} in ${colour.name} in stock. Pickup is at the Maker's place, which you'll see once your print is ready.`}
                   </Alert.Description>
                 </Alert.Content>
               </Alert>
             </div>
           </Card.Content>
         </Card>
-      </div>
 
-      <aside aria-labelledby="next-h">
-        <Card className="min-w-0 border border-border md:p-6">
+        <Card className="min-w-0">
           <Card.Header>
-            <Card.Title
-              id="next-h"
-              className="text-[17px] leading-6 font-semibold"
-              render={(p) => <h2 {...p} />}
-            >
+            <Card.Title id="next-h" render={(p) => <h2 {...p} />}>
               What happens next
             </Card.Title>
           </Card.Header>
           <Card.Content className="gap-4">
-            <ol className="flex flex-col gap-3.5 text-sm">
-              <NextStep n={1}>
-                Your job goes on the board for owners near{" "}
+            <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm">
+              <li>
+                Your job goes on the board for Makers near{" "}
                 <strong className="font-medium">{area}</strong>.
-              </NextStep>
-              <NextStep n={2}>
-                An owner claims it and tells you when it'll be ready.
-              </NextStep>
-              <NextStep n={3}>
+              </li>
+              <li>A Maker claims it and tells you when it'll be ready.</li>
+              <li>
                 When it's printed, you get their address, a pickup window and a
                 collection code.
-              </NextStep>
-              <NextStep n={4}>Collect it and show the code.</NextStep>
+              </li>
+              <li>Collect it and show the code.</li>
             </ol>
-            <p className="rounded-lg bg-background px-3.5 py-3 text-[13px] text-default-soft-foreground">
-              You can change or cancel the order until an owner claims it.
+            <p className="text-muted text-sm">
+              You can change or cancel the order until a Maker claims it.
             </p>
+          </Card.Content>
+        </Card>
+      </div>
+
+      <aside aria-labelledby="print-h" className="lg:sticky lg:top-6">
+        <Card className="min-w-0">
+          <Card.Header className="flex-row items-center justify-between gap-3">
+            <Card.Title id="print-h" render={(p) => <h2 {...p} />}>
+              Order summary
+            </Card.Title>
+            <Link onPress={onBack} className="font-medium">
+              Edit
+            </Link>
+          </Card.Header>
+          <Card.Content className="gap-4">
+            <div className="flex items-center gap-3">
+              <div
+                role="img"
+                aria-label={`Preview of ${title}`}
+                className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface-secondary"
+              >
+                <span style={{ color: colour.hex }}>
+                  <Box />
+                </span>
+              </div>
+              <p className="min-w-0 truncate font-medium">{title}</p>
+            </div>
+            <dl className="grid grid-cols-2 gap-y-2.5 text-sm">
+              <Fact label="File">{file.name}</Fact>
+              <Fact label="Size" mono>
+                {formatDimensions(file.dimensionsMm)}
+              </Fact>
+              <Fact label="Material">{material.name}</Fact>
+              <Fact label="Colour">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="size-3 shrink-0 rounded-full border border-border"
+                    style={{ backgroundColor: colour.hex }}
+                  />
+                  {colour.name}
+                </span>
+              </Fact>
+              <Fact label="Quantity">{quantity}</Fact>
+              <Fact label="Filament, estimated">
+                ≈ {GRAMS_EACH * quantity} g
+              </Fact>
+              <Fact label="Print time, estimated">
+                ≈ {formatMinutes(MINUTES_EACH * quantity)}
+              </Fact>
+            </dl>
+            {notes.trim() && (
+              <div className="rounded-xl bg-surface-secondary px-3.5 py-3 text-sm">
+                <p className="text-muted">Notes for the Maker</p>
+                <p className="whitespace-pre-line break-words">
+                  {notes.trim()}
+                </p>
+              </div>
+            )}
             <div aria-live="assertive">
               {error && (
-                <Alert status="danger" className="border border-border">
+                <Alert status="danger">
                   <Alert.Indicator />
                   <Alert.Content>
                     <Alert.Title>We couldn't submit your order</Alert.Title>
@@ -287,6 +259,8 @@ export function ReviewStep({
                 </Alert>
               )}
             </div>
+          </Card.Content>
+          <Card.Footer className="flex-col gap-2">
             <Button fullWidth isPending={isSubmitting} onPress={onSubmit}>
               {isSubmitting ? "Submitting…" : "Submit order"}
             </Button>
@@ -298,7 +272,7 @@ export function ReviewStep({
             >
               Back to edit
             </Button>
-          </Card.Content>
+          </Card.Footer>
         </Card>
       </aside>
     </div>

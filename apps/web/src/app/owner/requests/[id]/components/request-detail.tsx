@@ -29,14 +29,7 @@ import type {
   Request,
 } from "@web/lib/data/types";
 import { formatDimensions, formatKm, formatMinutes } from "@web/lib/format";
-import {
-  Check,
-  Clock,
-  FileText,
-  Link as LinkIcon,
-  MapPin,
-  Users,
-} from "lucide-react";
+import { Check, Clock, Link as LinkIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -78,25 +71,24 @@ export function RequestDetail({
 
   return (
     <>
-      <Breadcrumbs className="mb-3">
+      <Breadcrumbs className="mb-4">
         <Breadcrumbs.Item href="/owner">Requests</Breadcrumbs.Item>
         <Breadcrumbs.Item>Request from {r.customerArea}</Breadcrumbs.Item>
       </Breadcrumbs>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <header className="flex flex-col gap-1">
+          <h1 className="font-semibold text-2xl">
             <span className="tabular-nums">{plural(r.models, "model")}</span>,{" "}
             <span className="tabular-nums">{plural(r.pieces, "piece")}</span>
           </h1>
-          <p className="mt-1 text-sm text-muted md:mt-1.5 md:text-[15px]">
+          <p className="text-muted text-sm">
             One request from one customer. Accepting takes all of it: one
             pickup, one chat.
           </p>
-        </div>
+        </header>
         {r.state === "open" && (
           <Chip
-            size="lg"
-            variant="secondary"
+            variant="soft"
             color={expiry.soon ? "warning" : "default"}
             className="font-mono tabular-nums"
           >
@@ -106,12 +98,12 @@ export function RequestDetail({
         )}
       </div>
 
-      <div className="flex flex-wrap items-start gap-6">
-        <Table className="min-w-0 flex-[999_1_560px]">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <Table className="min-w-0 lg:col-span-2">
           <Table.ScrollContainer>
             <Table.Content
               aria-label="Models in this request"
-              className="min-w-[760px]"
+              className="min-w-3xl"
             >
               <Table.Header>
                 <Table.Column isRowHeader>Model</Table.Column>
@@ -137,7 +129,7 @@ export function RequestDetail({
                           {line.sourceUrl && (
                             <ModelLink
                               url={line.sourceUrl}
-                              className="text-[13px]"
+                              className="text-sm"
                             />
                           )}
                         </span>
@@ -193,10 +185,7 @@ export function RequestDetail({
           {notes.length > 0 && (
             <Table.Footer className="flex flex-col gap-2">
               {notes.map((line) => (
-                <p
-                  key={line.id}
-                  className="w-full rounded-[10px] bg-background px-3.5 py-3 text-sm text-default-soft-foreground"
-                >
+                <p key={line.id} className="w-full text-muted text-sm">
                   <span className="font-medium text-foreground">
                     Customer's note on the {line.name.toLowerCase()}:
                   </span>{" "}
@@ -207,102 +196,104 @@ export function RequestDetail({
           )}
         </Table>
 
-        <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
-          <Card
-            role="region"
-            aria-label="Customer"
-            className="gap-2.5 text-sm text-default-soft-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
-          >
-            <div className="flex items-center gap-2">
-              <MapPin aria-hidden="true" />
-              <span>
-                Customer in {r.customerArea} ·{" "}
-                <span className="font-mono tabular-nums">
-                  {formatKm(r.distanceKm)}
-                </span>
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Users aria-hidden="true" />
-              <span>{sentTo(r.otherOwners)}</span>
-            </div>
-            {r.fileCount > 0 && (
-              <div className="flex items-center gap-2">
-                <FileText aria-hidden="true" />
-                <span>
-                  Files:{" "}
-                  <span className="font-mono tabular-nums">{r.fileCount}</span>,
-                  ready after you accept
-                </span>
-              </div>
-            )}
-            {linked > 0 && (
-              <div className="flex items-center gap-2">
-                <LinkIcon aria-hidden="true" />
-                <span>
-                  {linked === r.models
-                    ? "Sent as links"
-                    : `${plural(linked, "model")} sent as a link`}
-                  , no size or estimates
-                </span>
-              </div>
-            )}
+        <aside className="flex min-w-0 flex-col gap-6">
+          <Card role="region" aria-labelledby="facts-heading">
+            <Card.Header>
+              <Card.Title id="facts-heading">Request</Card.Title>
+            </Card.Header>
+            <Card.Content>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <dt className="text-muted">Customer in</dt>
+                <dd className="text-right">
+                  {r.customerArea} ·{" "}
+                  <span className="font-mono tabular-nums">
+                    {formatKm(r.distanceKm)}
+                  </span>
+                </dd>
+                <dt className="text-muted">Sent to</dt>
+                <dd className="text-right">{sentTo(r.otherOwners)}</dd>
+                {r.fileCount > 0 && (
+                  <>
+                    <dt className="text-muted">Files</dt>
+                    <dd className="text-right">
+                      <span className="font-mono tabular-nums">
+                        {r.fileCount}
+                      </span>
+                      , ready after you accept
+                    </dd>
+                  </>
+                )}
+                {linked > 0 && (
+                  <>
+                    <dt className="text-muted">Links</dt>
+                    <dd className="text-right">
+                      {linked === r.models
+                        ? "Sent as links"
+                        : `${plural(linked, "model")} sent as a link`}
+                      , no size or estimates
+                    </dd>
+                  </>
+                )}
+              </dl>
+            </Card.Content>
           </Card>
 
-          <Card role="region" aria-label="Decide" className="gap-3">
-            {r.state === "open" ? (
-              <>
-                <p className="text-sm text-default-soft-foreground">
-                  You can't accept part of a request. If one model doesn't suit
-                  you, decline and the customer's other makers can still take
-                  it.
-                </p>
-                {linked > 0 && <LinkedCheck />}
-                <AcceptRequestButton
-                  request={r}
-                  readyOn={readyOn}
-                  postalCode={postalCode}
-                  ownerArea={ownerArea}
-                  prices={prices}
-                  now={now}
-                  label={
-                    r.models > 1 ? `Accept all ${r.models} models` : "Accept"
-                  }
-                  fullWidth
-                />
-                <Button
-                  variant="outline"
-                  fullWidth
-                  isPending={isPending}
-                  onPress={decline}
-                >
-                  Decline
-                </Button>
-              </>
-            ) : (
-              <>
-                <Closed request={r} />
-                {r.state === "declined" && (
+          <Card role="region" aria-label="Decide">
+            <Card.Content className="gap-3">
+              {r.state === "open" ? (
+                <>
+                  <p className="text-sm text-default-soft-foreground">
+                    You can't accept part of a request. If one model doesn't
+                    suit you, decline and the customer's other makers can still
+                    take it.
+                  </p>
+                  {linked > 0 && <LinkedCheck />}
+                  <AcceptRequestButton
+                    request={r}
+                    readyOn={readyOn}
+                    postalCode={postalCode}
+                    ownerArea={ownerArea}
+                    prices={prices}
+                    now={now}
+                    label={
+                      r.models > 1 ? `Accept all ${r.models} models` : "Accept"
+                    }
+                    fullWidth
+                  />
                   <Button
                     variant="outline"
                     fullWidth
                     isPending={isPending}
-                    onPress={undo}
+                    onPress={decline}
                   >
-                    Undo decline
+                    Decline
                   </Button>
-                )}
-                <Link
-                  href="/owner"
-                  className={buttonVariants({
-                    variant: "outline",
-                    fullWidth: true,
-                  })}
-                >
-                  Back to requests
-                </Link>
-              </>
-            )}
+                </>
+              ) : (
+                <>
+                  <Closed request={r} />
+                  {r.state === "declined" && (
+                    <Button
+                      variant="outline"
+                      fullWidth
+                      isPending={isPending}
+                      onPress={undo}
+                    >
+                      Undo decline
+                    </Button>
+                  )}
+                  <Link
+                    href="/owner"
+                    className={buttonVariants({
+                      variant: "outline",
+                      fullWidth: true,
+                    })}
+                  >
+                    Back to requests
+                  </Link>
+                </>
+              )}
+            </Card.Content>
           </Card>
         </aside>
       </div>

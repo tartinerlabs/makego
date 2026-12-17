@@ -30,12 +30,10 @@ export function ProfileHeader({ initialOn, canGoLive }: Props) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[30px]">
-            Profile and stock
-          </h1>
-          <p className="mt-1 text-muted md:mt-1.5">
+          <h1 className="font-semibold text-2xl">Profile and stock</h1>
+          <p className="mt-1 text-muted text-sm">
             {on
-              ? "Customers near you see you when they choose a maker."
+              ? "Customers near you see you when they choose a Maker."
               : "Paused. Customers won’t see you while Accept new requests is off."}{" "}
             Changes save automatically.
           </p>
@@ -43,7 +41,6 @@ export function ProfileHeader({ initialOn, canGoLive }: Props) {
         <div className="flex items-center gap-3">
           <SaveStatus isPending={isPending} saved={saved} />
           <Switch
-            className="h-11 rounded-xl border border-separator bg-surface px-3.5"
             isSelected={on}
             isDisabled={!canGoLive && !on}
             onChange={change}
@@ -72,7 +69,7 @@ export function ProfileHeader({ initialOn, canGoLive }: Props) {
       <SaveError error={error} />
       <AlertDialog.Backdrop isOpen={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[400px]">
+          <AlertDialog.Dialog className="sm:max-w-md">
             <AlertDialog.Header>
               <AlertDialog.Icon status="warning" />
               <AlertDialog.Heading>

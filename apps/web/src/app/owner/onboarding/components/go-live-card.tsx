@@ -47,27 +47,14 @@ export function GoLiveCard({
   }
 
   return (
-    <Card className="px-6 py-5 md:px-7 md:py-6">
+    <Card>
       <section aria-labelledby="live-h" className="flex flex-col gap-3">
         <div className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
-            <h2
-              id="live-h"
-              className={
-                canGoLive
-                  ? "text-[22px] font-bold tracking-[-0.01em]"
-                  : "text-[17px] font-semibold"
-              }
-            >
+            <h2 id="live-h" className="font-semibold text-lg">
               Accept new requests
             </h2>
-            <p
-              className={
-                canGoLive
-                  ? "mt-1 text-[15px] text-muted"
-                  : "mt-0.5 text-[15px] text-muted"
-              }
-            >
+            <p className="mt-1 text-muted text-sm">
               {canGoLive
                 ? `Turn on to let customers near ${area} pick you. Turn it off any time, like when you're away or your printers are busy.`
                 : "Turns on after your details, printers (each with a photo), filament, pickup area and prices are set up."}
@@ -108,7 +95,7 @@ export function GoLiveCard({
       )}
       <AlertDialog.Backdrop isOpen={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[400px]">
+          <AlertDialog.Dialog className="sm:max-w-sm">
             <AlertDialog.Header>
               <AlertDialog.Icon status="warning" />
               <AlertDialog.Heading>

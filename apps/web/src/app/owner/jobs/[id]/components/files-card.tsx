@@ -19,13 +19,13 @@ export function FilesCard({
     l.sourceUrl ? [{ ...l, sourceUrl: l.sourceUrl }] : [],
   );
   return (
-    <Card role="region" aria-labelledby="files-heading" className="gap-3">
-      <Card.Header className="flex-row items-center gap-3">
-        <h2 id="files-heading" className="flex-1 text-[17px] font-semibold">
+    <Card role="region" aria-labelledby="files-heading">
+      <Card.Header className="flex-row items-center justify-between gap-3">
+        <Card.Title id="files-heading">
           {files.length > 0 && (
             <>
               Files{" "}
-              <span className="font-mono font-normal text-muted tabular-nums">
+              <span className="font-mono text-muted tabular-nums">
                 {files.length}
               </span>
             </>
@@ -34,12 +34,12 @@ export function FilesCard({
           {linked.length > 0 && (
             <>
               Links{" "}
-              <span className="font-mono font-normal text-muted tabular-nums">
+              <span className="font-mono text-muted tabular-nums">
                 {linked.length}
               </span>
             </>
           )}
-        </h2>
+        </Card.Title>
         {files.length > 0 && (
           <Button variant="outline" isDisabled aria-describedby="download-soon">
             <Download />
@@ -48,12 +48,9 @@ export function FilesCard({
         )}
       </Card.Header>
       <Card.Content className="gap-2">
-        <ul className="rounded-xl border border-separator">
+        <ul className="flex flex-col divide-y divide-separator">
           {files.map((f) => (
-            <li
-              key={f.name}
-              className="flex items-center gap-3 border-b border-separator py-1.5 pr-2 pl-3.5 last:border-b-0"
-            >
+            <li key={f.name} className="flex items-center gap-3 py-2">
               <FileIcon
                 aria-hidden="true"
                 className="size-4 shrink-0 text-muted"
@@ -62,7 +59,7 @@ export function FilesCard({
                 <span className="block truncate font-mono text-sm">
                   {f.name}
                 </span>
-                <span className="block text-[13px] text-muted">
+                <span className="block text-sm text-muted">
                   {f.modelName} ·{" "}
                   <span className="font-mono tabular-nums">
                     {formatBytes(f.sizeBytes)}
@@ -81,17 +78,14 @@ export function FilesCard({
             </li>
           ))}
           {linked.map((l) => (
-            <li
-              key={l.id}
-              className="flex items-center gap-3 border-b border-separator py-2.5 pr-3.5 pl-3.5 last:border-b-0"
-            >
+            <li key={l.id} className="flex items-center gap-3 py-2">
               <LinkIcon
                 aria-hidden="true"
                 className="size-4 shrink-0 text-muted"
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{l.name}</span>
-                <span className="block text-[13px] text-muted">
+                <span className="block text-sm text-muted">
                   Sent as a link. Get the files there.
                 </span>
               </span>

@@ -14,10 +14,7 @@ export function LinesCard({ job }: { job: Job }) {
     <Card role="region" aria-label="Models in this order" className="gap-4">
       <Table variant="secondary">
         <Table.ScrollContainer>
-          <Table.Content
-            aria-label="Models in this order"
-            className="min-w-[600px]"
-          >
+          <Table.Content aria-label="Models in this order" className="min-w-xl">
             <Table.Header>
               <Table.Column isRowHeader>Model</Table.Column>
               <Table.Column>Material</Table.Column>
@@ -39,10 +36,7 @@ export function LinesCard({ job }: { job: Job }) {
                       <span className="flex flex-col">
                         <span className="font-medium">{line.name}</span>
                         {line.sourceUrl && (
-                          <ModelLink
-                            url={line.sourceUrl}
-                            className="text-[13px]"
-                          />
+                          <ModelLink url={line.sourceUrl} className="text-sm" />
                         )}
                       </span>
                     </span>
@@ -94,10 +88,7 @@ export function LinesCard({ job }: { job: Job }) {
       </Table>
 
       {notes.map((line) => (
-        <div
-          key={line.id}
-          className="rounded-[10px] bg-background px-3.5 py-3 text-sm text-default-soft-foreground"
-        >
+        <div key={line.id} className="text-muted text-sm">
           <span className="font-medium text-foreground">
             Customer's note on the {line.name.toLowerCase()}:
           </span>{" "}

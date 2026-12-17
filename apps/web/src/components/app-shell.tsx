@@ -77,7 +77,7 @@ export function AppShell({
         </Sidebar.Content>
         <AccountMenu />
       </Sidebar.Mobile>
-      <Sidebar.Main data-side={side} className="min-w-0 bg-background">
+      <Sidebar.Main className="min-w-0 bg-background">
         <div className="flex h-14 items-center gap-3 px-4 md:px-6">
           <Sidebar.Trigger aria-label="Toggle navigation" />
           <div className="md:hidden">

@@ -9,8 +9,8 @@ export function MakerProfileCard({ profile }: Props) {
   return (
     <Card>
       <Card.Header className="flex-row items-start justify-between gap-4">
-        <div>
-          <h2 className="text-[17px] font-semibold">About you</h2>
+        <div className="flex flex-col gap-1">
+          <Card.Title>About you</Card.Title>
           <Card.Description>
             Customers see your name, experience and hours.
           </Card.Description>
@@ -18,7 +18,7 @@ export function MakerProfileCard({ profile }: Props) {
         <NextLink
           href={editHref}
           aria-label="Edit about you"
-          className={buttonVariants({ variant: "ghost" })}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           Edit
         </NextLink>
@@ -77,8 +77,8 @@ export function MakerProfileCard({ profile }: Props) {
 
 function Detail({ label, value }: { label: string; value?: string }) {
   return (
-    <div className="rounded-xl bg-background p-3">
-      <dt className="text-[13px] text-muted">{label}</dt>
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-muted text-sm">{label}</dt>
       <dd className={value ? "font-medium" : "text-muted"}>
         {value || "Not added"}
       </dd>

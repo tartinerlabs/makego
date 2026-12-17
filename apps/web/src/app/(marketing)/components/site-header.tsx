@@ -1,42 +1,54 @@
+"use client";
+
 import { buttonVariants } from "@heroui/react";
+import { Navbar } from "@heroui-pro/react";
 import { BrandLogo } from "@web/components/brand-logo";
 
 const SECTIONS = [
   { href: "#how", label: "How it works" },
-  { href: "#makers", label: "For makers" },
+  { href: "#makers", label: "For Makers" },
   { href: "#privacy", label: "Privacy" },
   { href: "#faq", label: "FAQ" },
 ];
 
-/** Marketing header: section links, wrapping onto their own row on small screens. */
+/** Same-page section links: a plain hash change scrolls and lets the waitlist react. */
+function goTo(href: string) {
+  window.location.assign(href);
+}
+
+/** Marketing header: section links inline on desktop, in a menu on phones. */
 export function SiteHeader() {
   return (
-    <header className="mg-header sticky top-0 z-40 bg-surface shadow-[0_1px_0_var(--separator)]">
-      <div className="mx-auto flex min-h-[72px] w-full max-w-[1184px] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-3 md:px-8">
-        <a href="#main" className="block">
-          <BrandLogo />
-        </a>
-        <nav
-          aria-label="Page sections"
-          className="order-3 flex basis-full flex-wrap items-center gap-x-6 text-[15px] font-medium md:order-none md:basis-auto md:flex-1 md:gap-x-8"
-        >
+    <Navbar maxWidth="xl" navigate={goTo} className="border-b border-separator">
+      <Navbar.Header>
+        <Navbar.MenuToggle className="md:hidden" />
+        <Navbar.Brand>
+          <a href="#main" aria-label="Back to top">
+            <BrandLogo />
+          </a>
+        </Navbar.Brand>
+        <Navbar.Content className="hidden md:flex">
           {SECTIONS.map((s) => (
-            <a
-              key={s.href}
-              href={s.href}
-              className="inline-flex min-h-11 items-center text-default-soft-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
+            <Navbar.Item key={s.href} href={s.href}>
               {s.label}
-            </a>
+            </Navbar.Item>
           ))}
-        </nav>
+        </Navbar.Content>
+        <Navbar.Spacer />
         <a
           href="#waitlist"
-          className={`${buttonVariants({ variant: "outline" })} h-11 bg-surface px-6 text-[15px] font-semibold whitespace-nowrap md:h-11`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           Join the waitlist
         </a>
-      </div>
-    </header>
+      </Navbar.Header>
+      <Navbar.Menu>
+        {SECTIONS.map((s) => (
+          <Navbar.MenuItem key={s.href} href={s.href}>
+            {s.label}
+          </Navbar.MenuItem>
+        ))}
+      </Navbar.Menu>
+    </Navbar>
   );
 }

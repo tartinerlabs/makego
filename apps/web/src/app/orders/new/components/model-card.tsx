@@ -61,13 +61,9 @@ export function ModelCard(props: Props) {
     hasModel && ("file" in model || props.origin === panel);
 
   return (
-    <Card className="min-w-0 border border-border md:p-6">
+    <Card className="min-w-0">
       <Card.Header>
-        <Card.Title
-          id="model-h"
-          className="text-[17px] leading-6 font-semibold"
-          render={(p) => <h2 {...p} />}
-        >
+        <Card.Title id="model-h" render={(p) => <h2 {...p} />}>
           Model
         </Card.Title>
       </Card.Header>
@@ -194,9 +190,9 @@ function EmptyUpload({
         </DropZone.Description>
         <DropZone.Trigger>Choose file</DropZone.Trigger>
       </DropZone.Area>
-      <p className="text-[13px] text-muted">
+      <p className="text-sm text-muted">
         Don't have a file?{" "}
-        <Link className="text-[13px]" onPress={onUseLink}>
+        <Link className="text-sm" onPress={onUseLink}>
           Paste a link to a model page
         </Link>{" "}
         instead.
@@ -276,13 +272,13 @@ function ChooseAnotherFile({
 
 function FileRow({ file, action }: { file: ModelFile; action?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border px-3.5 py-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-default">
+    <div className="flex items-center gap-3 rounded-xl bg-surface-secondary px-3.5 py-3">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface">
         <Box />
       </span>
       <div className="min-w-0 grow">
         <div className="truncate font-medium">{file.name}</div>
-        <div className="font-mono text-[13px] text-muted tabular-nums">
+        <div className="font-mono text-sm text-muted tabular-nums">
           {formatBytes(file.sizeBytes)} ·{" "}
           <span className="whitespace-nowrap">
             {formatDimensions(file.dimensionsMm)}
@@ -327,7 +323,7 @@ function ModelStatus({
     <div className="flex flex-col gap-4">
       {model.kind === "wrong-type" && (
         <>
-          <Alert status="danger" role="alert" className="border border-border">
+          <Alert status="danger" role="alert">
             <Alert.Indicator />
             <Alert.Content>
               <Alert.Title>We can't print {model.name}</Alert.Title>
@@ -344,7 +340,7 @@ function ModelStatus({
 
       {model.kind === "too-large" && (
         <>
-          <Alert status="danger" role="alert" className="border border-border">
+          <Alert status="danger" role="alert">
             <Alert.Indicator />
             <Alert.Content>
               <Alert.Title>We can't upload {model.name}</Alert.Title>
@@ -364,12 +360,12 @@ function ModelStatus({
 
       {model.kind === "uploading" && (
         <>
-          <div className="flex flex-col gap-2.5 rounded-xl border border-border p-3.5">
+          <div className="flex flex-col gap-2.5 rounded-xl bg-surface-secondary p-3.5">
             <div className="flex items-center gap-3">
               <div className="min-w-0 grow">
                 <div className="truncate font-medium">{model.file.name}</div>
                 <div
-                  className="font-mono text-[13px] text-muted tabular-nums"
+                  className="font-mono text-sm text-muted tabular-nums"
                   aria-live="off"
                 >
                   {formatBytes((model.file.sizeBytes * model.progress) / 100)}{" "}
@@ -390,7 +386,7 @@ function ModelStatus({
               </ProgressBar.Track>
             </ProgressBar>
           </div>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm text-muted">
             Options stay editable while the file uploads. Review unlocks when
             the check finishes.
           </p>
@@ -399,16 +395,16 @@ function ModelStatus({
 
       {model.kind === "checking" && (
         <>
-          <div className="flex items-center gap-3 rounded-xl border border-border p-3.5">
+          <div className="flex items-center gap-3 rounded-xl bg-surface-secondary p-3.5">
             <Spinner size="sm" />
             <div>
               <div className="font-medium">Checking the model</div>
-              <div className="text-[13px] text-muted">
+              <div className="text-sm text-muted">
                 Size, holes and whether printers nearby can fit it.
               </div>
             </div>
           </div>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm text-muted">
             Options stay editable while the file uploads. Review unlocks when
             the check finishes.
           </p>
@@ -418,7 +414,7 @@ function ModelStatus({
       {model.kind === "too-big" && (
         <>
           <FileRow file={model.file} />
-          <Alert status="warning" role="alert" className="border border-border">
+          <Alert status="warning" role="alert">
             <Alert.Indicator />
             <Alert.Content>
               <Alert.Title>
@@ -448,7 +444,7 @@ function ModelStatus({
       {model.kind === "has-holes" && (
         <>
           <FileRow file={model.file} />
-          <Alert status="warning" role="alert" className="border border-border">
+          <Alert status="warning" role="alert">
             <Alert.Indicator />
             <Alert.Content>
               <Alert.Title>
@@ -476,7 +472,7 @@ function ModelStatus({
         <>
           <FileRow file={model.file} action={replace} />
           {model.scaledPercent && (
-            <p className="text-[13px] text-muted">
+            <p className="text-sm text-muted">
               Scaled to{" "}
               <span className="tabular-nums">{model.scaledPercent}%</span> to
               fit printers near you.
@@ -505,15 +501,15 @@ function ModelPreview({
     <div
       role="img"
       aria-label={`Preview of ${file.name}. A 3D preview is coming soon.`}
-      className="relative flex h-64 items-center justify-center rounded-xl bg-default text-muted md:h-[440px]"
+      className="relative flex h-64 items-center justify-center rounded-xl bg-default text-muted md:h-96"
     >
       <span style={colourHex ? { color: colourHex } : undefined}>
         <Box />
       </span>
-      <span className="absolute bottom-3.5 left-3.5 font-mono text-[13px] tabular-nums">
+      <span className="absolute bottom-3.5 left-3.5 font-mono text-sm tabular-nums">
         {formatDimensions(file.dimensionsMm)}
       </span>
-      <span className="absolute right-3.5 bottom-3.5 text-[13px]">
+      <span className="absolute right-3.5 bottom-3.5 text-sm">
         3D preview coming soon
       </span>
     </div>

@@ -38,7 +38,7 @@ export function CancelOrderButton({
       </Button>
       <AlertDialog.Backdrop isOpen={isOpen} onOpenChange={setIsOpen}>
         <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[400px]">
+          <AlertDialog.Dialog className="sm:max-w-md">
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
               <AlertDialog.Heading>Cancel this order?</AlertDialog.Heading>
