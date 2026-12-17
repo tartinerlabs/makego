@@ -22,6 +22,8 @@ import {
 import type { Metadata } from "next";
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { HowItWorks } from "./components/how-it-works";
+import { Reveal } from "./components/reveal";
 import { SiteHeader } from "./components/site-header";
 import { Waitlist } from "./components/waitlist";
 import headphones from "./models/headphones.webp";
@@ -237,15 +239,22 @@ export default function MarketingPage() {
               Everyday things, printed nearby
             </h2>
             <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {HERO_MODELS.map((m) => (
-                <li key={m.name} className="flex flex-col gap-2">
-                  <Image
-                    src={m.src}
-                    alt=""
-                    unoptimized
-                    className="aspect-square w-full rounded-2xl object-cover"
-                  />
-                  <span className="text-muted text-sm">{m.label}</span>
+              {HERO_MODELS.map((m, i) => (
+                <li key={m.name}>
+                  <Reveal
+                    delay={i * 0.08}
+                    className="group flex flex-col gap-2"
+                  >
+                    <div className="overflow-hidden rounded-2xl">
+                      <Image
+                        src={m.src}
+                        alt=""
+                        unoptimized
+                        className="aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                      />
+                    </div>
+                    <span className="text-muted text-sm">{m.label}</span>
+                  </Reveal>
                 </li>
               ))}
             </ul>
@@ -269,24 +278,14 @@ export default function MarketingPage() {
                 no printers.
               </p>
             </div>
-            <ol className="grid gap-6 md:grid-cols-3">
-              {STEPS.map((step, i) => (
-                <li key={step.title} className="flex flex-col gap-3">
-                  <StepVisual step={i} />
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 flex size-8 items-center justify-center rounded-full bg-foreground font-semibold text-background text-sm tabular-nums"
-                  >
-                    {i + 1}
-                  </span>
-                  <h3 className="font-semibold text-lg">
-                    <span className="sr-only">Step {i + 1}: </span>
-                    {step.title}
-                  </h3>
-                  <p className="text-muted">{step.body}</p>
-                </li>
-              ))}
-            </ol>
+            <Reveal>
+              <HowItWorks
+                steps={STEPS.map((step, i) => ({
+                  ...step,
+                  visual: <StepVisual step={i} />,
+                }))}
+              />
+            </Reveal>
             <div className="flex flex-col gap-3">
               <h3 className="font-semibold">Every order shows where it is</h3>
               <ol
@@ -294,14 +293,19 @@ export default function MarketingPage() {
                 className="flex flex-wrap items-center gap-2"
               >
                 {STATUSES.map((s, i) => (
-                  <li key={s} className="flex items-center gap-2">
-                    <StatusChip status={s} />
-                    {i < STATUSES.length - 1 ? (
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-4 text-muted"
-                      />
-                    ) : null}
+                  <li key={s}>
+                    <Reveal
+                      delay={i * 0.12}
+                      className="flex items-center gap-2"
+                    >
+                      <StatusChip status={s} />
+                      {i < STATUSES.length - 1 ? (
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-4 text-muted"
+                        />
+                      ) : null}
+                    </Reveal>
                   </li>
                 ))}
               </ol>
@@ -333,21 +337,25 @@ export default function MarketingPage() {
                   One account: Makers can order prints too
                 </span>
               </div>
-              <MakerRequestPreview />
+              <Reveal delay={0.1}>
+                <MakerRequestPreview />
+              </Reveal>
             </div>
             <ul className="flex flex-col gap-6">
-              {MAKER_POINTS.map((p) => (
-                <li key={p.title} className="flex items-start gap-4">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-secondary text-muted [&>svg]:size-5"
-                  >
-                    {p.icon}
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    <h3 className="font-semibold text-lg">{p.title}</h3>
-                    <p className="text-muted">{p.body}</p>
-                  </div>
+              {MAKER_POINTS.map((p, i) => (
+                <li key={p.title}>
+                  <Reveal delay={i * 0.06} className="flex items-start gap-4">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-secondary text-muted [&>svg]:size-5"
+                    >
+                      {p.icon}
+                    </span>
+                    <div className="flex flex-col gap-1">
+                      <h3 className="font-semibold text-lg">{p.title}</h3>
+                      <p className="text-muted">{p.body}</p>
+                    </div>
+                  </Reveal>
                 </li>
               ))}
             </ul>
@@ -371,28 +379,30 @@ export default function MarketingPage() {
               </p>
             </div>
             <div className="grid gap-6 md:grid-cols-2">
-              {PRIVACY.map((col) => (
-                <Card key={col.title} variant="secondary">
-                  <Card.Header className="flex-row items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="text-muted [&>svg]:size-5"
-                    >
-                      {col.icon}
-                    </span>
-                    <Card.Title>{col.title}</Card.Title>
-                  </Card.Header>
-                  <Card.Content>
-                    <dl className="flex flex-col gap-4">
-                      {col.rows.map((r) => (
-                        <div key={r.who} className="flex flex-col gap-1">
-                          <dt className="font-semibold">{r.who}</dt>
-                          <dd className="text-muted">{r.what}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </Card.Content>
-                </Card>
+              {PRIVACY.map((col, i) => (
+                <Reveal key={col.title} delay={i * 0.1}>
+                  <Card variant="secondary" className="h-full">
+                    <Card.Header className="flex-row items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="text-muted [&>svg]:size-5"
+                      >
+                        {col.icon}
+                      </span>
+                      <Card.Title>{col.title}</Card.Title>
+                    </Card.Header>
+                    <Card.Content>
+                      <dl className="flex flex-col gap-4">
+                        {col.rows.map((r) => (
+                          <div key={r.who} className="flex flex-col gap-1">
+                            <dt className="font-semibold">{r.who}</dt>
+                            <dd className="text-muted">{r.what}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </Card.Content>
+                  </Card>
+                </Reveal>
               ))}
             </div>
             <ul className="grid gap-4 md:grid-cols-2">
@@ -430,21 +440,23 @@ export default function MarketingPage() {
             <h2 id="faq-h" className={H2}>
               Questions, answered plainly
             </h2>
-            <Accordion variant="surface" className="lg:col-span-2">
-              {FAQS.map((f) => (
-                <Accordion.Item key={f.q}>
-                  <Accordion.Heading>
-                    <Accordion.Trigger>
-                      {f.q}
-                      <Accordion.Indicator />
-                    </Accordion.Trigger>
-                  </Accordion.Heading>
-                  <Accordion.Panel>
-                    <Accordion.Body>{f.a}</Accordion.Body>
-                  </Accordion.Panel>
-                </Accordion.Item>
-              ))}
-            </Accordion>
+            <Reveal className="lg:col-span-2">
+              <Accordion variant="surface">
+                {FAQS.map((f) => (
+                  <Accordion.Item key={f.q}>
+                    <Accordion.Heading>
+                      <Accordion.Trigger>
+                        {f.q}
+                        <Accordion.Indicator />
+                      </Accordion.Trigger>
+                    </Accordion.Heading>
+                    <Accordion.Panel>
+                      <Accordion.Body>{f.a}</Accordion.Body>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                ))}
+              </Accordion>
+            </Reveal>
           </div>
         </section>
 
@@ -485,7 +497,9 @@ export default function MarketingPage() {
                 </ol>
               </div>
             </div>
-            <Waitlist />
+            <Reveal delay={0.1}>
+              <Waitlist />
+            </Reveal>
           </div>
         </section>
       </main>
