@@ -1,15 +1,35 @@
 /**
  * The only module pages read data through.
  *
- * Today every function answers from the in-memory mock store. To connect the API,
- * keep these signatures and swap each body; pages, components and actions should
- * not need to change.
+ * Maker setup (profile, printers, filament, pickup, prices, going live) is in
+ * Postgres, for the signed-in account, with printer photos in the private
+ * printer-photos bucket. Everything else still answers from the in-memory mock
+ * store: requests and jobs act as the mock Maker, orders as the mock customer.
+ * To connect the rest, keep these signatures and swap each body; pages,
+ * components and actions should not need to change.
  *
  * Each read awaits `connection()` because real data is per-request: pages must
  * already wrap these reads in <Suspense>, exactly as they will with the API.
  */
 
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { db as postgres } from "@web/db";
+import {
+  makerPrinters,
+  makerProfiles,
+  makerStock,
+} from "@web/db/schema/makers";
+import { auth } from "@web/lib/auth";
 import { formatSgd } from "@web/lib/format";
+import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import {
   AREAS,
@@ -40,7 +60,6 @@ import type {
   LineCheck,
   Maker,
   MakerPrices,
-  MakerProfile,
   MakerProfileInput,
   MaterialId,
   NearbyMakers,
@@ -884,15 +903,203 @@ export async function getJobChat(id: string): Promise<JobChat | null> {
   };
 }
 
+// ---------- Maker setup: Postgres and the printer-photos bucket ----------
+
+type MakerRecord = typeof makerProfiles.$inferSelect & {
+  printers: (typeof makerPrinters.$inferSelect)[];
+  stock: (typeof makerStock.$inferSelect)[];
+};
+
+const PHOTO_BUCKET = "printer-photos";
+/** How long a link to a printer photo works. */
+const PHOTO_LINK_SECONDS = 15 * 60;
+
+/** Reads the bucket's credentials, endpoint and region from the AWS_* variables Neon sets. */
+const photoStore = new S3Client({ forcePathStyle: true });
+
+const isUuid = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+/**
+ * The account the request is from. The tRPC maker procedures already require
+ * one; on the web, a missing or expired session goes to log in.
+ */
+async function signedInUser() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect("/login");
+  return session.user;
+}
+
+/** The Maker's saved setup, or undefined before their first save. */
+async function loadMaker(userId: string): Promise<MakerRecord | undefined> {
+  return postgres.query.makerProfiles.findFirst({
+    where: { userId },
+    with: {
+      printers: { orderBy: { createdAt: "asc" } },
+      stock: true,
+    },
+  });
+}
+
+/** Makes the Maker row on the first save of any setup step. */
+async function ensureMaker(userId: string) {
+  await postgres.insert(makerProfiles).values({ userId }).onConflictDoNothing();
+}
+
+/** A saved printer, with its photo keys in place of photos. */
+function printerFromRecord(p: MakerRecord["printers"][number]): PrinterRow {
+  return {
+    id: p.id,
+    brand: p.brand,
+    model: p.model,
+    nickname: p.nickname ?? undefined,
+    technology: p.technology,
+    buildVolumeMm: [p.buildWidthMm, p.buildDepthMm, p.buildHeightMm],
+    nozzlesMm: p.nozzlesMm ?? undefined,
+    multiColour: p.multiColour,
+    colourSystem: p.colourSystem ?? undefined,
+    maxColours: p.maxColours ?? undefined,
+    multiMaterial: p.multiMaterial ?? undefined,
+    enclosed: p.enclosed ?? undefined,
+    layerHeightMm:
+      p.layerHeightMinMm !== null && p.layerHeightMaxMm !== null
+        ? [p.layerHeightMinMm, p.layerHeightMaxMm]
+        : undefined,
+    photos: {
+      printer: p.printerPhotoKey,
+      serial: p.serialPhotoKey ?? undefined,
+      print: p.printPhotoKey ?? undefined,
+    },
+  };
+}
+
+/** A checked printer as table columns. Its photos must already be keys. */
+const printerColumns = (p: PrinterRow) => ({
+  brand: p.brand,
+  model: p.model,
+  nickname: p.nickname ?? null,
+  technology: p.technology,
+  buildWidthMm: p.buildVolumeMm[0],
+  buildDepthMm: p.buildVolumeMm[1],
+  buildHeightMm: p.buildVolumeMm[2],
+  nozzlesMm: p.nozzlesMm ?? null,
+  multiColour: p.multiColour,
+  colourSystem: p.colourSystem ?? null,
+  maxColours: p.maxColours ?? null,
+  multiMaterial: p.multiMaterial ?? null,
+  enclosed: p.enclosed ?? null,
+  layerHeightMinMm: p.layerHeightMm?.[0] ?? null,
+  layerHeightMaxMm: p.layerHeightMm?.[1] ?? null,
+  printerPhotoKey: p.photos.printer,
+  serialPhotoKey: p.photos.serial ?? null,
+  printPhotoKey: p.photos.print ?? null,
+});
+
+/** The saved setup in the shape the setup checks use. */
+function makerRow(userId: string, m: MakerRecord | undefined): OwnerRow {
+  return {
+    userId,
+    area: m?.area ?? undefined,
+    postalCode: m?.postalCode ?? undefined,
+    profile:
+      m?.displayName && m.kind
+        ? {
+            displayName: m.displayName,
+            kind: m.kind,
+            uen: m.uen ?? undefined,
+            yearsExperience: m.yearsExperience ?? undefined,
+            hours: m.hours ?? undefined,
+            phone: m.phone ?? undefined,
+          }
+        : undefined,
+    printers: m?.printers.map(printerFromRecord) ?? [],
+    makerSince: (m?.createdAt ?? new Date()).toISOString().slice(0, 10),
+    // Orders are still mock, so a real Maker has none yet
+    printsDone: 0,
+    acceptingJobs: m?.acceptingJobs ?? false,
+    emailAlerts: m?.emailAlerts ?? true,
+    stock:
+      m?.stock.map((s) => ({
+        material: s.material,
+        spools: s.spools,
+        colourIds: s.colourIds,
+      })) ?? [],
+    prices: m?.prices ?? undefined,
+  };
+}
+
+/** Saves the new photos (data URLs) to the bucket and returns every photo as a key. */
+async function storePhotos(
+  userId: string,
+  printerId: string,
+  photos: PrinterPhotos,
+): Promise<PrinterPhotos> {
+  const store = async (slot: keyof PrinterPhotos) => {
+    const photo = photos[slot];
+    const match = photo && /^data:(image\/(\w+));base64,(.+)$/.exec(photo);
+    if (!match) return photo;
+    const key = `makers/${userId}/printers/${printerId}/${slot}-${crypto.randomUUID()}.${match[2] === "jpeg" ? "jpg" : match[2]}`;
+    await photoStore.send(
+      new PutObjectCommand({
+        Bucket: PHOTO_BUCKET,
+        Key: key,
+        Body: Buffer.from(match[3], "base64"),
+        ContentType: match[1],
+      }),
+    );
+    return key;
+  };
+  const [printer, serial, print] = await Promise.all([
+    store("printer"),
+    store("serial"),
+    store("print"),
+  ]);
+  return { printer: printer ?? "", serial, print };
+}
+
+/** Deletes photos no longer used. A failed delete only leaves a stray file. */
+async function deletePhotos(keys: (string | undefined)[]) {
+  await Promise.allSettled(
+    keys
+      .filter((key): key is string => !!key)
+      .map((key) =>
+        photoStore.send(
+          new DeleteObjectCommand({ Bucket: PHOTO_BUCKET, Key: key }),
+        ),
+      ),
+  );
+}
+
+/** "Ru Chern C." and "RC" from the account's name. */
+function accountName(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const last = words.length > 1 ? words[words.length - 1] : undefined;
+  return {
+    name: last
+      ? `${words.slice(0, -1).join(" ")} ${last[0].toUpperCase()}.`
+      : (words[0] ?? ""),
+    initials: ((words[0]?.[0] ?? "") + (last?.[0] ?? "")).toUpperCase(),
+  };
+}
+
 export async function getOwnerProfile(): Promise<OwnerProfile> {
   await connection();
-  const o = ownerRow(CURRENT_OWNER_ID);
+  const user = await signedInUser();
+  const [m, customer] = await Promise.all([
+    loadMaker(user.id),
+    postgres.query.customerProfiles.findFirst({ where: { userId: user.id } }),
+  ]);
+  const o = makerRow(user.id, m);
   return {
-    ...ownerSummary(o.userId),
+    id: user.id,
+    ...accountName(user.name),
+    area: o.area ?? "",
+    printer: o.printers[0] ? printerName(o.printers[0]) : "",
+    printsDone: o.printsDone,
     acceptingJobs: o.acceptingJobs,
     emailAlerts: o.emailAlerts,
     postalCode: o.postalCode ?? "",
-    savedPostalCode: userRow(o.userId).postalCode,
+    savedPostalCode: customer?.postalCode ?? "",
     buildVolumeMm: o.printers[0] ? [...o.printers[0].buildVolumeMm] : [0, 0, 0],
     profile: o.profile && structuredClone(o.profile),
     // Photos only as SAVED_PHOTO; getPrinterPhotos has them for one printer
@@ -919,10 +1126,27 @@ export async function getPrinterPhotos(
   printerId: string,
 ): Promise<PrinterPhotos | null> {
   await connection();
-  const printer = ownerRow(CURRENT_OWNER_ID).printers.find(
-    (p) => p.id === printerId,
-  );
-  return printer?.photos ? { ...printer.photos } : null;
+  if (!isUuid(printerId)) return null;
+  const user = await signedInUser();
+  const printer = await postgres.query.makerPrinters.findFirst({
+    where: { id: printerId, makerUserId: user.id },
+  });
+  if (!printer) return null;
+  // Short-lived links to the private photos, for the edit form to show
+  const link = (key: string | null) =>
+    key
+      ? getSignedUrl(
+          photoStore,
+          new GetObjectCommand({ Bucket: PHOTO_BUCKET, Key: key }),
+          { expiresIn: PHOTO_LINK_SECONDS },
+        )
+      : undefined;
+  const [photo, serial, print] = await Promise.all([
+    link(printer.printerPhotoKey),
+    link(printer.serialPhotoKey),
+    link(printer.printPhotoKey),
+  ]);
+  return { printer: photo ?? "", serial, print };
 }
 
 function onboarding(o: OwnerRow): OwnerOnboarding {
@@ -958,7 +1182,8 @@ export async function getPrinterModels(): Promise<PrinterModel[]> {
 
 export async function getOnboarding(): Promise<OwnerOnboarding> {
   await connection();
-  return onboarding(ownerRow(CURRENT_OWNER_ID));
+  const user = await signedInUser();
+  return onboarding(makerRow(user.id, await loadMaker(user.id)));
 }
 
 export async function getOwnerNavCounts(): Promise<OwnerNavCounts> {
@@ -1812,18 +2037,28 @@ export async function sendChatMessage(
 // owner: profile and onboarding
 
 export async function setAcceptingJobs(on: boolean): Promise<ActionResult> {
-  const owner = ownerRow(CURRENT_OWNER_ID);
+  const user = await signedInUser();
+  const owner = makerRow(user.id, await loadMaker(user.id));
   if (on && !onboarding(owner).canGoLive)
     return fail(
       "invalid_state",
       "Finish your profile, printers, filament, pickup area and prices first.",
     );
-  owner.acceptingJobs = on;
+  await ensureMaker(user.id);
+  await postgres
+    .update(makerProfiles)
+    .set({ acceptingJobs: on })
+    .where(eq(makerProfiles.userId, user.id));
   return ok;
 }
 
 export async function setEmailAlerts(on: boolean): Promise<ActionResult> {
-  ownerRow(CURRENT_OWNER_ID).emailAlerts = on;
+  const user = await signedInUser();
+  await ensureMaker(user.id);
+  await postgres
+    .update(makerProfiles)
+    .set({ emailAlerts: on })
+    .where(eq(makerProfiles.userId, user.id));
   return ok;
 }
 
@@ -1874,7 +2109,7 @@ function printerPhotosError(
 export async function saveMakerProfile(
   input: MakerProfileInput,
 ): Promise<ActionResult> {
-  const owner = ownerRow(CURRENT_OWNER_ID);
+  const user = await signedInUser();
   const displayName = input.displayName?.trim() ?? "";
   if (!displayName)
     return fail(
@@ -1925,15 +2160,18 @@ export async function saveMakerProfile(
     )
   )
     return fail("invalid_input", "Enter a phone number, like 9123 4567.");
-  const profile: MakerProfile = {
-    displayName,
-    kind: input.kind,
-    uen: input.kind === "business" ? uen : undefined,
-    yearsExperience: years,
-    hours: hours || undefined,
-    phone: phone || undefined,
-  };
-  owner.profile = profile;
+  await ensureMaker(user.id);
+  await postgres
+    .update(makerProfiles)
+    .set({
+      displayName,
+      kind: input.kind,
+      uen: input.kind === "business" ? uen : null,
+      yearsExperience: years ?? null,
+      hours: hours || null,
+      phone: phone || null,
+    })
+    .where(eq(makerProfiles.userId, user.id));
   return ok;
 }
 
@@ -2034,43 +2272,65 @@ function toPrinterRow(
 export async function addPrinter(
   input: PrinterInput,
 ): Promise<ActionResult<{ id: string }>> {
-  const owner = ownerRow(CURRENT_OWNER_ID);
+  const user = await signedInUser();
+  const owner = makerRow(user.id, await loadMaker(user.id));
   if (owner.printers.length >= MAX_PRINTERS)
     return fail("invalid_input", `You can add up to ${MAX_PRINTERS} printers.`);
-  const n = Math.max(
-    0,
-    ...owner.printers.map((p) => Number(p.id.slice(1)) || 0),
-  );
-  const result = toPrinterRow(`p${n + 1}`, input);
+  const result = toPrinterRow(crypto.randomUUID(), input);
   if (!result.ok) return result;
-  owner.printers.push(result.data);
-  return { ok: true, data: { id: result.data.id } };
+  const printer = result.data;
+  printer.photos = await storePhotos(user.id, printer.id, printer.photos);
+  await ensureMaker(user.id);
+  await postgres.insert(makerPrinters).values({
+    id: printer.id,
+    makerUserId: user.id,
+    ...printerColumns(printer),
+  });
+  return { ok: true, data: { id: printer.id } };
 }
 
 export async function updatePrinter(
   id: string,
   input: PrinterInput,
 ): Promise<ActionResult> {
-  const owner = ownerRow(CURRENT_OWNER_ID);
-  const index = owner.printers.findIndex((p) => p.id === id);
-  if (index < 0) return fail("not_found", "Printer not found.");
-  const result = toPrinterRow(id, input, owner.printers[index]);
+  const user = await signedInUser();
+  const owner = makerRow(user.id, await loadMaker(user.id));
+  const saved = owner.printers.find((p) => p.id === id);
+  if (!saved) return fail("not_found", "Printer not found.");
+  const result = toPrinterRow(id, input, saved);
   if (!result.ok) return result;
-  owner.printers[index] = result.data;
+  const printer = result.data;
+  printer.photos = await storePhotos(user.id, id, printer.photos);
+  await postgres
+    .update(makerPrinters)
+    .set(printerColumns(printer))
+    .where(
+      and(eq(makerPrinters.id, id), eq(makerPrinters.makerUserId, user.id)),
+    );
+  const kept = Object.values(printer.photos);
+  await deletePhotos(
+    Object.values(saved.photos).filter((key) => !kept.includes(key)),
+  );
   return ok;
 }
 
 /** Removes a printer. The last one stays while new requests are on. */
 export async function removePrinter(id: string): Promise<ActionResult> {
-  const owner = ownerRow(CURRENT_OWNER_ID);
-  if (!owner.printers.some((p) => p.id === id))
-    return fail("not_found", "Printer not found.");
+  const user = await signedInUser();
+  const owner = makerRow(user.id, await loadMaker(user.id));
+  const saved = owner.printers.find((p) => p.id === id);
+  if (!saved) return fail("not_found", "Printer not found.");
   if (owner.printers.length === 1 && owner.acceptingJobs)
     return fail(
       "invalid_state",
       "You need at least one printer while you're taking requests. Add another printer first, or pause new requests.",
     );
-  owner.printers = owner.printers.filter((p) => p.id !== id);
+  await postgres
+    .delete(makerPrinters)
+    .where(
+      and(eq(makerPrinters.id, id), eq(makerPrinters.makerUserId, user.id)),
+    );
+  await deletePhotos(Object.values(saved.photos));
   return ok;
 }
 
@@ -2080,15 +2340,37 @@ export async function setMaterialStock(
   colourIds: string[],
   spools?: number,
 ): Promise<ActionResult> {
+  const user = await signedInUser();
+  await ensureMaker(user.id);
+  return writeStock(user.id, material, colourIds, spools);
+}
+
+/** Saves one material's colours; spools stay as saved unless given. */
+async function writeStock(
+  userId: string,
+  material: MaterialId,
+  colourIds: string[],
+  spools?: number,
+): Promise<ActionResult> {
   if (!MATERIALS.some((m) => m.id === material))
     return fail("invalid_input", "Unknown material.");
-  const owner = ownerRow(CURRENT_OWNER_ID);
   const ids = colourIds.filter((id) => COLOURS[id]);
-  const existing = owner.stock.find((s) => s.material === material);
-  if (existing) {
-    existing.colourIds = ids;
-    if (spools !== undefined) existing.spools = Math.max(0, spools);
-  } else owner.stock.push({ material, spools: spools ?? 1, colourIds: ids });
+  const count = spools === undefined ? undefined : Math.max(0, spools);
+  await postgres
+    .insert(makerStock)
+    .values({
+      makerUserId: userId,
+      material,
+      spools: count ?? 1,
+      colourIds: ids,
+    })
+    .onConflictDoUpdate({
+      target: [makerStock.makerUserId, makerStock.material],
+      set: {
+        colourIds: ids,
+        ...(count === undefined ? {} : { spools: count }),
+      },
+    });
   return ok;
 }
 
@@ -2098,13 +2380,16 @@ export async function saveFilament(
 ): Promise<ActionResult> {
   if (!stock.some((s) => s.colourIds.length > 0))
     return fail("invalid_input", "Choose at least one colour you have now.");
-  const owner = ownerRow(CURRENT_OWNER_ID);
+  if (stock.some((s) => !MATERIALS.some((m) => m.id === s.material)))
+    return fail("invalid_input", "Unknown material.");
+  const user = await signedInUser();
+  const owner = makerRow(user.id, await loadMaker(user.id));
+  await ensureMaker(user.id);
   for (const s of owner.stock)
-    if (!stock.some((x) => x.material === s.material)) s.colourIds = [];
-  for (const s of stock) {
-    const r = await setMaterialStock(s.material, s.colourIds, s.spools);
-    if (!r.ok) return r;
-  }
+    if (!stock.some((x) => x.material === s.material))
+      await writeStock(user.id, s.material, []);
+  for (const s of stock)
+    await writeStock(user.id, s.material, s.colourIds, s.spools);
   return ok;
 }
 
@@ -2117,19 +2402,24 @@ export async function updatePickupLocation(input: {
   const fromCode = areaFor(postalCode);
   if (!/^\d{6}$/.test(postalCode))
     return fail("invalid_input", "Enter a 6-digit postal code.");
-  const owner = ownerRow(CURRENT_OWNER_ID);
+  const user = await signedInUser();
+  const owner = makerRow(user.id, await loadMaker(user.id));
   // Unknown sector: keep the area the owner already has
   const area = input.area ?? fromCode ?? owner.area;
   if (!area || !AREAS.includes(area))
     return fail("invalid_input", "Choose an area from the list.");
-  owner.postalCode = postalCode;
-  owner.area = area;
+  await ensureMaker(user.id);
+  await postgres
+    .update(makerProfiles)
+    .set({ postalCode, area })
+    .where(eq(makerProfiles.userId, user.id));
   return { ok: true, data: { area } };
 }
 
 /** The prices step. Every rate is required except bulk; per gram, every material in stock. */
 export async function savePrices(prices: MakerPrices): Promise<ActionResult> {
-  const owner = ownerRow(CURRENT_OWNER_ID);
+  const user = await signedInUser();
+  const owner = makerRow(user.id, await loadMaker(user.id));
   const rate = (cents: number) =>
     Number.isInteger(cents) && cents >= 0 && cents <= MAX_RATE_CENTS;
   if (
@@ -2173,7 +2463,7 @@ export async function savePrices(prices: MakerPrices): Promise<ActionResult> {
       "invalid_input",
       "For a bulk price, enter at least 2 pieces and a price.",
     );
-  owner.prices = {
+  const saved: MakerPrices = {
     minOrderCents: prices.minOrderCents,
     setupFeeCents: prices.setupFeeCents,
     perGramCents,
@@ -2182,5 +2472,10 @@ export async function savePrices(prices: MakerPrices): Promise<ActionResult> {
     urgentPercent: prices.urgentPercent,
     bulk: bulk && { pieces: bulk.pieces, totalCents: bulk.totalCents },
   };
+  await ensureMaker(user.id);
+  await postgres
+    .update(makerProfiles)
+    .set({ prices: saved })
+    .where(eq(makerProfiles.userId, user.id));
   return ok;
 }

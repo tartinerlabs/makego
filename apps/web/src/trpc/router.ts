@@ -149,11 +149,8 @@ export const appRouter = router({
 
   /**
    * The Maker setup form in the app. Requests, jobs and the profile page stay on the web.
-   *
-   * TODO: before launch, find the Maker from ctx.session.user.id and act only
-   * on their data. The mock data layer always acts as the one mock Maker
-   * (CURRENT_OWNER_ID), so for now any signed-in account reads and changes it,
-   * as the customer procedures act as the mock customer.
+   * The data layer reads the signed-in account from the request, so each
+   * account sees and changes only its own setup.
    */
   maker: router({
     /** Everything the setup steps show, as the web's /owner/onboarding reads it. Saved photos come as SAVED_PHOTO. */
