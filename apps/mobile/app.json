@@ -88,14 +88,14 @@
         }
       },
       "eas": {
-        "projectId": "6e2f287c-3e66-4736-b6f6-c1d3e1f55e8e"
+        "projectId": "6cc58545-ecb1-471a-9777-c627b2d029c3"
       }
     },
     "runtimeVersion": {
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/6e2f287c-3e66-4736-b6f6-c1d3e1f55e8e"
+      "url": "https://u.expo.dev/6cc58545-ecb1-471a-9777-c627b2d029c3"
     }
   }
 }
