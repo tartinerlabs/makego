@@ -57,6 +57,458 @@
   --backdrop: rgb(28 25 23 / 0.45);
 }
 
+/*
+ * Marketing motion. On load: hero words and pieces (--d staggers them).
+ * On scroll (view timelines): sections, previews, pops (--i staggers a row),
+ * highlights, rolling digits and parallax. Loops: tile bob, the order status
+ * walk-through and the ready dot. Hover (fine pointers only): card lift,
+ * tiles straighten, link arrows. Transform/opacity, plus the translate,
+ * rotate and scale properties so they compose with Tailwind's. Reduced motion
+ * keeps plain fades and drops the rest.
+ */
+[data-theme="marketing"] {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes mg-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes mg-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em) rotate(4deg);
+  }
+}
+
+@keyframes mg-settle {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.94);
+  }
+}
+
+@keyframes mg-slide {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+/* App previews tip in and settle at their resting tilt. */
+@keyframes mg-tilt {
+  from {
+    opacity: 0;
+    transform: translateY(40px) rotate(-8deg) scale(0.92);
+  }
+}
+
+/* Pop-ins overshoot a little before settling. */
+@keyframes mg-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes mg-sweep {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Idle bob on the hero tiles; uses translate so it composes with mg-settle. */
+@keyframes mg-float {
+  to {
+    translate: 0 -14px;
+  }
+}
+
+/* Scroll parallax: --px is how far a tile drifts each way. */
+@keyframes mg-drift {
+  from {
+    translate: 0 var(--px, 20px);
+  }
+  to {
+    translate: 0 calc(var(--px, 20px) * -1);
+  }
+}
+
+/* The hero phone falls behind the page as it scrolls away. */
+@keyframes mg-sink {
+  to {
+    translate: 0 90px;
+  }
+}
+
+/* Soft ring around a live status dot. */
+@keyframes mg-ping {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+@keyframes mg-show {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Order status walk-through: each chip gets its moment in a 6s loop. */
+@keyframes mg-step {
+  0%,
+  16%,
+  100% {
+    transform: none;
+  }
+  6% {
+    transform: translateY(-4px) scale(1.1);
+  }
+}
+
+@keyframes mg-nudge {
+  0%,
+  16%,
+  100% {
+    transform: none;
+  }
+  6% {
+    transform: translateX(4px);
+  }
+}
+
+/* Odometer digits roll up from 0. */
+@keyframes mg-roll {
+  from {
+    transform: translateY(0);
+  }
+}
+
+@keyframes mg-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+.mg-rise,
+.mg-settle,
+.mg-word {
+  animation: mg-fade 500ms var(--ease-out-strong) var(--d, 0ms) both;
+}
+
+.mg-word {
+  display: inline-block;
+  transform-origin: left bottom;
+}
+
+.mg-underline {
+  position: relative;
+  display: inline-block;
+}
+
+.mg-underline::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -0.04em;
+  height: 0.08em;
+  border-radius: 1em;
+  background: currentColor;
+  transform-origin: left;
+}
+
+/* A digit column, 0–9 stacked; --v picks the digit. */
+.mg-digit {
+  display: inline-block;
+  height: 1lh;
+  overflow: clip;
+  vertical-align: bottom;
+}
+
+.mg-digit > span {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--v) * -10%));
+}
+
+.mg-enter {
+  transition: opacity 300ms var(--ease-out-strong);
+}
+
+@starting-style {
+  .mg-enter {
+    opacity: 0;
+  }
+}
+
+/* Header shadow fades in once the page scrolls. */
+.mg-header::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    0 1px 0 var(--separator),
+    0 8px 24px rgb(28 25 23 / 0.06);
+  opacity: 0;
+}
+
+@supports (animation-timeline: scroll()) {
+  .mg-header::after {
+    animation: mg-show linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0px 120px;
+  }
+}
+
+/* Nav links: an arrow appears in the right padding on hover. */
+.mg-nav-arrow {
+  display: inline-block;
+  width: 0;
+  overflow: visible;
+}
+
+.mg-nav-arrow > svg {
+  margin-left: 2px;
+  opacity: 0;
+  transition: opacity 200ms var(--ease-out-strong);
+}
+
+a:hover > .mg-nav-arrow > svg,
+a:focus-visible > .mg-nav-arrow > svg {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mg-rise {
+    animation-name: mg-rise;
+    animation-duration: 800ms;
+  }
+
+  .mg-word {
+    animation-name: mg-word;
+    animation-duration: 800ms;
+  }
+
+  .mg-settle {
+    animation-name: mg-settle;
+    animation-duration: 1000ms;
+  }
+
+  .mg-underline::after {
+    animation: mg-sweep 700ms var(--ease-out-strong) var(--d, 0ms) both;
+  }
+
+  .mg-enter {
+    transition-property: opacity, transform;
+  }
+
+  .mg-pop-in {
+    transition:
+      opacity 300ms var(--ease-out-strong),
+      transform 500ms var(--ease-out-strong);
+  }
+
+  @starting-style {
+    .mg-enter {
+      transform: translateY(16px);
+    }
+
+    .mg-pop-in {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  }
+
+  .mg-settle.mg-float {
+    animation-name: mg-settle, mg-float;
+    animation-duration: 1000ms, var(--dur, 5s);
+    animation-timing-function: var(--ease-out-strong), ease-in-out;
+    animation-delay: var(--d, 0ms), calc(var(--d, 0ms) + 1000ms);
+    animation-iteration-count: 1, infinite;
+    animation-direction: normal, alternate;
+    animation-fill-mode: both, none;
+  }
+
+  .mg-ping {
+    position: relative;
+  }
+
+  .mg-ping::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: mg-ping 1.8s var(--ease-out-strong) infinite;
+  }
+
+  .mg-step {
+    animation: mg-step 6s var(--ease-out-strong) infinite;
+    animation-delay: calc(1s + var(--i, 0) * 1s);
+  }
+
+  .mg-nudge {
+    animation: mg-nudge 6s var(--ease-out-strong) infinite;
+    animation-delay: calc(1.5s + var(--i, 0) * 1s);
+  }
+
+  .mg-nav-arrow > svg {
+    transform: translateY(-6px);
+    transition-property: opacity, transform;
+  }
+
+  a:hover > .mg-nav-arrow > svg,
+  a:focus-visible > .mg-nav-arrow > svg {
+    transform: none;
+  }
+
+  .mg-arrow {
+    transition: transform 300ms var(--ease-out-strong);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    a:hover > .mg-arrow {
+      transform: translateX(4px);
+    }
+
+    .mg-lift {
+      transition:
+        translate 300ms var(--ease-out-strong),
+        box-shadow 300ms var(--ease-out-strong);
+    }
+
+    .mg-lift:hover {
+      translate: 0 -4px;
+      box-shadow:
+        0 0 0 1px var(--border),
+        0 16px 40px rgb(28 25 23 / 0.1);
+    }
+
+    .mg-straighten,
+    .mg-preview > * {
+      transition:
+        rotate 400ms var(--ease-out-strong),
+        scale 400ms var(--ease-out-strong);
+    }
+
+    .mg-straighten:hover,
+    .mg-preview:hover > * {
+      rotate: 0deg;
+      scale: 1.04;
+    }
+  }
+
+  @supports (animation-timeline: view()) {
+    .mg-reveal,
+    .mg-reveal-kids > * {
+      animation: mg-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 70%;
+    }
+
+    .mg-slide {
+      animation: mg-slide var(--ease-out-strong) both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 30%;
+    }
+
+    .mg-card {
+      animation: mg-settle var(--ease-out-strong) both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 30%;
+    }
+
+    /* A highlighter sweeps under key words; ::before follows the word's timeline. */
+    .mg-mark {
+      position: relative;
+      isolation: isolate;
+      view-timeline: --mg-mark;
+    }
+
+    .mg-mark::before {
+      content: "";
+      position: absolute;
+      inset: -1px -4px;
+      z-index: -1;
+      border-radius: 4px;
+      background: var(--success-soft);
+      transform-origin: left;
+      animation: mg-sweep var(--ease-out-strong) both;
+      animation-timeline: --mg-mark;
+      animation-range: cover 25% cover 45%;
+    }
+
+    .mg-parallax {
+      animation: mg-drift linear both;
+      animation-timeline: view();
+      animation-range: cover;
+    }
+
+    .mg-sink {
+      animation: mg-sink linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 800px;
+    }
+
+    .mg-preview > * {
+      animation: mg-tilt var(--ease-out-strong) both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+
+    /* --i staggers items that share a row. */
+    .mg-pop {
+      animation: mg-pop var(--ease-out-strong) both;
+      animation-timeline: view();
+      animation-range: cover calc(8% + var(--i, 0) * 5%) cover
+        calc(24% + var(--i, 0) * 5%);
+    }
+
+    /* The tick draws itself; its path follows the svg's timeline. */
+    .mg-draw {
+      view-timeline: --mg-draw;
+    }
+
+    .mg-draw path,
+    .mg-draw polyline {
+      stroke-dasharray: 24;
+      animation: mg-draw var(--ease-out-strong) both;
+      animation-timeline: --mg-draw;
+      animation-range: cover calc(18% + var(--i, 0) * 5%) cover
+        calc(32% + var(--i, 0) * 5%);
+    }
+
+    .mg-digit > span {
+      animation: mg-roll var(--ease-out-strong) both;
+      animation-timeline: view();
+      animation-range: cover calc(15% + var(--i, 0) * 4%) cover
+        calc(40% + var(--i, 0) * 4%);
+    }
+  }
+}
+
 @theme inline {
   --color-printing-soft: var(--printing-soft);
   --color-printing-soft-foreground: var(--printing-soft-foreground);
