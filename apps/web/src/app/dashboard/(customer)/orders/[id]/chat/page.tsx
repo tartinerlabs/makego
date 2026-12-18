@@ -1,0 +1,89 @@
+import { Avatar, Breadcrumbs, Card, Skeleton } from "@heroui/react";
+import { ChatThread } from "@web/components/chat-thread";
+import { sendOrderMessageAction } from "@web/lib/actions";
+import { getMyOrder, getMyOrderChat } from "@web/lib/data";
+import { formatDay } from "@web/lib/format";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+export const metadata: Metadata = { title: "Messages" };
+
+export default function OrderChatPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <div className="flex flex-col gap-4 pt-6">
+      <Suspense fallback={<Skeleton className="h-192 rounded-2xl" />}>
+        <OrderChat params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** "Jun Hao T." -> "Jun Hao" */
+const firstName = (name: string) => name.replace(/\s+\S\.$/, "");
+
+async function OrderChat({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  // The chat marks the Maker's messages read, so read the order (and its
+  // unread count) first.
+  const order = await getMyOrder(id);
+  const chat = order?.owner ? await getMyOrderChat(id) : null;
+  if (!order?.owner || !chat) notFound();
+  const owner = order.owner;
+  const name = firstName(owner.name);
+  const canSend = chat.state === "open" || chat.state === "ending";
+
+  return (
+    <>
+      <Breadcrumbs>
+        <Breadcrumbs.Item href="/dashboard/orders">Orders</Breadcrumbs.Item>
+        <Breadcrumbs.Item href={`/dashboard/orders/${encodeURIComponent(id)}`}>
+          <span className="font-mono tabular-nums">{id}</span>
+        </Breadcrumbs.Item>
+        <Breadcrumbs.Item>Messages</Breadcrumbs.Item>
+      </Breadcrumbs>
+      <Card
+        role="region"
+        aria-labelledby="chat-heading"
+        className="h-192 max-w-3xl min-w-0 gap-0 overflow-hidden p-0"
+      >
+        <Card.Header className="flex-row items-center gap-3 border-b border-separator px-6 py-3.5">
+          <Avatar>
+            <Avatar.Fallback>{owner.initials}</Avatar.Fallback>
+          </Avatar>
+          <div className="min-w-0">
+            <h1 id="chat-heading" className="font-semibold">
+              {owner.name}
+            </h1>
+            <Card.Description>
+              {order.title}
+              {chat.state === "read_only"
+                ? " · Read-only"
+                : chat.deletesOn
+                  ? ` · Deleted on ${formatDay(chat.deletesOn)}`
+                  : ""}
+            </Card.Description>
+          </div>
+        </Card.Header>
+        <ChatThread
+          threadId={id}
+          send={sendOrderMessageAction}
+          messages={chat.messages}
+          firstUnreadId={chat.firstUnreadId}
+          otherName={name}
+          canSend={canSend}
+          readOnly={chat.state === "read_only"}
+          emptyText={
+            chat.state === "deleted"
+              ? "Messages and photos were deleted."
+              : `No messages yet. Say hi to ${name}.`
+          }
+        />
+      </Card>
+    </>
+  );
+}

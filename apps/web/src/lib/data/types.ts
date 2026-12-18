@@ -431,7 +431,7 @@ export type Request = OrderTotals & {
    * open: waiting for this owner. cleared: another owner accepted first (or
    * the customer cancelled). declined: this owner declined (undo is allowed
    * while the request is open). expired: no one accepted in 24 h.
-   * accepted: this owner accepted it; open /owner/jobs/[id] instead.
+   * accepted: this owner accepted it; open /dashboard/jobs/[id] instead.
    */
   state: "open" | "cleared" | "declined" | "expired" | "accepted";
   /** Why it was cleared, when state is "cleared". */
@@ -611,7 +611,7 @@ export type PrinterModel = {
   buildVolumeMm: [number, number, number];
 };
 
-/** Owner setup at /owner/onboarding: profile, printers, filament, pickup, prices, then live. */
+/** Owner setup at /dashboard/onboarding: profile, printers, filament, pickup, prices, then live. */
 export type OwnerOnboarding = {
   /** Display name and kind, plus the UEN for a registered business. */
   profile: boolean;
@@ -640,19 +640,6 @@ export type OrderOptions = {
   materials: Material[];
   colours: Colour[];
   areas: string[];
-  /** Owners who could print it, per travel range. */
-  ownersInRange: Record<TravelRange, number>;
-};
-
-export type NewOrderInput = {
-  title: string;
-  file: ModelFile;
-  material: MaterialId;
-  colourId: string;
-  quantity: number;
-  notes?: string;
-  pickupArea: string;
-  travel: TravelRange;
 };
 
 /** One model in a request sent from the app's cart. */

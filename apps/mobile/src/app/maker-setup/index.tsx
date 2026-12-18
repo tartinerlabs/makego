@@ -319,7 +319,7 @@ function Overview({ setup }: { setup: MakerSetup }) {
           {state.acceptingJobs ? (
             <FieldGroup.Section>
               <ListItem
-                onPress={() => openWeb("/owner")}
+                onPress={() => openWeb("/dashboard/requests")}
                 trailing={
                   <SymbolView
                     name={{ ios: "arrow.up.right", android: "open_in_new" }}

@@ -5,14 +5,16 @@ import { Segment, Sidebar, useSidebar } from "@heroui-pro/react";
 import { BrandLogo } from "@web/components/brand-logo";
 import { authClient } from "@web/lib/auth-client";
 import {
+  Bookmark,
   ChevronDown,
-  CirclePlus,
   Inbox,
+  LayoutDashboard,
   ListChecks,
   LogOut,
   type LucideIcon,
   Package,
   Printer,
+  ShoppingCart,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,13 +31,15 @@ type NavItem = {
 
 const NAV: Record<Side, NavItem[]> = {
   customer: [
-    { href: "/orders/new", label: "New order", icon: CirclePlus },
-    { href: "/orders", label: "My orders", icon: Package },
+    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+    { href: "/dashboard/saved", label: "Saved", icon: Bookmark },
+    { href: "/dashboard/cart", label: "Cart", icon: ShoppingCart },
+    { href: "/dashboard/orders", label: "Orders", icon: Package },
   ],
   owner: [
-    { href: "/owner", label: "Requests", icon: Inbox },
-    { href: "/owner/jobs", label: "My jobs", icon: ListChecks },
-    { href: "/owner/profile", label: "Profile", icon: Printer },
+    { href: "/dashboard/requests", label: "Requests", icon: Inbox },
+    { href: "/dashboard/jobs", label: "My jobs", icon: ListChecks },
+    { href: "/dashboard/profile", label: "Profile", icon: Printer },
   ],
 };
 
@@ -46,10 +50,13 @@ type NavChips = Partial<Record<string, ReactNode>>;
 export function AppShell({
   side,
   chips,
+  headerEnd,
   children,
 }: {
   side: Side;
   chips?: NavChips;
+  /** Shown at the right of the top bar, e.g. the notifications bell. */
+  headerEnd?: ReactNode;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -83,6 +90,7 @@ export function AppShell({
           <div className="md:hidden">
             <Brand side={side} />
           </div>
+          {headerEnd ? <div className="ml-auto">{headerEnd}</div> : null}
         </div>
         <div className="w-full px-4 pt-2 pb-12 md:px-8">{children}</div>
       </Sidebar.Main>
@@ -235,7 +243,7 @@ function Menu({
   );
 }
 
-/** The item whose href is the longest prefix of the path, so /orders/123 marks "My orders". */
+/** The item whose href is the longest prefix of the path, so /dashboard/orders/123 marks "Orders". */
 function currentHref(items: NavItem[], pathname: string) {
   return items
     .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))

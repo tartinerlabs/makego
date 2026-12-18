@@ -12,10 +12,12 @@ import type {
   MakerPrices,
   MakerProfileInput,
   MaterialId,
-  NewOrderInput,
+  NewRequestLine,
+  PaymentMethod,
   PrinterInput,
   Quote,
-  TravelRange,
+  RatingInput,
+  ReportReason,
 } from "@web/lib/data/types";
 import { refresh, revalidatePath } from "next/cache";
 
@@ -32,18 +34,65 @@ async function done<T>(result: Promise<ActionResult<T>>) {
   return r;
 }
 
-// ---------- customer (temporary /orders harness) ----------
+// ---------- customer ----------
 
-export async function createOrderAction(input: NewOrderInput) {
-  return done(data.createOrder(input));
+/** Pickup area for a postal code, or null if it isn't one we cover. Read only. */
+export async function areaForPostalCodeAction(postalCode: string) {
+  return data.getAreaForPostalCode(postalCode);
+}
+
+/** Makers who can print a cart, or an expired or released order. Read only. */
+export async function nearbyMakersAction(
+  input: { orderId: string } | { lines: NewRequestLine[] },
+) {
+  return data.listNearbyMakers(input);
+}
+
+export async function sendRequestAction(
+  lines: NewRequestLine[],
+  ownerIds: string[],
+) {
+  return done(data.sendRequest({ lines, ownerIds }));
+}
+
+export async function chooseMakersAgainAction(id: string, ownerIds: string[]) {
+  return done(data.chooseMakersAgain(id, ownerIds));
 }
 
 export async function cancelOrderAction(id: string) {
   return done(data.cancelOrder(id));
 }
 
-export async function changeTravelAction(id: string, travel: TravelRange) {
-  return done(data.changeTravel(id, travel));
+export async function payOrderAction(id: string, method: PaymentMethod) {
+  return done(data.payOrder(id, method));
+}
+
+export async function declinePriceAction(id: string) {
+  return done(data.declinePrice(id));
+}
+
+export async function rateOrderAction(id: string, input: RatingInput) {
+  return done(data.rateOrder(id, input));
+}
+
+export async function reportProblemAction(
+  id: string,
+  reason: ReportReason,
+  details?: string,
+) {
+  return done(data.reportProblem(id, reason, details));
+}
+
+export async function sendOrderMessageAction(
+  id: string,
+  text: string,
+  photo?: string,
+) {
+  return done(data.sendOrderMessage(id, text, photo));
+}
+
+export async function markNotificationsReadAction() {
+  return done(data.markNotificationsRead());
 }
 
 export async function confirmCollectedAction(id: string) {

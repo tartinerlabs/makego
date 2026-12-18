@@ -2,7 +2,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 
 /**
- * Sends owners without a session cookie to log in. This only checks that the
+ * Sends anyone without a session cookie to log in. This only checks that the
  * cookie exists; pages that read owner data still check the session itself.
  */
 export async function proxy(request: NextRequest) {
@@ -16,5 +16,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/owner/:path*"],
+  matcher: ["/dashboard/:path*"],
 };

@@ -1,0 +1,560 @@
+"use client";
+
+import {
+  Alert,
+  AlertDialog,
+  Button,
+  Description,
+  FieldError,
+  Label,
+  Modal,
+  Radio,
+  RadioGroup,
+  Tag,
+  TagGroup,
+  TextArea,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  toast,
+} from "@heroui/react";
+import {
+  declinePriceAction,
+  payOrderAction,
+  rateOrderAction,
+  reportProblemAction,
+} from "@web/lib/actions";
+import type {
+  Order,
+  PaymentMethod,
+  RatingTag,
+  ReportReason,
+} from "@web/lib/data/types";
+import { formatDateTime, formatSgd, modelSite } from "@web/lib/format";
+import { Star } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useState, useTransition } from "react";
+import { useCustomerStore } from "../../../components/customer-store";
+
+/** Shows a failed action's message inside the open dialog. */
+function ErrorAlert({ error }: { error?: string }) {
+  return (
+    <div aria-live="polite" className="empty:hidden">
+      {error ? (
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{error}</Alert.Title>
+          </Alert.Content>
+        </Alert>
+      ) : null}
+    </div>
+  );
+}
+
+const PAYMENT_METHODS: { id: PaymentMethod; label: string }[] = [
+  { id: "card", label: "Credit or debit card" },
+  { id: "apple_pay", label: "Apple Pay" },
+  { id: "google_pay", label: "Google Pay" },
+];
+
+export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
+  card: "Card",
+  apple_pay: "Apple Pay",
+  google_pay: "Google Pay",
+};
+
+/** Pays the Maker's total plus the service fee. Mock: nothing is charged. */
+export function PayButton({
+  orderId,
+  makerName,
+  quoteCents,
+  feeCents,
+}: {
+  orderId: string;
+  makerName: string;
+  quoteCents: number;
+  feeCents: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>("card");
+  const [error, setError] = useState<string>();
+  const [isPending, startTransition] = useTransition();
+  const total = formatSgd(quoteCents + feeCents);
+
+  const pay = () => {
+    setError(undefined);
+    startTransition(async () => {
+      const result = await payOrderAction(orderId, method);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setIsOpen(false);
+      toast.success(`Paid ${total}`);
+    });
+  };
+
+  return (
+    <>
+      <Button fullWidth onPress={() => setIsOpen(true)}>
+        Pay {total}
+      </Button>
+      <Modal.Backdrop
+        isOpen={isOpen}
+        onOpenChange={(open) => !isPending && setIsOpen(open)}
+      >
+        <Modal.Container size="sm">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>Pay {total}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-5">
+              <dl className="grid grid-cols-2 gap-y-2 text-sm">
+                <dt className="text-muted">{makerName}'s price</dt>
+                <dd className="text-right tabular-nums">
+                  {formatSgd(quoteCents)}
+                </dd>
+                <dt className="text-muted">Service fee</dt>
+                <dd className="text-right tabular-nums">
+                  {formatSgd(feeCents)}
+                </dd>
+                <dt className="font-medium">Total</dt>
+                <dd className="text-right font-medium tabular-nums">{total}</dd>
+              </dl>
+              <RadioGroup
+                name="method"
+                value={method}
+                onChange={(v) => setMethod(v as PaymentMethod)}
+              >
+                <Label>Pay with</Label>
+                {PAYMENT_METHODS.map((m) => (
+                  <Radio key={m.id} value={m.id}>
+                    <Radio.Content>
+                      <Radio.Control>
+                        <Radio.Indicator />
+                      </Radio.Control>
+                      {m.label}
+                    </Radio.Content>
+                  </Radio>
+                ))}
+              </RadioGroup>
+              <p className="text-sm text-muted">
+                Test mode: nothing is charged. {makerName} starts printing once
+                you've paid.
+              </p>
+              <ErrorAlert error={error} />
+            </Modal.Body>
+            <Modal.Footer>
+              <Button slot="close" variant="tertiary" isDisabled={isPending}>
+                Cancel
+              </Button>
+              <Button isPending={isPending} onPress={pay}>
+                Pay {total}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </>
+  );
+}
+
+/** Turns down the Maker's price; the order goes back to choosing Makers. */
+export function DeclinePriceButton({
+  orderId,
+  makerName,
+}: {
+  orderId: string;
+  makerName: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const decline = () =>
+    startTransition(async () => {
+      const result = await declinePriceAction(orderId);
+      setIsOpen(false);
+      if (!result.ok) toast.danger(result.error);
+    });
+
+  return (
+    <>
+      <Button variant="tertiary" fullWidth onPress={() => setIsOpen(true)}>
+        Decline price
+      </Button>
+      <AlertDialog.Backdrop isOpen={isOpen} onOpenChange={setIsOpen}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="sm:max-w-md">
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="warning" />
+              <AlertDialog.Heading>
+                Decline {makerName}'s price?
+              </AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <p>
+                {makerName} won't print this order. You can choose other Makers
+                for it straight after.
+              </p>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button slot="close" variant="tertiary" isDisabled={isPending}>
+                Keep price
+              </Button>
+              <Button variant="danger" isPending={isPending} onPress={decline}>
+                Decline price
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </>
+  );
+}
+
+const RATING_TAGS: { id: RatingTag; label: string }[] = [
+  { id: "clean", label: "Clean prints" },
+  { id: "on-time", label: "On time" },
+  { id: "easy-pickup", label: "Easy pickup" },
+  { id: "quick-replies", label: "Quick replies" },
+  { id: "well-packed", label: "Well packed" },
+];
+
+/** Rates the Maker of a collected order, once: stars, quick tags and a comment. */
+export function RateButton({
+  orderId,
+  makerName,
+}: {
+  orderId: string;
+  makerName: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [tags, setTags] = useState<RatingTag[]>([]);
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string>();
+  const [isPending, startTransition] = useTransition();
+
+  const rate = () => {
+    setError(undefined);
+    startTransition(async () => {
+      const result = await rateOrderAction(orderId, {
+        stars,
+        tags,
+        comment: comment.trim() || undefined,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setIsOpen(false);
+      toast.success(`Thanks for rating ${makerName}`);
+    });
+  };
+
+  return (
+    <>
+      <Button fullWidth onPress={() => setIsOpen(true)}>
+        Rate {makerName}
+      </Button>
+      <Modal.Backdrop
+        isOpen={isOpen}
+        onOpenChange={(open) => !isPending && setIsOpen(open)}
+      >
+        <Modal.Container size="md">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>How was {makerName}?</Modal.Heading>
+              <p className="text-sm text-muted">
+                Other customers see your stars and tags.
+              </p>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-5">
+              <ToggleButtonGroup
+                aria-label="Stars"
+                selectionMode="single"
+                disallowEmptySelection
+                selectedKeys={stars ? [String(stars)] : []}
+                onSelectionChange={(keys) => {
+                  const [key] = [...keys];
+                  if (key) setStars(Number(key));
+                }}
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <ToggleButton
+                    key={n}
+                    id={String(n)}
+                    isIconOnly
+                    variant="ghost"
+                    aria-label={n === 1 ? "1 star" : `${n} stars`}
+                  >
+                    <Star
+                      className={
+                        n <= stars ? "fill-warning text-warning" : "text-muted"
+                      }
+                    />
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+              <TagGroup
+                selectionMode="multiple"
+                selectedKeys={tags}
+                onSelectionChange={(keys) => setTags([...keys] as RatingTag[])}
+              >
+                <Label>What went well?</Label>
+                <TagGroup.List>
+                  {RATING_TAGS.map((t) => (
+                    <Tag key={t.id} id={t.id}>
+                      {t.label}
+                    </Tag>
+                  ))}
+                </TagGroup.List>
+              </TagGroup>
+              <TextField value={comment} onChange={setComment}>
+                <Label>Comment</Label>
+                <TextArea rows={3} maxLength={500} />
+                <Description>Optional</Description>
+              </TextField>
+              <ErrorAlert error={error} />
+            </Modal.Body>
+            <Modal.Footer>
+              <Button slot="close" variant="tertiary" isDisabled={isPending}>
+                Not now
+              </Button>
+              <Button
+                isDisabled={stars === 0}
+                isPending={isPending}
+                onPress={rate}
+              >
+                Send rating
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </>
+  );
+}
+
+export const REPORT_LABEL: Record<ReportReason, string> = {
+  wrong_print: "Print doesn't match what I ordered",
+  broken_or_missing: "Broken or missing pieces",
+  no_show: "Maker didn't turn up",
+  other: "Something else",
+};
+
+/** Reports a problem with a paid order. The Maker isn't paid while it's open. */
+export function ReportButton({ orderId }: { orderId: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [reason, setReason] = useState<ReportReason>();
+  const [details, setDetails] = useState("");
+  const [error, setError] = useState<string>();
+  const [isPending, startTransition] = useTransition();
+  const needsDetails = reason === "other" && !details.trim();
+
+  const report = () => {
+    if (!reason) return;
+    setError(undefined);
+    startTransition(async () => {
+      const result = await reportProblemAction(
+        orderId,
+        reason,
+        details.trim() || undefined,
+      );
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setIsOpen(false);
+      toast.success("Problem reported. We'll be in touch.");
+    });
+  };
+
+  return (
+    <>
+      <Button variant="tertiary" fullWidth onPress={() => setIsOpen(true)}>
+        Report a problem
+      </Button>
+      <Modal.Backdrop
+        isOpen={isOpen}
+        onOpenChange={(open) => !isPending && setIsOpen(open)}
+      >
+        <Modal.Container size="md">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>Report a problem</Modal.Heading>
+              <p className="text-sm text-muted">
+                We hold the Maker's payment until it's sorted out.
+              </p>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-5">
+              <RadioGroup
+                name="reason"
+                value={reason ?? null}
+                onChange={(v) => setReason(v as ReportReason)}
+                isRequired
+              >
+                <Label>What went wrong?</Label>
+                {(Object.keys(REPORT_LABEL) as ReportReason[]).map((r) => (
+                  <Radio key={r} value={r}>
+                    <Radio.Content>
+                      <Radio.Control>
+                        <Radio.Indicator />
+                      </Radio.Control>
+                      {REPORT_LABEL[r]}
+                    </Radio.Content>
+                  </Radio>
+                ))}
+              </RadioGroup>
+              <TextField
+                value={details}
+                onChange={setDetails}
+                isRequired={reason === "other"}
+              >
+                <Label>Details</Label>
+                <TextArea rows={4} maxLength={1000} />
+                <Description>
+                  {reason === "other" ? "Required" : "Optional"}
+                </Description>
+                <FieldError />
+              </TextField>
+              <ErrorAlert error={error} />
+            </Modal.Body>
+            <Modal.Footer>
+              <Button slot="close" variant="tertiary" isDisabled={isPending}>
+                Cancel
+              </Button>
+              <Button
+                isDisabled={!reason || needsDetails}
+                isPending={isPending}
+                onPress={report}
+              >
+                Send report
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </>
+  );
+}
+
+/** The receipt for a paid order. */
+export function ReceiptButton({ order }: { order: Order }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { payment, quote } = order;
+  if (!payment) return null;
+  const rows: [string, ReactNode][] = [
+    [
+      "Receipt",
+      <span key="receipt" className="font-mono">
+        {payment.receiptNumber}
+      </span>,
+    ],
+    [
+      "Order",
+      <span key="order" className="font-mono">
+        {order.id}
+      </span>,
+    ],
+    ["Paid", formatDateTime(payment.at)],
+    ["Method", PAYMENT_LABEL[payment.method]],
+    ...(quote
+      ? ([
+          [
+            `${order.owner?.name ?? "Maker"}'s price`,
+            formatSgd(quote.totalCents),
+          ],
+          ["Service fee", formatSgd(order.serviceFeeCents)],
+        ] as [string, ReactNode][])
+      : []),
+  ];
+
+  return (
+    <>
+      <Button variant="tertiary" fullWidth onPress={() => setIsOpen(true)}>
+        View receipt
+      </Button>
+      <Modal.Backdrop isOpen={isOpen} onOpenChange={setIsOpen}>
+        <Modal.Container size="sm">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>Receipt</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-4 text-sm">
+              <ul className="flex flex-col gap-1">
+                {order.lines.map((l) => (
+                  <li key={l.id} className="flex justify-between gap-3">
+                    <span>{l.name}</span>
+                    <span className="tabular-nums text-muted">
+                      ×{l.quantity}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <dl className="grid grid-cols-2 gap-y-2 border-t border-separator pt-3">
+                {rows.map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className="text-muted">{label}</dt>
+                    <dd className="text-right tabular-nums">{value}</dd>
+                  </div>
+                ))}
+                <dt className="font-medium">Total</dt>
+                <dd className="text-right font-medium tabular-nums">
+                  {formatSgd(payment.totalCents)}
+                </dd>
+              </dl>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => window.print()}>
+                Print
+              </Button>
+              <Button slot="close">Done</Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </>
+  );
+}
+
+/** Puts every model from a collected order back in the cart, as it was ordered. */
+export function PrintAgainButton({ order }: { order: Order }) {
+  const router = useRouter();
+  const { upsertLine } = useCustomerStore();
+
+  const again = () => {
+    for (const line of order.lines) {
+      upsertLine({
+        modelId: `${order.id}-${line.id}`,
+        model: {
+          id: `${order.id}-${line.id}`,
+          name: line.name,
+          source: line.sourceUrl ? modelSite(line.sourceUrl) : "Your file",
+          url: line.sourceUrl,
+          hex: line.colour.hex,
+          sizeMm: line.sizeMm,
+          gramsEach: line.gramsEach,
+          minutesEach: line.minutesEach,
+          fileCount: line.fileCount,
+        },
+        material: line.material,
+        colourId: line.colour.id,
+        qty: line.quantity,
+        note: line.note,
+      });
+    }
+    router.push("/dashboard/cart");
+  };
+
+  return (
+    <Button variant="secondary" fullWidth onPress={again}>
+      Print again
+    </Button>
+  );
+}

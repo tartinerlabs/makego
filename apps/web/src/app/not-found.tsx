@@ -29,8 +29,8 @@ export default function NotFound() {
             </EmptyStateDescription>
           </EmptyStateHeader>
           <EmptyStateContent>
-            <Link href="/orders/new" className={buttonVariants()}>
-              Start an order
+            <Link href="/dashboard/saved" className={buttonVariants()}>
+              Go to Saved
             </Link>
           </EmptyStateContent>
         </EmptyState>

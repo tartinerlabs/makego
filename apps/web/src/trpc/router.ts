@@ -4,7 +4,6 @@ import {
   MATERIAL_IDS,
   type MakerPrices,
   type MakerProfileInput,
-  type NewOrderInput,
   type NewRequestLine,
   PRINTER_BRANDS,
   PRINTER_TECHNOLOGIES,
@@ -22,27 +21,7 @@ import { protectedProcedure, publicProcedure, router } from "./init";
  */
 
 const material = z.enum(MATERIAL_IDS);
-const travel = z.enum(["area", "km5", "km10"]);
 const orderId = z.object({ id: z.string().min(1) });
-
-const newOrder = z.object({
-  title: z.string().trim().min(1),
-  file: z.object({
-    name: z.string().min(1),
-    sizeBytes: z.number().int().nonnegative(),
-    dimensionsMm: z.tuple([
-      z.number().positive(),
-      z.number().positive(),
-      z.number().positive(),
-    ]),
-  }),
-  material,
-  colourId: z.string().min(1),
-  quantity: z.number().int().positive(),
-  notes: z.string().optional(),
-  pickupArea: z.string().min(1),
-  travel,
-}) satisfies z.ZodType<NewOrderInput>;
 
 const requestLine = z
   .object({
@@ -153,7 +132,7 @@ export const appRouter = router({
    * account sees and changes only its own setup.
    */
   maker: router({
-    /** Everything the setup steps show, as the web's /owner/onboarding reads it. Saved photos come as SAVED_PHOTO. */
+    /** Everything the setup steps show, as the web's /dashboard/onboarding reads it. Saved photos come as SAVED_PHOTO. */
     setup: protectedProcedure.query(async () => {
       const [state, profile, options, printerModels] = await Promise.all([
         data.getOnboarding(),
@@ -258,10 +237,6 @@ export const appRouter = router({
       )
       .mutation(({ input: { id, ...rating } }) => data.rateOrder(id, rating)),
 
-    create: protectedProcedure
-      .input(newOrder)
-      .mutation(({ input }) => data.createOrder(input)),
-
     /** Sends the cart as one request to the chosen owners. */
     send: protectedProcedure
       .input(z.object({ lines: z.array(requestLine).min(1), ownerIds }))
@@ -277,10 +252,6 @@ export const appRouter = router({
     cancel: protectedProcedure
       .input(orderId)
       .mutation(({ input }) => data.cancelOrder(input.id)),
-
-    changeTravel: protectedProcedure
-      .input(orderId.extend({ travel }))
-      .mutation(({ input }) => data.changeTravel(input.id, input.travel)),
 
     confirmCollected: protectedProcedure
       .input(orderId)

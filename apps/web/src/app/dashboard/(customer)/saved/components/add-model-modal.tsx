@@ -1,0 +1,239 @@
+"use client";
+
+import {
+  Button,
+  Description,
+  FieldError,
+  Input,
+  Label,
+  Modal,
+  Tabs,
+  TextField,
+  toast,
+} from "@heroui/react";
+import { formatBytes } from "@web/lib/format";
+import { linkedModel, parseModelLink } from "@web/lib/model-link";
+import { FileUp } from "lucide-react";
+import { type FormEvent, useRef, useState } from "react";
+import { MAX_NAME, useCustomerStore } from "../../components/customer-store";
+
+const FILE_TYPES = ".stl,.3mf,.obj,.step,.stp";
+
+/** "cable-clip_v3.stl" -> "Cable clip v3" */
+const nameFromFile = (file: string) => {
+  const words = file
+    .replace(/\.[^.]+$/, "")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  return (words.charAt(0).toUpperCase() + words.slice(1)).slice(0, MAX_NAME);
+};
+
+/**
+ * Saves a model from a Printables, MakerWorld or Thingiverse link, or from a
+ * file on this computer. Links are saved as they are: nothing is fetched.
+ */
+export function AddModelModal({
+  isOpen,
+  onOpenChange,
+}: {
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+}) {
+  const { save } = useCustomerStore();
+  const [tab, setTab] = useState<"link" | "file">("link");
+  const [link, setLink] = useState("");
+  const [linkName, setLinkName] = useState("");
+  const [linkError, setLinkError] = useState<string>();
+  const [file, setFile] = useState<File>();
+  const [fileName, setFileName] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const parsed = parseModelLink(link);
+
+  const reset = () => {
+    setLink("");
+    setLinkName("");
+    setLinkError(undefined);
+    setFile(undefined);
+    setFileName("");
+  };
+
+  const close = () => {
+    onOpenChange(false);
+    reset();
+  };
+
+  const saved = (name: string, added: boolean) => {
+    if (added) toast.success(`Saved ${name}`);
+    else toast(`${name} is already in Saved`);
+    close();
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (tab === "link") {
+      if (!parsed) {
+        setLinkError(
+          "Paste a link to a model on Printables, MakerWorld or Thingiverse.",
+        );
+        return;
+      }
+      const name = (linkName.trim() || parsed.suggestedName || "Model").slice(
+        0,
+        MAX_NAME,
+      );
+      saved(name, save(linkedModel(parsed, name)));
+      return;
+    }
+    if (!file) return;
+    const name = (fileName.trim() || nameFromFile(file.name)).slice(
+      0,
+      MAX_NAME,
+    );
+    saved(
+      name,
+      save({
+        id: `file-${Date.now()}`,
+        name,
+        source: file.name,
+        hex: "#e7e5e4",
+        fileCount: 1,
+      }),
+    );
+  };
+
+  const canSave = tab === "link" ? link.trim().length > 0 : Boolean(file);
+
+  return (
+    <Modal.Backdrop
+      isOpen={isOpen}
+      onOpenChange={(open) => (open ? onOpenChange(true) : close())}
+    >
+      <Modal.Container size="md">
+        <Modal.Dialog>
+          <form onSubmit={submit} className="contents">
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>Add a model</Modal.Heading>
+              <p className="text-sm text-muted">
+                It goes to Saved. Add it to your cart when you want it printed.
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              <Tabs
+                selectedKey={tab}
+                onSelectionChange={(key) => setTab(key as "link" | "file")}
+              >
+                <Tabs.ListContainer>
+                  <Tabs.List aria-label="How to add the model">
+                    <Tabs.Tab id="link">
+                      Paste a link
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                    <Tabs.Tab id="file">
+                      Upload a file
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                  </Tabs.List>
+                </Tabs.ListContainer>
+                <Tabs.Panel id="link" className="flex flex-col gap-4 pt-4">
+                  <TextField
+                    value={link}
+                    onChange={(v) => {
+                      setLink(v);
+                      setLinkError(undefined);
+                    }}
+                    isInvalid={Boolean(linkError)}
+                    isRequired
+                    autoFocus
+                  >
+                    <Label>Link to the model</Label>
+                    <Input
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://www.printables.com/model/…"
+                    />
+                    <Description>
+                      Printables, MakerWorld or Thingiverse
+                    </Description>
+                    <FieldError>{linkError}</FieldError>
+                  </TextField>
+                  {parsed ? (
+                    <TextField
+                      value={linkName}
+                      onChange={setLinkName}
+                      maxLength={MAX_NAME}
+                    >
+                      <Label>Name</Label>
+                      <Input placeholder={parsed.suggestedName || "Model"} />
+                      <Description>From {parsed.site}</Description>
+                    </TextField>
+                  ) : null}
+                </Tabs.Panel>
+                <Tabs.Panel id="file" className="flex flex-col gap-4 pt-4">
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept={FILE_TYPES}
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0];
+                      if (!picked) return;
+                      setFile(picked);
+                      setFileName(nameFromFile(picked.name));
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button
+                    variant="outline"
+                    fullWidth
+                    onPress={() => fileInput.current?.click()}
+                    className="h-auto flex-col gap-1 py-6"
+                  >
+                    <FileUp className="size-6" />
+                    {file ? (
+                      <>
+                        <span className="break-all">{file.name}</span>
+                        <span className="text-sm font-normal text-muted tabular-nums">
+                          {formatBytes(file.size)} · Choose another
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Choose a file</span>
+                        <span className="text-sm font-normal text-muted">
+                          STL, 3MF, OBJ or STEP
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                  {file ? (
+                    <TextField
+                      value={fileName}
+                      onChange={setFileName}
+                      maxLength={MAX_NAME}
+                      isRequired
+                    >
+                      <Label>Name</Label>
+                      <Input />
+                    </TextField>
+                  ) : null}
+                </Tabs.Panel>
+              </Tabs>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button slot="close" variant="tertiary">
+                Cancel
+              </Button>
+              <Button type="submit" isDisabled={!canSave}>
+                Save
+              </Button>
+            </Modal.Footer>
+          </form>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}

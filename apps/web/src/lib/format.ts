@@ -1,4 +1,4 @@
-import type { Order, OrderStatus, TravelRange } from "@web/lib/data/types";
+import type { Order, OrderStatus } from "@web/lib/data/types";
 
 const SG = "Asia/Singapore";
 
@@ -64,12 +64,6 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   ready: "Ready to collect",
   collected: "Collected",
   cancelled: "Cancelled",
-};
-
-export const TRAVEL_LABEL: Record<TravelRange, string> = {
-  area: "Same area",
-  km5: "Up to 5 km",
-  km10: "Up to 10 km",
 };
 
 export const isActive = (o: Pick<Order, "status">) =>

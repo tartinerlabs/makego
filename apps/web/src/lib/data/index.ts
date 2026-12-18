@@ -63,7 +63,6 @@ import type {
   MakerProfileInput,
   MaterialId,
   NearbyMakers,
-  NewOrderInput,
   NewRequestLine,
   Order,
   OrderChat,
@@ -86,7 +85,6 @@ import type {
   ReadyOnOption,
   ReportReason,
   Request,
-  TravelRange,
 } from "./types";
 import {
   COLOUR_SYSTEMS,
@@ -417,7 +415,6 @@ export async function getOrderOptions(): Promise<OrderOptions> {
     materials: MATERIALS,
     colours: Object.values(COLOURS).filter((c) => colourIds.has(c.id)),
     areas: AREAS,
-    ownersInRange: { area: 1, km5: 3, km10: 7 },
   };
 }
 
@@ -1480,64 +1477,6 @@ export async function chooseMakersAgain(
   return ok;
 }
 
-export async function createOrder(
-  input: NewOrderInput,
-): Promise<ActionResult<{ id: string }>> {
-  if (!Object.hasOwn(COLOURS, input.colourId))
-    return fail("invalid_input", "Pick one of the colours on offer.");
-  const at = nowIso();
-  const id = nextOrderId();
-  const row: OrderRow = {
-    id,
-    customerId: CURRENT_CUSTOMER_ID,
-    title: input.title,
-    lines: [
-      {
-        id: "l1",
-        name: input.title,
-        material: input.material,
-        colourId: input.colourId,
-        quantity: input.quantity,
-        sizeMm: input.file.dimensionsMm,
-        gramsEach: 46,
-        minutesEach: 200,
-        files: [{ name: input.file.name, sizeBytes: input.file.sizeBytes }],
-        note: input.notes,
-      },
-    ],
-    pickupArea: input.pickupArea,
-    travel: input.travel,
-    status: "requested",
-    createdAt: at,
-    updatedAt: at,
-    events: [{ status: "requested", at }],
-    round: 1,
-    candidates: [],
-    askedBefore: [],
-    sentAt: at,
-    expiresAt: new Date(Date.parse(at) + DAY_MS).toISOString(),
-    printedLineIds: [],
-    releases: [],
-  };
-  // Up to 3 nearest owners who can print every line, never the customer themself
-  row.candidates = db.owners
-    .filter(
-      (o) =>
-        o.acceptingJobs &&
-        o.userId !== CURRENT_CUSTOMER_ID &&
-        !cantPrint(row, o),
-    )
-    .map((o) => ({
-      ownerId: o.userId,
-      state: "waiting" as const,
-      distanceKm: DISTANCE_KM[o.userId] ?? 5,
-    }))
-    .sort((a, b) => a.distanceKm - b.distanceKm)
-    .slice(0, 3);
-  db.orders.push(row);
-  return { ok: true, data: { id } };
-}
-
 export async function cancelOrder(id: string): Promise<ActionResult> {
   const row = myOrderRow(id);
   if (!row) return fail("not_found", "Order not found.");
@@ -1563,19 +1502,6 @@ export async function cancelOrder(id: string): Promise<ActionResult> {
     if (c.state === "waiting") c.state = "cleared";
   row.cancelledAt = at;
   setStatus(row, "cancelled", at);
-  return ok;
-}
-
-export async function changeTravel(
-  id: string,
-  travel: TravelRange,
-): Promise<ActionResult> {
-  const row = myOrderRow(id);
-  if (!row) return fail("not_found", "Order not found.");
-  if (row.status !== "requested")
-    return fail("invalid_state", "This order has already been accepted.");
-  row.travel = travel;
-  row.updatedAt = nowIso();
   return ok;
 }
 

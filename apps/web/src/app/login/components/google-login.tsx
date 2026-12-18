@@ -23,7 +23,7 @@ export function GoogleLogin() {
           try {
             const { error } = await authClient.signIn.social({
               provider: "google",
-              callbackURL: "/owner",
+              callbackURL: "/dashboard",
               // Failed Google logins come back here with ?error=<code>.
               errorCallbackURL: "/login",
             });
