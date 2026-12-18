@@ -287,10 +287,12 @@ export const orderPayments = snakeCase.table(
   },
   (table) => [
     index().on(table.orderId),
-    /** At most one paid, unrefunded payment per order. */
+    /** At most one paid payment per order that isn't being refunded. */
     uniqueIndex("order_payments_one_paid_index")
       .on(table.orderId)
-      .where(sql`${table.status} = 'succeeded' and ${table.refundedCents} = 0`),
+      .where(
+        sql`${table.status} = 'succeeded' and ${table.refundStatus} is null`,
+      ),
   ],
 );
 

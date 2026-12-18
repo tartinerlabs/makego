@@ -13,7 +13,6 @@ import type {
   MakerProfileInput,
   MaterialId,
   NewRequestLine,
-  PaymentMethod,
   PrinterInput,
   Quote,
   RatingInput,
@@ -63,8 +62,12 @@ export async function cancelOrderAction(id: string) {
   return done(data.cancelOrder(id));
 }
 
-export async function payOrderAction(id: string, method: PaymentMethod) {
-  return done(data.payOrder(id, method));
+export async function startPaymentAction(id: string) {
+  return done(data.startPayment(id));
+}
+
+export async function confirmPaymentAction(id: string) {
+  return done(data.confirmPayment(id));
 }
 
 export async function declinePriceAction(id: string) {

@@ -275,12 +275,18 @@ export const appRouter = router({
       .input(orderId)
       .mutation(({ input }) => data.confirmCollected(input.id)),
 
-    /** Pays the maker's total plus the service fee. Mock: nothing is charged. */
-    pay: protectedProcedure
-      .input(
-        orderId.extend({ method: z.enum(["apple_pay", "google_pay", "card"]) }),
-      )
-      .mutation(({ input }) => data.payOrder(input.id, input.method)),
+    /**
+     * Opens Stripe payment for the maker's total plus the service fee; the app
+     * shows PaymentSheet with the client secret it returns.
+     */
+    startPayment: protectedProcedure
+      .input(orderId)
+      .mutation(({ input }) => data.startPayment(input.id)),
+
+    /** Re-reads the payment from Stripe straight after PaymentSheet closes. */
+    confirmPayment: protectedProcedure
+      .input(orderId)
+      .mutation(({ input }) => data.confirmPayment(input.id)),
 
     /** Turns down the maker's price; the order goes back to choosing makers. */
     declinePrice: protectedProcedure

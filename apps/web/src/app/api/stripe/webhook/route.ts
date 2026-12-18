@@ -1,5 +1,6 @@
 import { db } from "@web/db";
 import { stripeEvents } from "@web/db/schema/stripe";
+import { applyDispute, applyRefund, syncPayment } from "@web/lib/payments";
 import { syncPayouts } from "@web/lib/payouts";
 import { getStripe } from "@web/lib/stripe";
 import { eq } from "drizzle-orm";
@@ -16,6 +17,8 @@ import type Stripe from "stripe";
  *   so a failure returns 500 and Stripe retries it.
  * - Production and local share one Stripe sandbox, so events for accounts or
  *   orders this database doesn't know are acknowledged and ignored.
+ * - Payments, refunds and disputes are re-read from Stripe rather than taken
+ *   from the event, so a late or out-of-order event can't undo a newer state.
  *
  * Secrets: STRIPE_WEBHOOK_SECRET (platform events), STRIPE_CONNECT_WEBHOOK_SECRET
  * (connected-account events, when that's a separate endpoint) and
@@ -122,12 +125,26 @@ async function snapshotEvent(payload: string, signature: string) {
         return;
       }
       case "payment_intent.succeeded":
+      case "payment_intent.processing":
       case "payment_intent.payment_failed":
-      case "charge.refunded":
+      case "payment_intent.canceled": {
+        // Re-read the PaymentIntent: events can arrive out of order
+        const known = await syncPayment(e.data.object.id);
+        if (!known)
+          console.info(`[stripe] ${e.type} for unknown ${e.data.object.id}`);
+        return;
+      }
+      case "refund.created":
+      case "refund.updated":
+      case "refund.failed":
+        await applyRefund(await getStripe().refunds.retrieve(e.data.object.id));
+        return;
       case "charge.dispute.created":
-        // Orders aren't in the database yet (still the mock store), so there
-        // is nothing to update. Payments land with the move to real orders.
-        console.info(`[stripe] ${e.type} ${e.data.object.id} (no orders yet)`);
+      case "charge.dispute.updated":
+      case "charge.dispute.closed":
+        await applyDispute(
+          await getStripe().disputes.retrieve(e.data.object.id),
+        );
         return;
       default:
         return;

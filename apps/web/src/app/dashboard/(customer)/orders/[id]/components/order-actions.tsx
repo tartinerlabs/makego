@@ -10,6 +10,7 @@ import {
   Modal,
   Radio,
   RadioGroup,
+  Spinner,
   Tag,
   TagGroup,
   TextArea,
@@ -19,11 +20,19 @@ import {
   toast,
 } from "@heroui/react";
 import {
+  Elements,
+  PaymentElement,
+  useElements,
+  useStripe,
+} from "@stripe/react-stripe-js";
+import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import {
+  confirmPaymentAction,
   declinePriceAction,
-  payOrderAction,
   rateOrderAction,
   reportProblemAction,
   sendOrderMessageAction,
+  startPaymentAction,
 } from "@web/lib/actions";
 import type {
   Order,
@@ -58,19 +67,27 @@ function ErrorAlert({ error }: { error?: string }) {
   );
 }
 
-const PAYMENT_METHODS: { id: PaymentMethod; label: string }[] = [
-  { id: "card", label: "Credit or debit card" },
-  { id: "apple_pay", label: "Apple Pay" },
-  { id: "google_pay", label: "Google Pay" },
-];
-
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   card: "Card",
   apple_pay: "Apple Pay",
   google_pay: "Google Pay",
 };
 
-/** Pays the Maker's total plus the service fee. Mock: nothing is charged. */
+/** Stripe.js, loaded once per publishable key and only when someone pays. */
+const stripes = new Map<string, Promise<Stripe | null>>();
+const stripeFor = (publishableKey: string) => {
+  let stripe = stripes.get(publishableKey);
+  if (!stripe) {
+    stripe = loadStripe(publishableKey);
+    stripes.set(publishableKey, stripe);
+  }
+  return stripe;
+};
+
+/**
+ * Pays the Maker's total plus the service fee with Stripe's Payment Element:
+ * card, Apple Pay or Google Pay. The server sets the amount.
+ */
 export function PayButton({
   orderId,
   makerName,
@@ -83,33 +100,33 @@ export function PayButton({
   feeCents: number;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [method, setMethod] = useState<PaymentMethod>("card");
+  const [payment, setPayment] = useState<{
+    clientSecret: string;
+    publishableKey: string;
+  }>();
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const total = formatSgd(quoteCents + feeCents);
 
-  const pay = () => {
+  const open = () => {
     setError(undefined);
+    setIsOpen(true);
     startTransition(async () => {
-      const result = await payOrderAction(orderId, method);
+      const result = await startPaymentAction(orderId);
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      setIsOpen(false);
-      toast.success(`Paid ${total}`);
+      setPayment(result.data);
     });
   };
 
   return (
     <>
-      <Button fullWidth onPress={() => setIsOpen(true)}>
+      <Button fullWidth onPress={open}>
         Pay {total}
       </Button>
-      <Modal.Backdrop
-        isOpen={isOpen}
-        onOpenChange={(open) => !isPending && setIsOpen(open)}
-      >
+      <Modal.Backdrop isOpen={isOpen} onOpenChange={setIsOpen}>
         <Modal.Container size="sm">
           <Modal.Dialog>
             <Modal.CloseTrigger />
@@ -129,41 +146,102 @@ export function PayButton({
                 <dt className="font-medium">Total</dt>
                 <dd className="text-right font-medium tabular-nums">{total}</dd>
               </dl>
-              <RadioGroup
-                name="method"
-                value={method}
-                onChange={(v) => setMethod(v as PaymentMethod)}
-              >
-                <Label>Pay with</Label>
-                {PAYMENT_METHODS.map((m) => (
-                  <Radio key={m.id} value={m.id}>
-                    <Radio.Content>
-                      <Radio.Control>
-                        <Radio.Indicator />
-                      </Radio.Control>
-                      {m.label}
-                    </Radio.Content>
-                  </Radio>
-                ))}
-              </RadioGroup>
-              <p className="text-sm text-muted">
-                Test mode: nothing is charged. {makerName} starts printing once
-                you've paid.
-              </p>
-              <ErrorAlert error={error} />
+              {payment ? (
+                <Elements
+                  stripe={stripeFor(payment.publishableKey)}
+                  options={{ clientSecret: payment.clientSecret }}
+                >
+                  <PayForm
+                    orderId={orderId}
+                    makerName={makerName}
+                    total={total}
+                    onPaid={() => setIsOpen(false)}
+                  />
+                </Elements>
+              ) : (
+                <>
+                  {isPending ? (
+                    <div className="flex justify-center py-6">
+                      <Spinner aria-label="Loading payment" />
+                    </div>
+                  ) : null}
+                  <ErrorAlert error={error} />
+                </>
+              )}
             </Modal.Body>
-            <Modal.Footer>
-              <Button slot="close" variant="tertiary" isDisabled={isPending}>
-                Cancel
-              </Button>
-              <Button isPending={isPending} onPress={pay}>
-                Pay {total}
-              </Button>
-            </Modal.Footer>
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>
     </>
+  );
+}
+
+/** Stripe's payment form and the Pay button, inside <Elements>. */
+function PayForm({
+  orderId,
+  makerName,
+  total,
+  onPaid,
+}: {
+  orderId: string;
+  makerName: string;
+  total: string;
+  onPaid: () => void;
+}) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [isReady, setIsReady] = useState(false);
+  const [error, setError] = useState<string>();
+  const [isPending, startTransition] = useTransition();
+
+  const pay = () => {
+    if (!stripe || !elements) return;
+    setError(undefined);
+    startTransition(async () => {
+      // Cards that need a bank check (3D Secure) show it in a pop-up here;
+      // only methods that must leave the page redirect, back to this order
+      const { error: failed } = await stripe.confirmPayment({
+        elements,
+        confirmParams: { return_url: window.location.href },
+        redirect: "if_required",
+      });
+      if (failed) {
+        setError(failed.message ?? "Your payment didn't go through.");
+        return;
+      }
+      const result = await confirmPaymentAction(orderId);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onPaid();
+      if (result.data.paid) toast.success(`Paid ${total}`);
+      else toast(`Your payment of ${total} is going through`);
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PaymentElement onReady={() => setIsReady(true)} />
+      <p className="text-sm text-muted">
+        Paid securely through Stripe. Tinkroo never sees your card details.{" "}
+        {makerName} starts printing once you've paid.
+      </p>
+      <p className="text-sm text-muted">Test mode: use a Stripe test card.</p>
+      <ErrorAlert error={error} />
+      <div className="flex justify-end gap-2">
+        <Button slot="close" variant="tertiary" isDisabled={isPending}>
+          Cancel
+        </Button>
+        <Button
+          isDisabled={!stripe || !isReady}
+          isPending={isPending}
+          onPress={pay}
+        >
+          Pay {total}
+        </Button>
+      </div>
+    </div>
   );
 }
 

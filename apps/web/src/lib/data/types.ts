@@ -282,7 +282,7 @@ export type Release = {
 
 export type PaymentMethod = "apple_pay" | "google_pay" | "card";
 
-/** The customer's payment for an accepted order (mock: nothing is charged). */
+/** The customer's Stripe payment for an accepted order. */
 export type Payment = {
   method: PaymentMethod;
   at: string;

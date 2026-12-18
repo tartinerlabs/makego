@@ -39,6 +39,14 @@ import {
 import { auth } from "@web/lib/auth";
 import { formatSgd } from "@web/lib/format";
 import {
+  cancelOpenPayments,
+  issueRefunds,
+  latestPaymentIntentId,
+  PaymentError,
+  preparePayment,
+  syncPayment,
+} from "@web/lib/payments";
+import {
   createPayoutsLink,
   type Payouts,
   PayoutsError,
@@ -102,7 +110,6 @@ import type {
   OwnerOnboarding,
   OwnerProfile,
   OwnerSummary,
-  PaymentMethod,
   PrinterInput,
   PrinterModel,
   PrinterPhotos,
@@ -1701,7 +1708,7 @@ async function closeChat(tx: Tx, orderId: string, ownerId: string, at: Date) {
     );
 }
 
-/** Marks the order's payment for a full refund. Stripe issues it (phase 2). */
+/** Marks the order's payment for a full refund; settlePayments issues it after the commit. */
 async function refundDue(tx: Tx, orderId: string) {
   await tx
     .update(orderPayments)
@@ -2018,9 +2025,10 @@ export async function cancelOrder(id: string): Promise<ActionResult> {
     }
     return true;
   });
-  return cancelled
-    ? ok
-    : fail("invalid_state", "This order can't be cancelled now.");
+  if (!cancelled)
+    return fail("invalid_state", "This order can't be cancelled now.");
+  await settlePayments(id);
+  return ok;
 }
 
 /** The customer confirms they collected every piece. */
@@ -2104,76 +2112,109 @@ export async function rateOrder(
     : fail("invalid_state", "You've already rated this order.");
 }
 
-const PAYMENT_LABEL: Record<PaymentMethod, string> = {
-  apple_pay: "Apple Pay",
-  google_pay: "Google Pay",
-  card: "card",
-};
-
 /**
- * Pays an accepted order: the maker's total plus the service fee.
- * Mock until Stripe (phase 2): nothing is charged, the payment is recorded as paid.
+ * Opens payment for an accepted order: the Maker's total plus the service fee,
+ * as a Stripe destination charge. The browser or app shows Stripe's payment
+ * form with the client secret; only Stripe's copy marks it paid.
  */
-export async function payOrder(
+export async function startPayment(
   id: string,
-  method: PaymentMethod,
-): Promise<ActionResult> {
+): Promise<ActionResult<{ clientSecret: string; publishableKey: string }>> {
   const s = await loadSnapshot(id);
   const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
+  const notWaiting = fail(
+    "invalid_state",
+    "This order isn't waiting for payment.",
+  );
   if (row.status !== "accepted" || !row.quote || !row.ownerId)
-    return fail("invalid_state", "This order isn't waiting for payment.");
+    return notWaiting;
   if (row.payment) return fail("invalid_state", "You've already paid.");
-  const ownerId = row.ownerId;
-  const quoteCents = row.quote.totalCents;
-  const at = new Date();
-  const result = await postgres.transaction(async (tx) => {
-    const current = await lockOrder(tx, id);
-    if (current.status !== "accepted" || current.makerUserId !== ownerId)
-      return fail("invalid_state", "This order isn't waiting for payment.");
-    const paid = await tx
-      .select({ id: orderPayments.id })
-      .from(orderPayments)
-      .where(
-        and(
-          eq(orderPayments.orderId, id),
-          eq(orderPayments.makerUserId, ownerId),
-          eq(orderPayments.status, "succeeded"),
-          isNull(orderPayments.refundStatus),
-        ),
-      );
-    if (paid.length > 0) return fail("invalid_state", "You've already paid.");
-    const [profile] = await tx
-      .select({ stripeAccountId: makerProfiles.stripeAccountId })
-      .from(makerProfiles)
-      .where(eq(makerProfiles.userId, ownerId));
-    await tx.insert(orderPayments).values({
+  const [current] = await postgres
+    .select({
+      status: orderTable.status,
+      makerUserId: orderTable.makerUserId,
+      acceptedAt: orderTable.acceptedAt,
+      quoteTotalCents: orderTable.quoteTotalCents,
+    })
+    .from(orderTable)
+    .where(eq(orderTable.id, id));
+  if (
+    current?.status !== "accepted" ||
+    !current.makerUserId ||
+    !current.acceptedAt ||
+    current.quoteTotalCents === null
+  )
+    return notWaiting;
+  try {
+    const started = await preparePayment({
       orderId: id,
-      makerUserId: ownerId,
-      stripeAccountId: profile?.stripeAccountId ?? "",
-      amountCents: quoteCents + SERVICE_FEE_CENTS,
+      makerUserId: current.makerUserId,
+      acceptedAt: current.acceptedAt,
+      quoteCents: current.quoteTotalCents,
       serviceFeeCents: SERVICE_FEE_CENTS,
-      quoteCents,
-      method,
-      status: "succeeded",
-      paidAt: at,
-      receiptNumber: `R-${at.toISOString().slice(0, 10).replaceAll("-", "")}-${id.slice(3)}`,
     });
-    await tx
-      .update(orderTable)
-      .set({ updatedAt: at })
-      .where(eq(orderTable.id, id));
-    await postSystem(
-      tx,
-      s,
-      id,
-      ownerId,
-      `${userRow(s, row.customerId).firstName} paid with ${PAYMENT_LABEL[method]} · ${dayLabel(at)} ${timeLabel(at)}`,
-      at,
+    if (started.kind === "paid")
+      return fail("invalid_state", "You've already paid.");
+    if (started.kind === "processing")
+      return fail(
+        "invalid_state",
+        "Your payment is still going through. Check back in a minute.",
+      );
+    return {
+      ok: true,
+      data: {
+        clientSecret: started.clientSecret,
+        publishableKey: started.publishableKey,
+      },
+    };
+  } catch (error) {
+    if (error instanceof PaymentError)
+      return fail("invalid_state", error.message);
+    console.error(`[stripe] couldn't start payment for ${id}`, error);
+    return fail("unavailable", "Couldn't start the payment. Try again.");
+  }
+}
+
+/**
+ * Re-reads the payment from Stripe straight after the customer pays, so the
+ * order shows as paid without waiting for the webhook.
+ */
+export async function confirmPayment(
+  id: string,
+): Promise<ActionResult<{ paid: boolean }>> {
+  const s = await loadSnapshot(id);
+  if (!myOrderRow(s, id)) return fail("not_found", "Order not found.");
+  const intentId = await latestPaymentIntentId(id);
+  if (!intentId) return fail("invalid_state", "There's no payment to check.");
+  try {
+    await syncPayment(intentId);
+  } catch (error) {
+    console.error(`[stripe] couldn't check payment ${intentId}`, error);
+    return fail("unavailable", "Couldn't check the payment. Try again.");
+  }
+  const [paid] = await postgres
+    .select({ id: orderPayments.id })
+    .from(orderPayments)
+    .where(
+      and(
+        eq(orderPayments.stripePaymentIntentId, intentId),
+        eq(orderPayments.status, "succeeded"),
+        isNull(orderPayments.refundStatus),
+      ),
     );
-    return ok;
-  });
-  return result;
+  return { ok: true, data: { paid: !!paid } };
+}
+
+/** After an order leaves "accepted": stop unpaid payments and refund paid ones. */
+async function settlePayments(id: string) {
+  try {
+    await cancelOpenPayments(id);
+    await issueRefunds(id);
+  } catch (error) {
+    // Refunds left "due" are tried again on the next sync or refund call
+    console.error(`[stripe] couldn't settle payments for ${id}`, error);
+  }
 }
 
 /** The customer turns down the maker's price; the order goes back to choosing makers. */
@@ -2190,7 +2231,7 @@ export async function declinePrice(id: string): Promise<ActionResult> {
     );
   const ownerId = row.ownerId;
   const at = new Date();
-  return postgres.transaction(async (tx) => {
+  const result = await postgres.transaction(async (tx) => {
     const current = await lockOrder(tx, id);
     if (current.status !== "accepted" || current.makerUserId !== ownerId)
       return fail("invalid_state", "This order isn't waiting for payment.");
@@ -2236,6 +2277,9 @@ export async function declinePrice(id: string): Promise<ActionResult> {
     );
     return ok;
   });
+  // A payment form left open can't be paid now
+  if (result.ok) await settlePayments(id);
+  return result;
 }
 
 const REPORT_DETAILS_MAX = 1000;
@@ -2708,7 +2752,7 @@ export async function releaseJob(
   if (!reason.trim())
     return fail("invalid_input", "Tell the customer why you're releasing it.");
   const at = new Date();
-  return postgres.transaction(async (tx) => {
+  const result = await postgres.transaction(async (tx) => {
     const current = await lockOrder(tx, id);
     const moved = await setStatus(
       tx,
@@ -2756,6 +2800,8 @@ export async function releaseJob(
     );
     return ok;
   });
+  if (result.ok) await settlePayments(id);
+  return result;
 }
 
 export async function sendChatMessage(

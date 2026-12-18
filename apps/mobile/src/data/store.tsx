@@ -247,11 +247,12 @@ type OrdersStore = {
   sendMessage: (orderId: string, text: string, photo?: string) => Promise<void>;
   /** Rates the maker of a collected order, once. */
   rate: (orderId: string, rating: Rating) => Promise<void>;
-  /** Pays the maker's price plus the fee. Mock: nothing is charged. */
-  pay: (
+  /** Opens Stripe payment for the maker's price plus the fee; the server sets the amount. */
+  startPayment: (
     orderId: string,
-    method: "apple_pay" | "google_pay" | "card",
-  ) => Promise<void>;
+  ) => Promise<{ clientSecret: string; publishableKey: string }>;
+  /** Re-reads the payment from Stripe once PaymentSheet closes. True when paid. */
+  confirmPayment: (orderId: string) => Promise<boolean>;
   /** Turns down the maker's price, back to choosing makers. */
   declinePrice: (orderId: string) => Promise<void>;
   report: (
@@ -289,7 +290,12 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const collectOrder = useMutation(
     trpc.orders.confirmCollected.mutationOptions(),
   );
-  const payOrder = useMutation(trpc.orders.pay.mutationOptions());
+  const startOrderPayment = useMutation(
+    trpc.orders.startPayment.mutationOptions(),
+  );
+  const confirmOrderPayment = useMutation(
+    trpc.orders.confirmPayment.mutationOptions(),
+  );
   const declineOrderPrice = useMutation(
     trpc.orders.declinePrice.mutationOptions(),
   );
@@ -337,9 +343,19 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       orThrow(await rateOrder.mutateAsync({ id: orderId, ...rating }));
       await refresh();
     },
-    pay: async (orderId, method) => {
-      orThrow(await payOrder.mutateAsync({ id: orderId, method }));
+    startPayment: async (orderId) => {
+      const result = await startOrderPayment.mutateAsync({ id: orderId });
+      if (!result.ok) {
+        await refresh();
+        throw new Error(result.error);
+      }
+      return result.data;
+    },
+    confirmPayment: async (orderId) => {
+      const result = await confirmOrderPayment.mutateAsync({ id: orderId });
       await refresh();
+      if (!result.ok) throw new Error(result.error);
+      return result.data.paid;
     },
     declinePrice: async (orderId) => {
       orThrow(await declineOrderPrice.mutateAsync({ id: orderId }));
