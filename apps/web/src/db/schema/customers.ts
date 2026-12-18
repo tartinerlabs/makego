@@ -8,6 +8,8 @@ export const customerProfiles = snakeCase.table("customer_profiles", {
     .references(() => users.id, { onDelete: "cascade" }),
   /** Used only to work out distance to owners; never shown to them. */
   postalCode: text(),
+  /** When they last opened their notifications. */
+  notificationsReadAt: timestamp(),
   createdAt: timestamp().notNull().defaultNow(),
   updatedAt: timestamp()
     .notNull()
