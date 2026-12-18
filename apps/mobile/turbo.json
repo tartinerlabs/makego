@@ -2,6 +2,16 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "interactive": true
+    },
+    "dev:mobile": {
+      "cache": false,
+      "persistent": true,
+      "interactive": true
+    },
     "ios": {
       "cache": false,
       "persistent": true,
