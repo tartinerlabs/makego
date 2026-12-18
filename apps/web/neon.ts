@@ -6,6 +6,8 @@ export default defineConfig({
   buckets: {
     // Maker printer verification photos; staff-only, so private
     "printer-photos": { access: "private" },
+    // Photos in order chats; only the customer and the Maker see them
+    "chat-photos": { access: "private" },
   },
   // Branch policy: per-branch tuning
   branch: (branch) => {

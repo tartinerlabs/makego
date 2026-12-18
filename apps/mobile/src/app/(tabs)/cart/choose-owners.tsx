@@ -245,11 +245,17 @@ export default function ChooseOwnersScreen() {
     code?: string;
   }>();
 
+  const pickupPostalCode = profile?.postalCode ?? "";
   const makers = useQuery({
     ...trpc.makers.nearby.queryOptions(
-      order ? { orderId: order.id } : { lines: requestLines },
+      order
+        ? { orderId: order.id, postalCode: pickupPostalCode }
+        : { lines: requestLines, postalCode: pickupPostalCode },
     ),
-    enabled: !sent && (order ? true : !orderId && requestLines.length > 0),
+    enabled:
+      !sent &&
+      !!profile &&
+      (order ? true : !orderId && requestLines.length > 0),
   });
 
   if (sent) {
@@ -467,6 +473,46 @@ export default function ChooseOwnersScreen() {
     );
   }
 
+  // Distance needs the pickup postal code before any Makers can be listed.
+  if (!profile) {
+    return (
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="bg-background"
+        contentContainerClassName="w-full max-w-2xl self-center flex-grow justify-center p-4"
+      >
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <SymbolView
+                name="mappin.and.ellipse"
+                size={26}
+                tintColor={muted}
+              />
+            </EmptyState.Media>
+            <EmptyState.Title className="font-semibold">
+              Where will you collect?
+            </EmptyState.Title>
+            <EmptyState.Description>
+              Add your postal code to see Makers nearest you. Makers see only
+              your area until one accepts.
+            </EmptyState.Description>
+          </EmptyState.Header>
+          <EmptyState.Content>
+            <Host matchContents seedColor={accent}>
+              <Button
+                variant="filled"
+                label="Add postal code"
+                onPress={() => router.push("/postal-code")}
+                modifiers={large}
+              />
+            </Host>
+          </EmptyState.Content>
+        </EmptyState>
+      </ScrollView>
+    );
+  }
+
   if (makers.error) {
     return (
       <ScrollView
@@ -580,11 +626,11 @@ export default function ChooseOwnersScreen() {
       });
       try {
         if (order) {
-          await resend(order.id, chosen);
+          await resend(order.id, chosen, profile.postalCode);
           setSent({ names, code: order.code });
           return;
         }
-        const code = await send(requestLines, chosen);
+        const code = await send(requestLines, chosen, profile.postalCode);
         setSent({ names, code });
         clear();
       } catch {

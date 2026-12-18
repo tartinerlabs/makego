@@ -71,6 +71,13 @@
       ],
       "expo-observe",
       [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.tinkroo.mobile",
+          "enableGooglePay": true
+        }
+      ],
+      [
         "expo-notifications",
         {
           "enableRemoteNotifications": false

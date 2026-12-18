@@ -60,8 +60,8 @@ export function ProfileHeader({ initialOn, canGoLive }: Props) {
           <Alert.Content>
             <Alert.Title>Setup isn’t finished</Alert.Title>
             <Alert.Description>
-              Finish your details, printers, filament, pickup area and prices to
-              turn this on.{" "}
+              Finish your details, printers, filament, pickup area, prices and
+              payouts to turn this on.{" "}
               <Link href="/dashboard/onboarding">Finish setup</Link>
             </Alert.Description>
           </Alert.Content>

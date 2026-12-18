@@ -1,12 +1,10 @@
 /**
  * The only module pages read data through.
  *
- * Maker setup (profile, printers, filament, pickup, prices, going live) is in
- * Postgres, for the signed-in account, with printer photos in the private
- * printer-photos bucket. Everything else still answers from the in-memory mock
- * store: requests and jobs act as the mock Maker, orders as the mock customer.
- * To connect the rest, keep these signatures and swap each body; pages,
- * components and actions should not need to change.
+ * Everything is in Postgres for the signed-in account: Maker setup (with
+ * printer photos in the private printer-photos bucket), and orders, requests,
+ * jobs and chats. The mock store now only holds fixed lists (materials,
+ * colours, printer models, areas) and the row shapes the views use.
  *
  * Each read awaits `connection()` because real data is per-request: pages must
  * already wrap these reads in <Suspense>, exactly as they will with the API.
@@ -20,14 +18,54 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { db as postgres } from "@web/db";
+import { users } from "@web/db/schema/auth";
+import { customerProfiles } from "@web/db/schema/customers";
 import {
   makerPrinters,
   makerProfiles,
   makerStock,
 } from "@web/db/schema/makers";
+import {
+  orderCandidates,
+  orderChatMessages,
+  orderChats,
+  orderEvents,
+  orderLineFiles,
+  orderLines,
+  orderPayments,
+  orderReleases,
+  orders as orderTable,
+} from "@web/db/schema/orders";
 import { auth } from "@web/lib/auth";
 import { formatSgd } from "@web/lib/format";
-import { and, eq } from "drizzle-orm";
+import { distanceKm, locatePostalCode, type Point } from "@web/lib/geocode";
+import {
+  cancelOpenPayments,
+  issueRefunds,
+  latestPaymentIntentId,
+  PaymentError,
+  preparePayment,
+  syncPayment,
+} from "@web/lib/payments";
+import {
+  createPayoutsLink,
+  type Payouts,
+  PayoutsError,
+  payoutsFromRow,
+  syncPayouts,
+} from "@web/lib/payouts";
+import {
+  and,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -35,9 +73,6 @@ import {
   AREAS,
   type ChatRow,
   COLOURS,
-  CURRENT_CUSTOMER_ID,
-  CURRENT_OWNER_ID,
-  db,
   type LineRow,
   MATERIALS,
   type OrderRow,
@@ -76,7 +111,6 @@ import type {
   OwnerOnboarding,
   OwnerProfile,
   OwnerSummary,
-  PaymentMethod,
   PrinterInput,
   PrinterModel,
   PrinterPhotos,
@@ -105,19 +139,354 @@ const CHAT_KEEP_MS = 7 * DAY_MS;
 /** The customer pays within a day of acceptance to keep the maker's date. */
 const PAY_WITHIN_MS = DAY_MS;
 
+// ---------- loading orders from Postgres ----------
+
+/**
+ * What one request needs about the signed-in person's orders, in the row
+ * shapes the views below use. Loaded per call, never shared between requests.
+ */
+type Snapshot = {
+  /** The signed-in account. */
+  me: string;
+  users: UserRow[];
+  owners: OwnerRow[];
+  orders: OrderRow[];
+  chats: ChatRow[];
+  /** How many orders each customer here has placed, for the Maker's view. */
+  orderCounts: Record<string, number>;
+};
+
+const iso = (d: Date | null | undefined) => d?.toISOString();
+
+/** The account and nothing loaded yet. */
+async function baseSnapshot(): Promise<Snapshot> {
+  const user = await signedInUser();
+  return {
+    me: user.id,
+    users: [],
+    owners: [],
+    orders: [],
+    chats: [],
+    orderCounts: {},
+  };
+}
+
+/** Orders this account placed, was asked to print, accepted or released. */
+function loadOrders(me: string, id?: string) {
+  return postgres.query.orders.findMany({
+    where: {
+      ...(id === undefined ? {} : { id }),
+      OR: [
+        { customerUserId: me },
+        { makerUserId: me },
+        { candidates: { makerUserId: me } },
+        { releases: { makerUserId: me } },
+      ],
+    },
+    with: {
+      lines: { orderBy: { position: "asc" }, with: { files: true } },
+      candidates: true,
+      releases: { orderBy: { at: "asc" } },
+      events: { orderBy: { at: "asc" } },
+      chats: {
+        with: { messages: { orderBy: { createdAt: "asc", id: "asc" } } },
+      },
+      payments: { where: { status: "succeeded" } },
+    },
+  });
+}
+
+type LoadedOrder = Awaited<ReturnType<typeof loadOrders>>[number];
+
+function orderRow(o: LoadedOrder): OrderRow {
+  const releasedBy = o.releases.map((r) => r.makerUserId);
+  // Paid to the current Maker and not being refunded
+  const payment = o.payments.find(
+    (p) => p.makerUserId === o.makerUserId && !p.refundStatus,
+  );
+  return {
+    id: o.id,
+    customerId: o.customerUserId,
+    ownerId: o.makerUserId ?? undefined,
+    title: o.title,
+    lines: o.lines.map((l) => ({
+      id: l.id,
+      name: l.name,
+      material: l.material,
+      colourId: l.colourId,
+      quantity: l.quantity,
+      sizeMm: (l.sizeMm as [number, number, number] | null) ?? undefined,
+      gramsEach: l.gramsEach ?? undefined,
+      minutesEach: l.minutesEach ?? undefined,
+      sourceUrl: l.sourceUrl ?? undefined,
+      files: l.files.map((f) => ({ name: f.name, sizeBytes: f.sizeBytes })),
+      note: l.note ?? undefined,
+    })),
+    pickupArea: o.pickupArea,
+    travel: o.travel,
+    status: o.status,
+    createdAt: o.createdAt.toISOString(),
+    updatedAt: o.updatedAt.toISOString(),
+    events: o.events.map((e) => ({ status: e.status, at: e.at.toISOString() })),
+    round: o.round,
+    candidates: o.candidates
+      .filter((c) => c.round === o.round)
+      .map((c) => ({
+        ownerId: c.makerUserId,
+        state: c.state,
+        distanceKm: c.distanceKm,
+        note: c.note ?? undefined,
+        dismissed: !!c.dismissedAt,
+      })),
+    askedBefore: [
+      ...new Set([
+        ...o.candidates
+          .filter((c) => c.round < o.round)
+          .map((c) => c.makerUserId),
+        ...releasedBy,
+      ]),
+    ],
+    distances: Object.fromEntries(
+      o.candidates.map((c) => [c.makerUserId, c.distanceKm]),
+    ),
+    sentAt: iso(o.sentAt),
+    expiresAt: iso(o.expiresAt),
+    acceptedAt: iso(o.acceptedAt),
+    readyOn: o.readyOn ?? undefined,
+    quote:
+      o.quoteTotalCents === null
+        ? undefined
+        : { totalCents: o.quoteTotalCents, note: o.quoteNote ?? undefined },
+    payment: payment && {
+      method: payment.method ?? "card",
+      at: (payment.paidAt ?? payment.createdAt).toISOString(),
+      totalCents: payment.amountCents,
+      receiptNumber: payment.receiptNumber ?? "",
+    },
+    report:
+      o.reportReason && o.reportedAt
+        ? {
+            reason: o.reportReason,
+            details: o.reportDetails ?? undefined,
+            at: o.reportedAt.toISOString(),
+          }
+        : undefined,
+    printingAt: iso(o.printingAt),
+    readyAt: iso(o.readyAt),
+    pickupWindow: o.pickupWindow ?? undefined,
+    collectionCode: o.collectionCode ?? undefined,
+    handedOverAt: iso(o.handedOverAt),
+    collectedAt: iso(o.collectedAt),
+    printedLineIds: o.lines.filter((l) => l.printedAt).map((l) => l.id),
+    releases: o.releases.map((r) => ({
+      ownerId: r.makerUserId,
+      reason: r.reason,
+      at: r.at.toISOString(),
+      acceptedAt: iso(r.acceptedAt),
+      printingAt: iso(r.printingAt),
+      byCustomer: r.byCustomer || undefined,
+    })),
+    cancelledAt: iso(o.cancelledAt),
+    rating:
+      o.ratingStars !== null && o.ratedAt
+        ? {
+            stars: o.ratingStars,
+            tags: o.ratingTags ?? [],
+            comment: o.ratingComment ?? undefined,
+            at: o.ratedAt.toISOString(),
+          }
+        : undefined,
+  };
+}
+
+function chatRows(o: LoadedOrder): ChatRow[] {
+  return o.chats.map((c) => ({
+    orderId: c.orderId,
+    ownerId: c.makerUserId,
+    messages: c.messages.map((m) => ({
+      id: m.id,
+      authorId: m.authorUserId ?? "system",
+      text: m.text ?? undefined,
+      photo: m.photoKey ?? undefined,
+      at: m.createdAt.toISOString(),
+    })),
+    ownerLastReadAt: iso(c.makerLastReadAt),
+    customerLastReadAt: iso(c.customerLastReadAt),
+    closedAt: iso(c.closedAt),
+    disputeOpen: c.disputeOpen,
+    deletedOn: iso(c.deletedAt),
+  }));
+}
+
+/** People by id, with the area of their saved postal code. */
+async function loadPeople(ids: string[]): Promise<UserRow[]> {
+  if (ids.length === 0) return [];
+  const rows = await postgres
+    .select({
+      id: users.id,
+      name: users.name,
+      postalCode: customerProfiles.postalCode,
+    })
+    .from(users)
+    .leftJoin(customerProfiles, eq(customerProfiles.userId, users.id))
+    .where(inArray(users.id, ids));
+  return rows.map((u) => {
+    const words = u.name.trim().split(/\s+/).filter(Boolean);
+    const last = words.length > 1 ? words[words.length - 1] : undefined;
+    const postalCode = u.postalCode ?? "";
+    return {
+      id: u.id,
+      firstName: last ? words.slice(0, -1).join(" ") : (words[0] ?? ""),
+      lastInitial: last?.[0].toUpperCase() ?? "",
+      initials: ((words[0]?.[0] ?? "") + (last?.[0] ?? "")).toUpperCase(),
+      // Customers don't save a postal code yet; it comes with real distance
+      area: areaFor(postalCode) ?? "Singapore",
+      postalCode,
+    };
+  });
+}
+
+const MAKER_WITH = {
+  printers: { orderBy: { createdAt: "asc" } },
+  stock: true,
+} as const;
+
+/** Saved Makers in the shape the views use, with their collected orders counted. */
+async function toOwners(records: MakerRecord[]): Promise<OwnerRow[]> {
+  const ids = records.map((m) => m.userId);
+  const done = ids.length
+    ? await postgres
+        .select({ id: orderTable.makerUserId, n: count() })
+        .from(orderTable)
+        .where(
+          and(
+            inArray(orderTable.makerUserId, ids),
+            eq(orderTable.status, "collected"),
+          ),
+        )
+        .groupBy(orderTable.makerUserId)
+    : [];
+  return records.map((m) =>
+    makerRow(m.userId, m, done.find((d) => d.id === m.userId)?.n ?? 0),
+  );
+}
+
+/** Adds Makers (and their accounts) the snapshot doesn't have yet. */
+async function withMakers(s: Snapshot, records: MakerRecord[]) {
+  const fresh = records.filter(
+    (m) => !s.owners.some((o) => o.userId === m.userId),
+  );
+  const [owners, people] = await Promise.all([
+    toOwners(fresh),
+    loadPeople(
+      fresh
+        .map((m) => m.userId)
+        .filter((id) => !s.users.some((u) => u.id === id)),
+    ),
+  ]);
+  s.owners.push(...owners);
+  s.users.push(...people);
+}
+
+/**
+ * The signed-in person's orders (or just order `id`), everyone on them, and
+ * their chats. Expired requests are swept first.
+ */
+async function loadSnapshot(id?: string): Promise<Snapshot> {
+  const s = await baseSnapshot();
+  await sweepExpired();
+  const loaded = await loadOrders(s.me, id);
+  s.orders = loaded.map(orderRow);
+  s.chats = loaded.flatMap(chatRows);
+  const makerIds = new Set([s.me]);
+  const peopleIds = new Set([s.me]);
+  for (const o of s.orders) {
+    peopleIds.add(o.customerId);
+    for (const makerId of [
+      o.ownerId,
+      ...o.candidates.map((c) => c.ownerId),
+      ...o.askedBefore,
+      ...o.releases.map((r) => r.ownerId),
+    ])
+      if (makerId) {
+        makerIds.add(makerId);
+        peopleIds.add(makerId);
+      }
+  }
+  const customerIds = [...new Set(s.orders.map((o) => o.customerId))];
+  const [people, records, counts] = await Promise.all([
+    loadPeople([...peopleIds]),
+    postgres.query.makerProfiles.findMany({
+      where: { userId: { in: [...makerIds] } },
+      with: MAKER_WITH,
+    }),
+    customerIds.length
+      ? postgres
+          .select({ id: orderTable.customerUserId, n: count() })
+          .from(orderTable)
+          .where(inArray(orderTable.customerUserId, customerIds))
+          .groupBy(orderTable.customerUserId)
+      : [],
+  ]);
+  s.users = people;
+  s.owners = await toOwners(records);
+  s.orderCounts = Object.fromEntries(counts.map((c) => [c.id, c.n]));
+  return s;
+}
+
+/** Requests nobody accepted in 24 h become Expired. Safe to run on every read. */
+async function sweepExpired() {
+  await postgres.transaction(async (tx) => {
+    const expired = await tx
+      .update(orderTable)
+      .set({ status: "expired", updatedAt: sql`${orderTable.expiresAt}` })
+      .where(
+        and(
+          eq(orderTable.status, "requested"),
+          lte(orderTable.expiresAt, new Date()),
+        ),
+      )
+      .returning({
+        id: orderTable.id,
+        at: orderTable.expiresAt,
+        round: orderTable.round,
+      });
+    if (expired.length === 0) return;
+    await tx.insert(orderEvents).values(
+      expired.map((e) => ({
+        orderId: e.id,
+        status: "expired" as const,
+        at: e.at ?? new Date(),
+      })),
+    );
+    for (const e of expired)
+      await tx
+        .update(orderCandidates)
+        .set({ state: "expired" })
+        .where(
+          and(
+            eq(orderCandidates.orderId, e.id),
+            eq(orderCandidates.round, e.round),
+            inArray(orderCandidates.state, ["waiting", "declined"]),
+          ),
+        );
+  });
+}
+
 // ---------- shaping rows for each viewer ----------
 
-function userRow(userId: string): UserRow {
-  const u = db.users.find((x) => x.id === userId);
+function userRow(s: Snapshot, userId: string): UserRow {
+  const u = s.users.find((x) => x.id === userId);
   if (!u) throw new Error(`Unknown user ${userId}`);
   return u;
 }
 
 /** First name + initial, e.g. "Ru Chern C." */
-const displayName = (u: UserRow) => `${u.firstName} ${u.lastInitial}.`;
+const displayName = (u: UserRow) =>
+  u.lastInitial ? `${u.firstName} ${u.lastInitial}.` : u.firstName;
 
-function ownerRow(userId: string): OwnerRow {
-  const o = db.owners.find((x) => x.userId === userId);
+function ownerRow(s: Snapshot, userId: string): OwnerRow {
+  const o = s.owners.find((x) => x.userId === userId);
   if (!o) throw new Error(`Unknown owner ${userId}`);
   return o;
 }
@@ -126,9 +495,9 @@ function ownerRow(userId: string): OwnerRow {
 const printerName = (p: Pick<PrinterRow, "brand" | "model">) =>
   p.brand === "Other" ? p.model : `${p.brand} ${p.model}`;
 
-function ownerSummary(userId: string): OwnerSummary {
-  const u = userRow(userId);
-  const o = ownerRow(userId);
+function ownerSummary(s: Snapshot, userId: string): OwnerSummary {
+  const u = userRow(s, userId);
+  const o = ownerRow(s, userId);
   return {
     id: u.id,
     name: displayName(u),
@@ -140,9 +509,9 @@ function ownerSummary(userId: string): OwnerSummary {
 }
 
 /** An owner as customers see them: never the UEN, phone or other private fields. */
-function maker(userId: string, distanceKm: number): Maker {
-  const o = ownerRow(userId);
-  const summary = ownerSummary(userId);
+function maker(s: Snapshot, userId: string, distanceKm: number): Maker {
+  const o = ownerRow(s, userId);
+  const summary = ownerSummary(s, userId);
   return {
     ...summary,
     distanceKm,
@@ -156,10 +525,10 @@ function maker(userId: string, distanceKm: number): Maker {
       buildVolumeMm: [...p.buildVolumeMm],
     })),
     stock: o.stock
-      .filter((s) => s.colourIds.length > 0)
-      .map((s) => ({
-        material: s.material,
-        colours: s.colourIds.map((id) => COLOURS[id]),
+      .filter((st) => st.colourIds.length > 0)
+      .map((st) => ({
+        material: st.material,
+        colours: st.colourIds.map((id) => COLOURS[id]),
       })),
     makerSince: o.makerSince,
   };
@@ -238,29 +607,13 @@ function cantPrint(row: OrderRow, owner: OwnerRow) {
   return undefined;
 }
 
-const nowIso = () => new Date().toISOString();
-
-/** Requests nobody accepted in 24 h become Expired. */
-function sweepExpired() {
-  const now = Date.now();
-  for (const row of db.orders) {
-    if (row.status !== "requested" || !row.expiresAt) continue;
-    if (Date.parse(row.expiresAt) > now) continue;
-    row.status = "expired";
-    row.updatedAt = row.expiresAt;
-    row.events.push({ status: "expired", at: row.expiresAt });
-    for (const c of row.candidates)
-      if (c.state === "waiting" || c.state === "declined") c.state = "expired";
-  }
-}
-
 // ---------- customer view ----------
 
 /** The chat with the order's owner, or with the last owner who released it. */
-function customerChatRow(row: OrderRow) {
+function customerChatRow(s: Snapshot, row: OrderRow) {
   const ownerId = row.ownerId ?? row.releases.at(-1)?.ownerId;
   return ownerId
-    ? db.chats.find((c) => c.orderId === row.id && c.ownerId === ownerId)
+    ? s.chats.find((c) => c.orderId === row.id && c.ownerId === ownerId)
     : undefined;
 }
 
@@ -295,11 +648,15 @@ function customerChatInfo(
   return { state, deletesOn };
 }
 
-const isFromOwner = (authorId: string) =>
-  authorId !== "system" && authorId !== CURRENT_CUSTOMER_ID;
+/** A message from someone other than the signed-in person or Tinkroo. */
+const isFromOther = (s: Snapshot, authorId: string) =>
+  authorId !== "system" && authorId !== s.me;
 
-function customerChatSummary(row: OrderRow): OrderChatSummary | undefined {
-  const chat = customerChatRow(row);
+function customerChatSummary(
+  s: Snapshot,
+  row: OrderRow,
+): OrderChatSummary | undefined {
+  const chat = customerChatRow(s, row);
   if (!chat) return undefined;
   const { state, deletesOn } = customerChatInfo(row, chat);
   // Only an open or ending chat can be opened from the app, and so read.
@@ -308,14 +665,14 @@ function customerChatSummary(row: OrderRow): OrderChatSummary | undefined {
       ? 0
       : chat.messages.filter(
           (m) =>
-            isFromOwner(m.authorId) &&
+            isFromOther(s, m.authorId) &&
             (!chat.customerLastReadAt ||
               Date.parse(m.at) > Date.parse(chat.customerLastReadAt)),
         ).length;
   return { state, unread, deletesOn };
 }
 
-function toOrder(row: OrderRow): Order {
+function toOrder(s: Snapshot, row: OrderRow): Order {
   const first = row.lines[0];
   const release = row.releases.at(-1);
   const withOwner =
@@ -345,7 +702,7 @@ function toOrder(row: OrderRow): Order {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     events: row.events,
-    owner: row.ownerId ? ownerSummary(row.ownerId) : undefined,
+    owner: row.ownerId ? ownerSummary(s, row.ownerId) : undefined,
     expectedReadyOn: row.readyOn,
     quote: row.ownerId && row.quote ? { ...row.quote } : undefined,
     serviceFeeCents: SERVICE_FEE_CENTS,
@@ -357,14 +714,14 @@ function toOrder(row: OrderRow): Order {
     report: row.report && { ...row.report },
     pickup: withOwner
       ? {
-          postalCode: ownerRow(row.ownerId as string).postalCode ?? "",
+          postalCode: ownerRow(s, row.ownerId as string).postalCode ?? "",
           window: row.status === "ready" ? row.pickupWindow : undefined,
         }
       : undefined,
     collectionCode: withOwner ? row.collectionCode : undefined,
     handedOverAt: row.handedOverAt,
     release: release && {
-      ownerName: displayName(userRow(release.ownerId)),
+      ownerName: displayName(userRow(s, release.ownerId)),
       reason: release.reason,
       at: release.at,
       byCustomer: release.byCustomer,
@@ -372,7 +729,7 @@ function toOrder(row: OrderRow): Order {
     round: row.round,
     candidates: row.candidates
       .map((c) => ({
-        maker: maker(c.ownerId, c.distanceKm),
+        maker: maker(s, c.ownerId, c.distanceKm),
         state: c.state,
         note: c.note,
       }))
@@ -381,7 +738,7 @@ function toOrder(row: OrderRow): Order {
     askedBefore: (row.status === "expired" || row.status === "released"
       ? alreadyAsked(row)
       : row.askedBefore
-    ).map((id) => maker(id, DISTANCE_KM[id] ?? 5)),
+    ).map((id) => maker(s, id, row.distances?.[id] ?? 0)),
     sentAt: row.sentAt,
     expiresAt: row.expiresAt,
     acceptedAt: row.acceptedAt,
@@ -389,13 +746,13 @@ function toOrder(row: OrderRow): Order {
     readyAt: row.readyAt,
     collectedAt: row.collectedAt,
     cancelledAt: row.cancelledAt,
-    chat: customerChatSummary(row),
+    chat: customerChatSummary(s, row),
     rating: row.rating && {
       orderId: row.id,
       stars: row.rating.stars,
       tags: [...row.rating.tags],
       comment: row.rating.comment,
-      customerFirstName: userRow(row.customerId).firstName,
+      customerFirstName: userRow(s, row.customerId).firstName,
       at: row.rating.at,
     },
   };
@@ -404,13 +761,20 @@ function toOrder(row: OrderRow): Order {
 const byUpdated = (a: { updatedAt: string }, b: { updatedAt: string }) =>
   b.updatedAt.localeCompare(a.updatedAt);
 
+/** Materials, and the colours live Makers have in stock. */
 export async function getOrderOptions(): Promise<OrderOptions> {
   await connection();
-  const colourIds = new Set(
-    db.owners
-      .filter((o) => o.acceptingJobs)
-      .flatMap((o) => o.stock.flatMap((s) => s.colourIds)),
-  );
+  const stock = await postgres
+    .select({ colourIds: makerStock.colourIds })
+    .from(makerStock)
+    .innerJoin(makerProfiles, eq(makerProfiles.userId, makerStock.makerUserId))
+    .where(
+      and(
+        eq(makerProfiles.acceptingJobs, true),
+        isNull(makerProfiles.suspendedAt),
+      ),
+    );
+  const colourIds = new Set(stock.flatMap((st) => st.colourIds));
   return {
     materials: MATERIALS,
     colours: Object.values(COLOURS).filter((c) => colourIds.has(c.id)),
@@ -420,89 +784,110 @@ export async function getOrderOptions(): Promise<OrderOptions> {
 
 export async function listMyOrders(): Promise<Order[]> {
   await connection();
-  sweepExpired();
-  return db.orders
-    .filter((o) => o.customerId === CURRENT_CUSTOMER_ID)
+  const s = await loadSnapshot();
+  return s.orders
+    .filter((o) => o.customerId === s.me)
     .sort(byUpdated)
-    .map(toOrder);
+    .map((o) => toOrder(s, o));
 }
 
 /** The order's chat. Opening it marks the maker's messages as read. */
 export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
   await connection();
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return null;
-  const chat = customerChatRow(row);
+  const chat = customerChatRow(s, row);
   const { state, deletesOn } = customerChatInfo(row, chat);
   if (!chat || state === "deleted")
     return { orderId: id, state: "deleted", messages: [], deletesOn };
   const firstUnreadId = chat.messages.find(
     (m) =>
-      isFromOwner(m.authorId) &&
+      isFromOther(s, m.authorId) &&
       (!chat.customerLastReadAt ||
         Date.parse(m.at) > Date.parse(chat.customerLastReadAt)),
   )?.id;
-  chat.customerLastReadAt = nowIso();
+  await postgres
+    .update(orderChats)
+    .set({ customerLastReadAt: new Date() })
+    .where(
+      and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, chat.ownerId)),
+    );
   return {
     orderId: id,
     state,
     deletesOn,
     firstUnreadId,
-    messages: chat.messages.map((m) => ({
-      id: m.id,
-      kind:
-        m.authorId === "system"
-          ? "system"
-          : m.authorId === CURRENT_CUSTOMER_ID
-            ? "mine"
-            : "theirs",
-      text: m.text,
-      photo: m.photo,
-      at: m.at,
-    })),
+    messages: await Promise.all(
+      chat.messages.map(async (m) => ({
+        id: m.id,
+        kind:
+          m.authorId === "system"
+            ? "system"
+            : m.authorId === s.me
+              ? "mine"
+              : "theirs",
+        text: m.text,
+        photo: m.photo && (await chatPhotoLink(m.photo)),
+        at: m.at,
+      })),
+    ),
   };
 }
 
-/** Sends a message, a photo (a mock photo key for now) or both to the order's maker. */
+/** Sends a message, a photo (an image data URL) or both to the order's maker. */
 export async function sendOrderMessage(
   id: string,
   text = "",
   photo?: string,
 ): Promise<ActionResult> {
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
-  const chat = customerChatRow(row);
+  const chat = customerChatRow(s, row);
   const { state } = customerChatInfo(row, chat);
   if (!chat || state === "read_only" || state === "deleted")
     return fail("read_only", "Messages are closed for this order.");
   if (!text.trim() && !photo)
     return fail("invalid_input", "Write a message or add a photo.");
-  const at = nowIso();
-  chat.messages.push({
-    id: `m${chat.messages.length + 1}`,
-    authorId: CURRENT_CUSTOMER_ID,
-    text: text.trim() || undefined,
-    photo,
-    at,
+  const badPhoto = photo && photoError(photo);
+  if (badPhoto) return fail("invalid_input", badPhoto);
+  const photoKey = photo ? await storeChatPhoto(id, chat.ownerId, photo) : null;
+  const at = new Date();
+  await postgres.transaction(async (tx) => {
+    await tx.insert(orderChatMessages).values({
+      orderId: id,
+      makerUserId: chat.ownerId,
+      authorUserId: s.me,
+      text: text.trim() || null,
+      photoKey,
+      createdAt: at,
+    });
+    await tx
+      .update(orderChats)
+      .set({ customerLastReadAt: at })
+      .where(
+        and(
+          eq(orderChats.orderId, id),
+          eq(orderChats.makerUserId, chat.ownerId),
+        ),
+      );
   });
-  chat.customerLastReadAt = at;
   return ok;
 }
 
 export async function getMyOrder(id: string): Promise<Order | null> {
   await connection();
-  sweepExpired();
-  const row = db.orders.find(
-    (o) => o.id === id && o.customerId === CURRENT_CUSTOMER_ID,
-  );
-  return row ? toOrder(row) : null;
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
+  return row ? toOrder(s, row) : null;
 }
 
 /** First name of the owner who accepted at `at`: one who released it later, else the current owner. */
-function acceptedBy(row: OrderRow, at: string) {
+function acceptedBy(s: Snapshot, row: OrderRow, at: string) {
   const ownerId =
     row.releases.find((r) => r.acceptedAt === at)?.ownerId ?? row.ownerId;
-  return ownerId ? userRow(ownerId).firstName : "A Maker";
+  return ownerId ? userRow(s, ownerId).firstName : "A Maker";
 }
 
 /**
@@ -512,14 +897,16 @@ function acceptedBy(row: OrderRow, at: string) {
  */
 export async function listMyNotifications(): Promise<OrderNotification[]> {
   await connection();
-  sweepExpired();
-  const readAt = db.notificationsReadAt[CURRENT_CUSTOMER_ID];
+  const s = await loadSnapshot();
+  const profile = await postgres.query.customerProfiles.findFirst({
+    where: { userId: s.me },
+  });
+  const readAt = iso(profile?.notificationsReadAt);
   const seen = (at: string, since?: string) =>
     !!since && Date.parse(at) <= Date.parse(since);
   const items: OrderNotification[] = [];
-  for (const row of db.orders) {
-    if (row.customerId !== CURRENT_CUSTOMER_ID || row.status === "cancelled")
-      continue;
+  for (const row of s.orders) {
+    if (row.customerId !== s.me || row.status === "cancelled") continue;
     const add = (
       kind: OrderNotification["kind"],
       key: string,
@@ -538,7 +925,7 @@ export async function listMyNotifications(): Promise<OrderNotification[]> {
       });
     for (const e of row.events) {
       if (e.status === "accepted") {
-        const name = acceptedBy(row, e.at);
+        const name = acceptedBy(s, row, e.at);
         // A released owner's total is gone; only the current owner's shows.
         const isCurrent =
           !!row.ownerId && !row.releases.some((r) => r.acceptedAt === e.at);
@@ -551,11 +938,11 @@ export async function listMyNotifications(): Promise<OrderNotification[]> {
           e.at,
         );
       } else if (e.status === "ready" && row.ownerId) {
-        const owner = ownerSummary(row.ownerId);
+        const owner = ownerSummary(s, row.ownerId);
         add(
           "ready",
           e.at,
-          `Ready to collect from ${userRow(row.ownerId).firstName} in ${owner.area}`,
+          `Ready to collect from ${userRow(s, row.ownerId).firstName} in ${owner.area}`,
           e.at,
         );
       } else if (e.status === "expired") {
@@ -568,7 +955,7 @@ export async function listMyNotifications(): Promise<OrderNotification[]> {
       } else if (e.status === "released") {
         const release = row.releases.find((r) => r.at === e.at);
         const name = release
-          ? userRow(release.ownerId).firstName
+          ? userRow(s, release.ownerId).firstName
           : "Your Maker";
         add(
           "released",
@@ -578,14 +965,14 @@ export async function listMyNotifications(): Promise<OrderNotification[]> {
         );
       }
     }
-    for (const chat of db.chats) {
+    for (const chat of s.chats) {
       if (chat.orderId !== row.id || chat.deletedOn) continue;
       for (const m of chat.messages)
-        if (m.photo && isFromOwner(m.authorId))
+        if (m.photo && isFromOther(s, m.authorId))
           add(
             "photo",
             m.id,
-            `${userRow(m.authorId).firstName} sent a photo`,
+            `${userRow(s, m.authorId).firstName} sent a photo`,
             m.at,
             seen(m.at, readAt) || seen(m.at, chat.customerLastReadAt),
           );
@@ -595,27 +982,45 @@ export async function listMyNotifications(): Promise<OrderNotification[]> {
 }
 
 /** A Maker's profile as customers see it. Null for an unknown id or the customer themself. */
-export async function getMaker(id: string): Promise<Maker | null> {
+export async function getMaker(
+  id: string,
+  postalCode?: string,
+): Promise<Maker | null> {
   await connection();
-  if (id === CURRENT_CUSTOMER_ID) return null;
-  if (!db.owners.some((o) => o.userId === id)) return null;
-  return maker(id, DISTANCE_KM[id] ?? 5);
+  const s = await baseSnapshot();
+  if (id === s.me) return null;
+  const record = await postgres.query.makerProfiles.findFirst({
+    where: { userId: id },
+    with: MAKER_WITH,
+  });
+  if (!record) return null;
+  await withMakers(s, [record]);
+  const from = postalCode ? await locatePostalCode(postalCode) : null;
+  return maker(
+    s,
+    id,
+    (from && (await makerDistance(record.postalCode, from))) ?? 0,
+  );
+}
+
+/** How far a Maker's pickup postal code is from a point, or null if unknown. */
+async function makerDistance(postalCode: string | null, from: Point) {
+  const to = postalCode ? await locatePostalCode(postalCode) : null;
+  return to ? distanceKm(from, to) : null;
 }
 
 // ---------- owner view ----------
 
-const myCandidate = (row: OrderRow) =>
-  row.candidates.find((c) => c.ownerId === CURRENT_OWNER_ID);
+const myCandidate = (s: Snapshot, row: OrderRow) =>
+  row.candidates.find((c) => c.ownerId === s.me);
 
 /** Rows that went to this owner as a request. Never the owner's own orders. */
-function requestRows() {
-  return db.orders.filter(
-    (o) => o.customerId !== CURRENT_OWNER_ID && myCandidate(o),
-  );
+function requestRows(s: Snapshot) {
+  return s.orders.filter((o) => o.customerId !== s.me && myCandidate(s, o));
 }
 
-function requestState(row: OrderRow): Request["state"] {
-  const c = myCandidate(row);
+function requestState(s: Snapshot, row: OrderRow): Request["state"] {
+  const c = myCandidate(s, row);
   if (!c) return "expired";
   if (c.state === "accepted") return "accepted";
   if (c.state === "expired" || row.status === "expired") return "expired";
@@ -624,9 +1029,9 @@ function requestState(row: OrderRow): Request["state"] {
   return "open";
 }
 
-function toRequest(row: OrderRow): Request {
-  const owner = ownerRow(CURRENT_OWNER_ID);
-  const state = requestState(row);
+function toRequest(s: Snapshot, row: OrderRow): Request {
+  const owner = ownerRow(s, s.me);
+  const state = requestState(s, row);
   return {
     ...totals(row.lines),
     id: row.id,
@@ -639,8 +1044,8 @@ function toRequest(row: OrderRow): Request {
           ? "customer_cancelled"
           : "other_owner"
         : undefined,
-    customerArea: userRow(row.customerId).area,
-    distanceKm: myCandidate(row)?.distanceKm ?? 0,
+    customerArea: row.pickupArea,
+    distanceKm: myCandidate(s, row)?.distanceKm ?? 0,
     otherOwners: row.candidates.length - 1,
     clearedOwners: row.candidates.filter((c) => c.state === "cleared").length,
     sentAt: row.sentAt ?? row.createdAt,
@@ -649,33 +1054,29 @@ function toRequest(row: OrderRow): Request {
 }
 
 /** Rows this owner accepted, including ones they released or the customer cancelled. */
-function jobRows() {
-  return db.orders.filter(
-    (o) =>
-      o.ownerId === CURRENT_OWNER_ID ||
-      o.releases.some((r) => r.ownerId === CURRENT_OWNER_ID),
+function jobRows(s: Snapshot) {
+  return s.orders.filter(
+    (o) => o.ownerId === s.me || o.releases.some((r) => r.ownerId === s.me),
   );
 }
 
-function jobStatus(row: OrderRow): JobStatus {
-  if (row.releases.some((r) => r.ownerId === CURRENT_OWNER_ID))
-    return "released";
+function jobStatus(s: Snapshot, row: OrderRow): JobStatus {
+  if (row.releases.some((r) => r.ownerId === s.me)) return "released";
   return row.status as JobStatus;
 }
 
-function chatRow(orderId: string) {
-  return db.chats.find(
-    (c) => c.orderId === orderId && c.ownerId === CURRENT_OWNER_ID,
-  );
+function chatRow(s: Snapshot, orderId: string) {
+  return s.chats.find((c) => c.orderId === orderId && c.ownerId === s.me);
 }
 
 function chatInfo(
+  s: Snapshot,
   row: OrderRow,
   chat: ChatRow | undefined,
 ): { state: ChatState; deletesOn?: string } {
   if (!chat || chat.deletedOn)
     return { state: "deleted", deletesOn: chat?.deletedOn };
-  const status = jobStatus(row);
+  const status = jobStatus(s, row);
   let state: ChatState = "open";
   let from: string | undefined;
   if (status === "released" || status === "cancelled") {
@@ -692,25 +1093,22 @@ function chatInfo(
   return { state, deletesOn };
 }
 
-const isTheirs = (authorId: string) =>
-  authorId !== "system" && authorId !== CURRENT_OWNER_ID;
-
-function unreadCount(chat: ChatRow | undefined) {
+function unreadCount(s: Snapshot, chat: ChatRow | undefined) {
   if (!chat || chat.deletedOn) return 0;
   return chat.messages.filter(
     (m) =>
-      isTheirs(m.authorId) &&
+      isFromOther(s, m.authorId) &&
       (!chat.ownerLastReadAt || m.at > chat.ownerLastReadAt),
   ).length;
 }
 
 /** This owner's release of the row, if they released it. */
-const myRelease = (row: OrderRow) =>
-  row.releases.findLast((r) => r.ownerId === CURRENT_OWNER_ID);
+const myRelease = (s: Snapshot, row: OrderRow) =>
+  row.releases.findLast((r) => r.ownerId === s.me);
 
-function jobSteps(row: OrderRow, status: JobStatus): JobStep[] {
+function jobSteps(s: Snapshot, row: OrderRow, status: JobStatus): JobStep[] {
   // A released job shows this owner's own times, not a later owner's
-  const release = status === "released" ? myRelease(row) : undefined;
+  const release = status === "released" ? myRelease(s, row) : undefined;
   const reached: Omit<JobStep, "state">[] = release
     ? [
         { key: "accepted", label: "Accepted", at: release.acceptedAt },
@@ -725,24 +1123,24 @@ function jobSteps(row: OrderRow, status: JobStatus): JobStep[] {
         { key: "handed_over", label: "Handed over", at: row.handedOverAt },
       ];
   const ended = status === "released" || status === "cancelled";
-  const last = reached.findLastIndex((s) => s.at);
-  return reached.map((s, i) => ({
-    ...s,
-    state: !s.at
+  const last = reached.findLastIndex((st) => st.at);
+  return reached.map((st, i) => ({
+    ...st,
+    state: !st.at
       ? "todo"
-      : i === last && !ended && s.key !== "handed_over"
+      : i === last && !ended && st.key !== "handed_over"
         ? "current"
         : "done",
   }));
 }
 
 /** The owner's view. Never includes the collection code. */
-function toJob(row: OrderRow): Job {
-  const customer = userRow(row.customerId);
-  const status = jobStatus(row);
-  const chat = chatRow(row.id);
-  const release = status === "released" ? myRelease(row) : undefined;
-  const chatState = chatInfo(row, chat);
+function toJob(s: Snapshot, row: OrderRow): Job {
+  const customer = userRow(s, row.customerId);
+  const status = jobStatus(s, row);
+  const chat = chatRow(s, row.id);
+  const release = status === "released" ? myRelease(s, row) : undefined;
+  const chatState = chatInfo(s, row, chat);
   return {
     ...totals(row.lines),
     id: row.id,
@@ -758,9 +1156,9 @@ function toJob(row: OrderRow): Job {
       name: displayName(customer),
       firstName: customer.firstName,
       initials: customer.initials,
-      area: customer.area,
-      distanceKm: myCandidate(row)?.distanceKm ?? 0,
-      ordersCount: db.orders.filter((o) => o.customerId === customer.id).length,
+      area: row.pickupArea,
+      distanceKm: myCandidate(s, row)?.distanceKm ?? 0,
+      ordersCount: s.orderCounts[customer.id] ?? 0,
     },
     acceptedAt:
       (release ? release.acceptedAt : row.acceptedAt) ?? row.createdAt,
@@ -773,8 +1171,8 @@ function toJob(row: OrderRow): Job {
     collectedAt: row.collectedAt,
     release: release && { reason: release.reason, at: release.at },
     cancelledAt: row.cancelledAt,
-    steps: jobSteps(row, status),
-    unread: unreadCount(chat),
+    steps: jobSteps(s, row, status),
+    unread: unreadCount(s, chat),
     chatState: chatState.state,
     chatDeletesOn: chatState.deletesOn,
   };
@@ -783,33 +1181,35 @@ function toJob(row: OrderRow): Job {
 /** Open requests for this owner, plus "accepted by someone else" cards not yet dismissed. Newest first. */
 export async function listRequests(): Promise<Request[]> {
   await connection();
-  sweepExpired();
-  return requestRows()
+  const s = await loadSnapshot();
+  return requestRows(s)
     .filter((o) => {
-      const state = requestState(o);
+      const state = requestState(s, o);
       return (
-        state === "open" || (state === "cleared" && !myCandidate(o)?.dismissed)
+        state === "open" ||
+        (state === "cleared" && !myCandidate(s, o)?.dismissed)
       );
     })
     .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""))
-    .map(toRequest);
+    .map((o) => toRequest(s, o));
 }
 
 /** Any request sent to this owner, in any state. Null if it never went to them. */
 export async function getRequest(id: string): Promise<Request | null> {
   await connection();
-  sweepExpired();
-  const row = requestRows().find((o) => o.id === id);
-  return row ? toRequest(row) : null;
+  const s = await loadSnapshot(id);
+  const row = requestRows(s).find((o) => o.id === id);
+  return row ? toRequest(s, row) : null;
 }
 
 /** Three days the owner can pick when accepting, one marked as suggested from the print time. */
 export async function getReadyOnOptions(id: string): Promise<ReadyOnOption[]> {
   await connection();
-  const row = requestRows().find((o) => o.id === id);
+  const s = await loadSnapshot(id);
+  const row = requestRows(s).find((o) => o.id === id);
   const minutes = (row && totals(row.lines).minutes) ?? 0;
   const suggested = Math.min(3, Math.max(1, Math.ceil(minutes / 600)));
-  const iso = new Intl.DateTimeFormat("en-CA", {
+  const isoDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Singapore",
     year: "numeric",
     month: "2-digit",
@@ -817,7 +1217,7 @@ export async function getReadyOnOptions(id: string): Promise<ReadyOnOption[]> {
   });
   const labels = ["Tomorrow", "In 2 days", "In 3 days"] as const;
   return labels.map((label, i) => ({
-    isoDate: iso.format(new Date(Date.now() + (i + 1) * DAY_MS)),
+    isoDate: isoDate.format(new Date(Date.now() + (i + 1) * DAY_MS)),
     label,
     suggested: i + 1 === suggested,
   }));
@@ -838,7 +1238,10 @@ const GROUPS: { key: JobGroup["key"]; title: string; has: JobStatus[] }[] = [
 /** My jobs, grouped Ready, Printing, Accepted, Collected, Released or cancelled. Empty groups left out. */
 export async function listMyJobs(): Promise<JobGroup[]> {
   await connection();
-  const jobs = jobRows().sort(byUpdated).map(toJob);
+  const s = await loadSnapshot();
+  const jobs = jobRows(s)
+    .sort(byUpdated)
+    .map((o) => toJob(s, o));
   return GROUPS.map(({ key, title, has }) => ({
     key,
     title,
@@ -849,41 +1252,49 @@ export async function listMyJobs(): Promise<JobGroup[]> {
 /** A job this owner accepted (including released or cancelled ones). */
 export async function getJob(id: string): Promise<Job | null> {
   await connection();
-  const row = jobRows().find((o) => o.id === id);
-  return row ? toJob(row) : null;
+  const s = await loadSnapshot(id);
+  const row = jobRows(s).find((o) => o.id === id);
+  return row ? toJob(s, row) : null;
 }
 
 /** The job's chat. Opening it marks the customer's messages as read. */
 export async function getJobChat(id: string): Promise<JobChat | null> {
   await connection();
-  const row = jobRows().find((o) => o.id === id);
+  const s = await loadSnapshot(id);
+  const row = jobRows(s).find((o) => o.id === id);
   if (!row) return null;
-  const chat = chatRow(id);
-  const { state, deletesOn } = chatInfo(row, chat);
-  const customer = userRow(row.customerId);
+  const chat = chatRow(s, id);
+  const { state, deletesOn } = chatInfo(s, row, chat);
+  const customer = userRow(s, row.customerId);
   const deleted = state === "deleted" || !chat;
   const messages = deleted
     ? []
-    : chat.messages.map((m) => ({
-        id: m.id,
-        kind:
-          m.authorId === "system"
-            ? ("system" as const)
-            : m.authorId === CURRENT_OWNER_ID
-              ? ("mine" as const)
-              : ("theirs" as const),
-        text: m.text,
-        photo: m.photo,
-        at: m.at,
-      }));
+    : await Promise.all(
+        chat.messages.map(async (m) => ({
+          id: m.id,
+          kind:
+            m.authorId === "system"
+              ? ("system" as const)
+              : m.authorId === s.me
+                ? ("mine" as const)
+                : ("theirs" as const),
+          text: m.text,
+          photo: m.photo && (await chatPhotoLink(m.photo)),
+          at: m.at,
+        })),
+      );
   const firstUnreadId = deleted
     ? undefined
     : chat.messages.find(
         (m) =>
-          isTheirs(m.authorId) &&
+          isFromOther(s, m.authorId) &&
           (!chat.ownerLastReadAt || m.at > chat.ownerLastReadAt),
       )?.id;
-  if (chat && !deleted) chat.ownerLastReadAt = nowIso();
+  if (chat && !deleted)
+    await postgres
+      .update(orderChats)
+      .set({ makerLastReadAt: new Date() })
+      .where(and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, s.me)));
   return {
     jobId: id,
     state,
@@ -908,7 +1319,7 @@ type MakerRecord = typeof makerProfiles.$inferSelect & {
 };
 
 const PHOTO_BUCKET = "printer-photos";
-/** How long a link to a printer photo works. */
+/** How long a link to a printer or chat photo works. */
 const PHOTO_LINK_SECONDS = 15 * 60;
 
 /** Reads the bucket's credentials, endpoint and region from the AWS_* variables Neon sets. */
@@ -993,7 +1404,11 @@ const printerColumns = (p: PrinterRow) => ({
 });
 
 /** The saved setup in the shape the setup checks use. */
-function makerRow(userId: string, m: MakerRecord | undefined): OwnerRow {
+function makerRow(
+  userId: string,
+  m: MakerRecord | undefined,
+  printsDone = 0,
+): OwnerRow {
   return {
     userId,
     area: m?.area ?? undefined,
@@ -1011,8 +1426,7 @@ function makerRow(userId: string, m: MakerRecord | undefined): OwnerRow {
         : undefined,
     printers: m?.printers.map(printerFromRecord) ?? [],
     makerSince: (m?.createdAt ?? new Date()).toISOString().slice(0, 10),
-    // Orders are still mock, so a real Maker has none yet
-    printsDone: 0,
+    printsDone,
     acceptingJobs: m?.acceptingJobs ?? false,
     emailAlerts: m?.emailAlerts ?? true,
     stock:
@@ -1064,6 +1478,37 @@ async function deletePhotos(keys: (string | undefined)[]) {
           new DeleteObjectCommand({ Bucket: PHOTO_BUCKET, Key: key }),
         ),
       ),
+  );
+}
+
+const CHAT_PHOTO_BUCKET = "chat-photos";
+
+/** Saves a checked chat photo (a data URL) to the bucket and returns its key. */
+async function storeChatPhoto(
+  orderId: string,
+  makerUserId: string,
+  photo: string,
+) {
+  const match = /^data:(image\/(\w+));base64,(.+)$/.exec(photo);
+  if (!match) throw new Error("Not a photo");
+  const key = `orders/${orderId}/${makerUserId}/${crypto.randomUUID()}.${match[2] === "jpeg" ? "jpg" : match[2]}`;
+  await photoStore.send(
+    new PutObjectCommand({
+      Bucket: CHAT_PHOTO_BUCKET,
+      Key: key,
+      Body: Buffer.from(match[3], "base64"),
+      ContentType: match[1],
+    }),
+  );
+  return key;
+}
+
+/** A short-lived link to a chat photo, for the people in that chat. */
+function chatPhotoLink(key: string) {
+  return getSignedUrl(
+    photoStore,
+    new GetObjectCommand({ Bucket: CHAT_PHOTO_BUCKET, Key: key }),
+    { expiresIn: PHOTO_LINK_SECONDS },
   );
 }
 
@@ -1146,7 +1591,7 @@ export async function getPrinterPhotos(
   return { printer: photo ?? "", serial, print };
 }
 
-function onboarding(o: OwnerRow): OwnerOnboarding {
+function onboarding(o: OwnerRow, payouts: Payouts): OwnerOnboarding {
   const profile =
     !!o.profile?.displayName &&
     !!o.profile.kind &&
@@ -1156,17 +1601,25 @@ function onboarding(o: OwnerRow): OwnerOnboarding {
   const filament = o.stock.some((s) => s.colourIds.length > 0);
   const pickup = !!o.postalCode && !!o.area;
   const prices = !!o.prices;
-  const doneCount = [profile, printers, filament, pickup, prices].filter(
-    Boolean,
-  ).length;
+  const doneCount = [
+    profile,
+    printers,
+    filament,
+    pickup,
+    prices,
+    payouts.ready,
+  ].filter(Boolean).length;
   return {
     profile,
     printers,
     filament,
     pickup,
     prices,
+    payouts: payouts.ready,
+    payoutsStarted: payouts.started,
+    payoutsActionNeeded: payouts.actionNeeded,
     doneCount,
-    canGoLive: doneCount === 5,
+    canGoLive: doneCount === 6,
     acceptingJobs: o.acceptingJobs,
   };
 }
@@ -1180,26 +1633,33 @@ export async function getPrinterModels(): Promise<PrinterModel[]> {
 export async function getOnboarding(): Promise<OwnerOnboarding> {
   await connection();
   const user = await signedInUser();
-  return onboarding(makerRow(user.id, await loadMaker(user.id)));
+  const maker = await loadMaker(user.id);
+  return onboarding(makerRow(user.id, maker), payoutsFromRow(maker));
 }
 
 export async function getOwnerNavCounts(): Promise<OwnerNavCounts> {
   await connection();
-  sweepExpired();
+  const s = await loadSnapshot();
   return {
-    requests: requestRows().filter((o) => requestState(o) === "open").length,
-    activeJobs: jobRows().filter((o) =>
-      ["accepted", "printing", "ready"].includes(jobStatus(o)),
+    requests: requestRows(s).filter((o) => requestState(s, o) === "open")
+      .length,
+    activeJobs: jobRows(s).filter((o) =>
+      ["accepted", "printing", "ready"].includes(jobStatus(s, o)),
     ).length,
   };
 }
 
-/** Area shown to customers for a postal code, or null if it isn't one we cover. */
+/**
+ * Area shown to customers for a postal code, or null if it isn't one we cover
+ * or Google can't find it.
+ */
 export async function getAreaForPostalCode(
   postalCode: string,
 ): Promise<string | null> {
   await connection();
-  return areaFor(postalCode);
+  await signedInUser();
+  const area = areaFor(postalCode);
+  return area && (await locatePostalCode(postalCode)) ? area : null;
 }
 
 function areaFor(postalCode: string) {
@@ -1239,23 +1699,85 @@ const fail = (code: ActionErrorCode, error: string): ActionResult<never> => ({
   error,
 });
 
-function setStatus(row: OrderRow, status: OrderStatus, at = nowIso()) {
-  row.status = status;
-  row.updatedAt = at;
-  row.events.push({ status, at });
+type Tx = Parameters<Parameters<typeof postgres.transaction>[0]>[0];
+
+/**
+ * Locks the order for the rest of the transaction and returns it as it is
+ * now, so checks that race (accepting, paying, releasing) see the latest state.
+ */
+async function lockOrder(tx: Tx, id: string) {
+  const [current] = await tx
+    .select()
+    .from(orderTable)
+    .where(eq(orderTable.id, id))
+    .for("update");
+  return current;
 }
 
-function postSystem(orderId: string, ownerId: string, text: string) {
-  const chat = db.chats.find(
-    (c) => c.orderId === orderId && c.ownerId === ownerId,
-  );
-  if (!chat) return;
-  chat.messages.push({
-    id: `m${chat.messages.length + 1}`,
-    authorId: "system",
+/**
+ * Moves the order to `status` and adds the event, but only if it is still in
+ * one of `from` (and matches `also`). False if someone changed it first.
+ */
+async function setStatus(
+  tx: Tx,
+  id: string,
+  from: OrderStatus[],
+  status: OrderStatus,
+  at: Date,
+  set: Partial<typeof orderTable.$inferInsert> = {},
+  also?: SQL,
+) {
+  const moved = await tx
+    .update(orderTable)
+    .set({ ...set, status, updatedAt: at })
+    .where(and(eq(orderTable.id, id), inArray(orderTable.status, from), also))
+    .returning({ id: orderTable.id });
+  if (moved.length === 0) return false;
+  await tx.insert(orderEvents).values({ orderId: id, status, at });
+  return true;
+}
+
+/** A message from Tinkroo in the chat with that owner, if there is one. */
+async function postSystem(
+  tx: Tx,
+  s: Snapshot,
+  orderId: string,
+  ownerId: string,
+  text: string,
+  at = new Date(),
+) {
+  if (!s.chats.some((c) => c.orderId === orderId && c.ownerId === ownerId))
+    return;
+  await tx.insert(orderChatMessages).values({
+    orderId,
+    makerUserId: ownerId,
     text,
-    at: nowIso(),
+    createdAt: at,
   });
+}
+
+/** Turns the chat with that owner read-only. */
+async function closeChat(tx: Tx, orderId: string, ownerId: string, at: Date) {
+  await tx
+    .update(orderChats)
+    .set({ closedAt: at })
+    .where(
+      and(eq(orderChats.orderId, orderId), eq(orderChats.makerUserId, ownerId)),
+    );
+}
+
+/** Marks the order's payment for a full refund; settlePayments issues it after the commit. */
+async function refundDue(tx: Tx, orderId: string) {
+  await tx
+    .update(orderPayments)
+    .set({ refundStatus: "due" })
+    .where(
+      and(
+        eq(orderPayments.orderId, orderId),
+        eq(orderPayments.status, "succeeded"),
+        isNull(orderPayments.refundStatus),
+      ),
+    );
 }
 
 const dayLabel = (at = new Date()) =>
@@ -1275,31 +1797,14 @@ const timeLabel = (at = new Date()) =>
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// customer (temporary /orders harness)
+// customer
 
-const myOrderRow = (id: string) =>
-  db.orders.find((o) => o.id === id && o.customerId === CURRENT_CUSTOMER_ID);
-
-/** Mock distances from the signed-in customer to each owner. */
-const DISTANCE_KM: Record<string, number> = {
-  u_junhao: 0.8,
-  u_weiming: 1.1,
-  u_priya: 2.1,
-  u_daniel: 2.6,
-  u_hafiz: 3.2,
-  u_siti: 3.4,
-  u_farid: 3.4,
-  u_hannah: 4.2,
-  u_marcus: 4.6,
-  u_grace: 6.1,
-};
+const myOrderRow = (s: Snapshot, id: string) =>
+  s.orders.find((o) => o.id === id && o.customerId === s.me);
 
 /** Most owners a customer can choose for a new request, and when choosing again. */
 const MAX_MAKERS_FIRST = 3;
 const MAX_MAKERS_AGAIN = 5;
-
-const nextOrderId = () =>
-  `TK-${Math.max(...db.orders.map((o) => Number(o.id.slice(3)))) + 1}`;
 
 /** Why this owner can't print every line, in the customer's words. */
 function customerReason(lines: LineRow[], owner: OwnerRow) {
@@ -1310,7 +1815,7 @@ function customerReason(lines: LineRow[], owner: OwnerRow) {
     if (!check.fits) return `${line.name} too big for printer`;
     if (!check.inStock) {
       const hasMaterial = owner.stock.some(
-        (s) => s.material === line.material && s.colourIds.length > 0,
+        (st) => st.material === line.material && st.colourIds.length > 0,
       );
       return hasMaterial
         ? `No ${material} ${COLOURS[line.colourId]?.name ?? line.colourId}`
@@ -1320,20 +1825,47 @@ function customerReason(lines: LineRow[], owner: OwnerRow) {
   return undefined;
 }
 
-/** Owners taking requests, nearest first, never the customer themself. */
-function nearbyMakers(lines: LineRow[], exclude: string[]): NearbyMakers {
-  const nearby = db.owners
-    .filter(
-      (o) =>
-        o.acceptingJobs &&
-        o.printers.length > 0 &&
-        o.userId !== CURRENT_CUSTOMER_ID &&
-        !exclude.includes(o.userId),
-    )
-    .map((o) => ({
-      reason: customerReason(lines, o),
-      maker: maker(o.userId, DISTANCE_KM[o.userId] ?? 5),
-    }))
+/**
+ * Live Makers (taking requests, not suspended, payouts on), nearest first,
+ * never the customer themself.
+ */
+async function nearbyMakers(
+  s: Snapshot,
+  lines: LineRow[],
+  exclude: string[],
+  postalCode: string,
+): Promise<NearbyMakers> {
+  const from = await locatePostalCode(postalCode);
+  if (!from) throw new Error("Pickup postal code not found");
+  const records = await postgres.query.makerProfiles.findMany({
+    where: {
+      acceptingJobs: true,
+      suspendedAt: { isNull: true },
+      payoutsStatus: "active",
+      userId: { ne: s.me },
+    },
+    with: MAKER_WITH,
+  });
+  const live = records.filter(
+    (m) => m.printers.length > 0 && !exclude.includes(m.userId),
+  );
+  await withMakers(s, live);
+  const distances = await Promise.all(
+    live.map((m) => makerDistance(m.postalCode, from)),
+  );
+  // A Maker whose pickup can't be placed isn't shown
+  const nearby = live
+    .flatMap((m, i) => {
+      const km = distances[i];
+      return km === null
+        ? []
+        : [
+            {
+              reason: customerReason(lines, ownerRow(s, m.userId)),
+              maker: maker(s, m.userId, km),
+            },
+          ];
+    })
     .sort((a, b) => a.maker.distanceKm - b.maker.distanceKm);
   return {
     eligible: nearby.filter((n) => !n.reason).map((n) => n.maker),
@@ -1361,6 +1893,7 @@ function toLineRow(line: NewRequestLine, index: number): LineRow {
     minutesEach: line.minutesEach,
     sourceUrl: line.sourceUrl,
     // A linked model has no files: the maker gets the link instead.
+    // Names only until uploads are built.
     files: line.sourceUrl
       ? []
       : Array.from({ length: Math.max(1, line.fileCount) }, (_, n) => ({
@@ -1382,21 +1915,31 @@ const alreadyAsked = (row: OrderRow) => [
 
 /** Owners who can print a cart, or an expired or released order. */
 export async function listNearbyMakers(
-  input: { orderId: string } | { lines: NewRequestLine[] },
+  input: ({ orderId: string } | { lines: NewRequestLine[] }) & {
+    postalCode: string;
+  },
 ): Promise<NearbyMakers | null> {
   await connection();
-  sweepExpired();
   if ("orderId" in input) {
-    const row = myOrderRow(input.orderId);
-    return row ? nearbyMakers(row.lines, alreadyAsked(row)) : null;
+    const s = await loadSnapshot(input.orderId);
+    const row = myOrderRow(s, input.orderId);
+    return row
+      ? nearbyMakers(s, row.lines, alreadyAsked(row), input.postalCode)
+      : null;
   }
-  return nearbyMakers(input.lines.map(toLineRow), []);
+  return nearbyMakers(
+    await baseSnapshot(),
+    input.lines.map(toLineRow),
+    [],
+    input.postalCode,
+  );
 }
 
 /** Sends the whole cart as one request to up to 3 owners. */
 export async function sendRequest(input: {
   lines: NewRequestLine[];
   ownerIds: string[];
+  postalCode: string;
 }): Promise<ActionResult<{ id: string }>> {
   if (input.lines.length === 0)
     return fail("invalid_input", "Your cart is empty.");
@@ -1405,40 +1948,74 @@ export async function sendRequest(input: {
   const ownerIds = [...new Set(input.ownerIds)];
   if (ownerIds.length === 0 || ownerIds.length > MAX_MAKERS_FIRST)
     return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_FIRST} Makers.`);
+  const postalCode = input.postalCode.trim();
+  const area = areaFor(postalCode);
+  if (!area) return fail("invalid_input", "Enter your 6-digit postal code.");
+  const s = await baseSnapshot();
   const lines = input.lines.map(toLineRow);
-  const { eligible } = nearbyMakers(lines, []);
+  const { eligible } = await nearbyMakers(s, lines, [], postalCode);
   if (ownerIds.some((id) => !eligible.some((m) => m.id === id)))
     return fail(
       "invalid_input",
       "One of those Makers can't print this order. Choose again.",
     );
-  const at = nowIso();
-  const id = nextOrderId();
-  db.orders.push({
-    id,
-    customerId: CURRENT_CUSTOMER_ID,
-    title:
-      lines.length > 1
-        ? `${lines[0].name} and ${lines.length - 1} more`
-        : lines[0].name,
-    lines,
-    pickupArea: userRow(CURRENT_CUSTOMER_ID).area,
-    travel: "km5",
-    status: "requested",
-    createdAt: at,
-    updatedAt: at,
-    events: [{ status: "requested", at }],
-    round: 1,
-    candidates: ownerIds.map((ownerId) => ({
-      ownerId,
-      state: "waiting",
-      distanceKm: DISTANCE_KM[ownerId] ?? 5,
-    })),
-    askedBefore: [],
-    sentAt: at,
-    expiresAt: new Date(Date.parse(at) + DAY_MS).toISOString(),
-    printedLineIds: [],
-    releases: [],
+  const kmTo = (id: string) =>
+    eligible.find((m) => m.id === id)?.distanceKm ?? 0;
+  const at = new Date();
+  const id = await postgres.transaction(async (tx) => {
+    const [order] = await tx
+      .insert(orderTable)
+      .values({
+        customerUserId: s.me,
+        title:
+          lines.length > 1
+            ? `${lines[0].name} and ${lines.length - 1} more`
+            : lines[0].name,
+        pickupArea: area,
+        travel: "km5",
+        status: "requested",
+        sentAt: at,
+        expiresAt: new Date(at.getTime() + DAY_MS),
+        createdAt: at,
+        updatedAt: at,
+      })
+      .returning({ id: orderTable.id });
+    await tx
+      .insert(orderEvents)
+      .values({ orderId: order.id, status: "requested", at });
+    for (const [position, line] of lines.entries()) {
+      const [saved] = await tx
+        .insert(orderLines)
+        .values({
+          orderId: order.id,
+          position,
+          name: line.name,
+          material: line.material,
+          colourId: line.colourId,
+          quantity: line.quantity,
+          sizeMm: line.sizeMm ?? null,
+          gramsEach: line.gramsEach ?? null,
+          minutesEach: line.minutesEach ?? null,
+          sourceUrl: line.sourceUrl ?? null,
+          note: line.note ?? null,
+        })
+        .returning({ id: orderLines.id });
+      if (line.files.length > 0)
+        await tx
+          .insert(orderLineFiles)
+          .values(line.files.map((f) => ({ lineId: saved.id, ...f })));
+    }
+    await tx.insert(orderCandidates).values(
+      ownerIds.map((makerUserId) => ({
+        orderId: order.id,
+        round: 1,
+        makerUserId,
+        state: "waiting" as const,
+        distanceKm: kmTo(makerUserId),
+      })),
+    );
+
+    return order.id;
   });
   return { ok: true, data: { id } };
 }
@@ -1447,82 +2024,147 @@ export async function sendRequest(input: {
 export async function chooseMakersAgain(
   id: string,
   ownerIds: string[],
+  postalCode: string,
 ): Promise<ActionResult> {
-  sweepExpired();
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
   if (row.status !== "expired" && row.status !== "released")
     return fail("invalid_state", "This order is already with a Maker.");
   const chosen = [...new Set(ownerIds)];
   if (chosen.length === 0 || chosen.length > MAX_MAKERS_AGAIN)
     return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_AGAIN} Makers.`);
-  const asked = alreadyAsked(row);
-  const { eligible } = nearbyMakers(row.lines, asked);
+  const code = postalCode.trim();
+  const area = areaFor(code);
+  if (!area) return fail("invalid_input", "Enter your 6-digit postal code.");
+  const { eligible } = await nearbyMakers(
+    s,
+    row.lines,
+    alreadyAsked(row),
+    code,
+  );
   if (chosen.some((ownerId) => !eligible.some((m) => m.id === ownerId)))
     return fail(
       "invalid_input",
       "One of those Makers can't print this order. Choose again.",
     );
-  const at = nowIso();
-  row.askedBefore = asked;
-  row.round += 1;
-  row.candidates = chosen.map((ownerId) => ({
-    ownerId,
-    state: "waiting",
-    distanceKm: DISTANCE_KM[ownerId] ?? 5,
-  }));
-  row.sentAt = at;
-  row.expiresAt = new Date(Date.parse(at) + DAY_MS).toISOString();
-  setStatus(row, "requested", at);
-  return ok;
+  const at = new Date();
+  const round = row.round + 1;
+  const sent = await postgres.transaction(async (tx) => {
+    const moved = await setStatus(
+      tx,
+      id,
+      ["expired", "released"],
+      "requested",
+      at,
+      {
+        round,
+        sentAt: at,
+        expiresAt: new Date(at.getTime() + DAY_MS),
+        pickupArea: area,
+      },
+      eq(orderTable.round, row.round),
+    );
+    if (!moved) return false;
+    await tx.insert(orderCandidates).values(
+      chosen.map((makerUserId) => ({
+        orderId: id,
+        round,
+        makerUserId,
+        state: "waiting" as const,
+        distanceKm: eligible.find((m) => m.id === makerUserId)?.distanceKm ?? 0,
+      })),
+    );
+    return true;
+  });
+  return sent
+    ? ok
+    : fail("invalid_state", "This order is already with a Maker.");
 }
 
 export async function cancelOrder(id: string): Promise<ActionResult> {
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
-  if (
-    !["requested", "expired", "released", "accepted", "printing"].includes(
-      row.status,
-    )
-  )
+  const cancellable: OrderStatus[] = [
+    "requested",
+    "expired",
+    "released",
+    "accepted",
+    "printing",
+  ];
+  if (!cancellable.includes(row.status))
     return fail("invalid_state", "This order can't be cancelled now.");
-  const at = nowIso();
-  if (row.ownerId) {
-    const chat = db.chats.find(
-      (c) => c.orderId === id && c.ownerId === row.ownerId,
-    );
-    if (chat) chat.closedAt = at;
-    postSystem(
-      id,
-      row.ownerId,
-      `${userRow(row.customerId).firstName} cancelled the order · ${dayLabel()} ${timeLabel()}`,
-    );
-  }
-  for (const c of row.candidates)
-    if (c.state === "waiting") c.state = "cleared";
-  row.cancelledAt = at;
-  setStatus(row, "cancelled", at);
+  const at = new Date();
+  const cancelled = await postgres.transaction(async (tx) => {
+    const current = await lockOrder(tx, id);
+    const moved = await setStatus(tx, id, cancellable, "cancelled", at, {
+      cancelledAt: at,
+    });
+    if (!moved) return false;
+    await tx
+      .update(orderCandidates)
+      .set({ state: "cleared" })
+      .where(
+        and(
+          eq(orderCandidates.orderId, id),
+          eq(orderCandidates.round, current.round),
+          eq(orderCandidates.state, "waiting"),
+        ),
+      );
+    if (current.makerUserId) {
+      await closeChat(tx, id, current.makerUserId, at);
+      await refundDue(tx, id);
+      await postSystem(
+        tx,
+        s,
+        id,
+        current.makerUserId,
+        `${userRow(s, row.customerId).firstName} cancelled the order · ${dayLabel(at)} ${timeLabel(at)}`,
+        at,
+      );
+    }
+    return true;
+  });
+  if (!cancelled)
+    return fail("invalid_state", "This order can't be cancelled now.");
+  await settlePayments(id);
   return ok;
 }
 
 /** The customer confirms they collected every piece. */
 export async function confirmCollected(id: string): Promise<ActionResult> {
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
   if (row.status !== "ready" || !row.handedOverAt)
     return fail("invalid_state", "The owner hasn't handed this over yet.");
-  const at = nowIso();
-  row.collectedAt = at;
-  setStatus(row, "collected", at);
-  if (row.ownerId) {
-    ownerRow(row.ownerId).printsDone += 1;
-    postSystem(
+  const at = new Date();
+  const collected = await postgres.transaction(async (tx) => {
+    const moved = await setStatus(
+      tx,
       id,
-      row.ownerId,
-      `${userRow(row.customerId).firstName} marked the order collected · ${dayLabel()} ${timeLabel()}`,
+      ["ready"],
+      "collected",
+      at,
+      { collectedAt: at },
+      isNotNull(orderTable.handedOverAt),
     );
-  }
-  return ok;
+    if (!moved) return false;
+    if (row.ownerId)
+      await postSystem(
+        tx,
+        s,
+        id,
+        row.ownerId,
+        `${userRow(s, row.customerId).firstName} marked the order collected · ${dayLabel(at)} ${timeLabel(at)}`,
+        at,
+      );
+    return true;
+  });
+  return collected
+    ? ok
+    : fail("invalid_state", "The owner hasn't handed this over yet.");
 }
 
 /** Longest comment on a rating. */
@@ -1533,7 +2175,8 @@ export async function rateOrder(
   id: string,
   input: RatingInput,
 ): Promise<ActionResult> {
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
   if (row.status !== "collected" || !row.ownerId)
     return fail("invalid_state", "You can rate your Maker after you collect.");
@@ -1549,50 +2192,136 @@ export async function rateOrder(
       "invalid_input",
       `Keep your comment under ${RATING_COMMENT_MAX} characters.`,
     );
-  row.rating = {
-    stars: input.stars,
-    tags: [...new Set(input.tags)],
-    comment: comment || undefined,
-    at: nowIso(),
-  };
-  return ok;
+  const rated = await postgres
+    .update(orderTable)
+    .set({
+      ratingStars: input.stars,
+      ratingTags: [...new Set(input.tags)],
+      ratingComment: comment || null,
+      ratedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(orderTable.id, id),
+        eq(orderTable.status, "collected"),
+        isNull(orderTable.ratedAt),
+      ),
+    )
+    .returning({ id: orderTable.id });
+  return rated.length
+    ? ok
+    : fail("invalid_state", "You've already rated this order.");
 }
 
-const PAYMENT_LABEL: Record<PaymentMethod, string> = {
-  apple_pay: "Apple Pay",
-  google_pay: "Google Pay",
-  card: "card",
-};
-
-/** Pays an accepted order: the maker's total plus the service fee. Mock: nothing is charged. */
-export async function payOrder(
+/**
+ * Opens payment for an accepted order: the Maker's total plus the service fee,
+ * as a Stripe destination charge. The browser or app shows Stripe's payment
+ * form with the client secret; only Stripe's copy marks it paid.
+ */
+export async function startPayment(
   id: string,
-  method: PaymentMethod,
-): Promise<ActionResult> {
-  const row = myOrderRow(id);
+): Promise<ActionResult<{ clientSecret: string; publishableKey: string }>> {
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
-  if (row.status !== "accepted" || !row.quote || !row.ownerId)
-    return fail("invalid_state", "This order isn't waiting for payment.");
-  if (row.payment) return fail("invalid_state", "You've already paid.");
-  const at = nowIso();
-  row.payment = {
-    method,
-    at,
-    totalCents: row.quote.totalCents + SERVICE_FEE_CENTS,
-    receiptNumber: `R-${at.slice(0, 10).replaceAll("-", "")}-${id.slice(3)}`,
-  };
-  row.updatedAt = at;
-  postSystem(
-    id,
-    row.ownerId,
-    `${userRow(row.customerId).firstName} paid with ${PAYMENT_LABEL[method]} · ${dayLabel()} ${timeLabel()}`,
+  const notWaiting = fail(
+    "invalid_state",
+    "This order isn't waiting for payment.",
   );
-  return ok;
+  if (row.status !== "accepted" || !row.quote || !row.ownerId)
+    return notWaiting;
+  if (row.payment) return fail("invalid_state", "You've already paid.");
+  const [current] = await postgres
+    .select({
+      status: orderTable.status,
+      makerUserId: orderTable.makerUserId,
+      acceptedAt: orderTable.acceptedAt,
+      quoteTotalCents: orderTable.quoteTotalCents,
+    })
+    .from(orderTable)
+    .where(eq(orderTable.id, id));
+  if (
+    current?.status !== "accepted" ||
+    !current.makerUserId ||
+    !current.acceptedAt ||
+    current.quoteTotalCents === null
+  )
+    return notWaiting;
+  try {
+    const started = await preparePayment({
+      orderId: id,
+      makerUserId: current.makerUserId,
+      acceptedAt: current.acceptedAt,
+      quoteCents: current.quoteTotalCents,
+      serviceFeeCents: SERVICE_FEE_CENTS,
+    });
+    if (started.kind === "paid")
+      return fail("invalid_state", "You've already paid.");
+    if (started.kind === "processing")
+      return fail(
+        "invalid_state",
+        "Your payment is still going through. Check back in a minute.",
+      );
+    return {
+      ok: true,
+      data: {
+        clientSecret: started.clientSecret,
+        publishableKey: started.publishableKey,
+      },
+    };
+  } catch (error) {
+    if (error instanceof PaymentError)
+      return fail("invalid_state", error.message);
+    console.error("[stripe] couldn't start payment", { orderId: id }, error);
+    return fail("unavailable", "Couldn't start the payment. Try again.");
+  }
+}
+
+/**
+ * Re-reads the payment from Stripe straight after the customer pays, so the
+ * order shows as paid without waiting for the webhook.
+ */
+export async function confirmPayment(
+  id: string,
+): Promise<ActionResult<{ paid: boolean }>> {
+  const s = await loadSnapshot(id);
+  if (!myOrderRow(s, id)) return fail("not_found", "Order not found.");
+  const intentId = await latestPaymentIntentId(id);
+  if (!intentId) return fail("invalid_state", "There's no payment to check.");
+  try {
+    await syncPayment(intentId);
+  } catch (error) {
+    console.error(`[stripe] couldn't check payment ${intentId}`, error);
+    return fail("unavailable", "Couldn't check the payment. Try again.");
+  }
+  const [paid] = await postgres
+    .select({ id: orderPayments.id })
+    .from(orderPayments)
+    .where(
+      and(
+        eq(orderPayments.stripePaymentIntentId, intentId),
+        eq(orderPayments.status, "succeeded"),
+        isNull(orderPayments.refundStatus),
+      ),
+    );
+  return { ok: true, data: { paid: !!paid } };
+}
+
+/** After an order leaves "accepted": stop unpaid payments and refund paid ones. */
+async function settlePayments(id: string) {
+  try {
+    await cancelOpenPayments(id);
+    await issueRefunds(id);
+  } catch (error) {
+    // Refunds left "due" are tried again on the next sync or refund call
+    console.error("[stripe] couldn't settle payments", { orderId: id }, error);
+  }
 }
 
 /** The customer turns down the maker's price; the order goes back to choosing makers. */
 export async function declinePrice(id: string): Promise<ActionResult> {
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
   if (row.status !== "accepted" || !row.ownerId)
     return fail("invalid_state", "This order isn't waiting for payment.");
@@ -1601,30 +2330,57 @@ export async function declinePrice(id: string): Promise<ActionResult> {
       "invalid_state",
       "You've paid, so the price can't be declined.",
     );
-  const at = nowIso();
   const ownerId = row.ownerId;
-  row.releases.push({
-    ownerId,
-    reason: "You declined the price",
-    at,
-    acceptedAt: row.acceptedAt,
-    byCustomer: true,
+  const at = new Date();
+  const result = await postgres.transaction(async (tx) => {
+    const current = await lockOrder(tx, id);
+    if (current.status !== "accepted" || current.makerUserId !== ownerId)
+      return fail("invalid_state", "This order isn't waiting for payment.");
+    const paid = await tx
+      .select({ id: orderPayments.id })
+      .from(orderPayments)
+      .where(
+        and(
+          eq(orderPayments.orderId, id),
+          eq(orderPayments.status, "succeeded"),
+          isNull(orderPayments.refundStatus),
+        ),
+      );
+    if (paid.length > 0)
+      return fail(
+        "invalid_state",
+        "You've paid, so the price can't be declined.",
+      );
+    await setStatus(tx, id, ["accepted"], "released", at, {
+      makerUserId: null,
+      readyOn: null,
+      quoteTotalCents: null,
+      quoteNote: null,
+      collectionCode: null,
+      acceptedAt: null,
+    });
+    await tx.insert(orderReleases).values({
+      orderId: id,
+      makerUserId: ownerId,
+      reason: "You declined the price",
+      at,
+      acceptedAt: current.acceptedAt,
+      byCustomer: true,
+    });
+    await closeChat(tx, id, ownerId, at);
+    await postSystem(
+      tx,
+      s,
+      id,
+      ownerId,
+      `${userRow(s, row.customerId).firstName} declined the price · ${dayLabel(at)} ${timeLabel(at)}`,
+      at,
+    );
+    return ok;
   });
-  if (!row.askedBefore.includes(ownerId)) row.askedBefore.push(ownerId);
-  row.ownerId = undefined;
-  row.readyOn = undefined;
-  row.quote = undefined;
-  row.collectionCode = undefined;
-  row.acceptedAt = undefined;
-  setStatus(row, "released", at);
-  const chat = db.chats.find((c) => c.orderId === id && c.ownerId === ownerId);
-  if (chat) chat.closedAt = at;
-  postSystem(
-    id,
-    ownerId,
-    `${userRow(row.customerId).firstName} declined the price · ${dayLabel()} ${timeLabel()}`,
-  );
-  return ok;
+  // A payment form left open can't be paid now
+  if (result.ok) await settlePayments(id);
+  return result;
 }
 
 const REPORT_DETAILS_MAX = 1000;
@@ -1635,7 +2391,8 @@ export async function reportProblem(
   reason: ReportReason,
   details?: string,
 ): Promise<ActionResult> {
-  const row = myOrderRow(id);
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
   if (!row) return fail("not_found", "Order not found.");
   if (!row.payment || !row.ownerId)
     return fail("invalid_state", "You can report a problem once you've paid.");
@@ -1651,17 +2408,40 @@ export async function reportProblem(
       "invalid_input",
       `Keep it under ${REPORT_DETAILS_MAX} characters.`,
     );
-  row.report = { reason, details: text || undefined, at: nowIso() };
-  const chat = db.chats.find(
-    (c) => c.orderId === id && c.ownerId === row.ownerId,
-  );
-  if (chat) chat.disputeOpen = true;
-  return ok;
+  const ownerId = row.ownerId;
+  return postgres.transaction(async (tx) => {
+    const reported = await tx
+      .update(orderTable)
+      .set({
+        reportReason: reason,
+        reportDetails: text || null,
+        reportedAt: new Date(),
+      })
+      .where(and(eq(orderTable.id, id), isNull(orderTable.reportedAt)))
+      .returning({ id: orderTable.id });
+    if (reported.length === 0)
+      return fail("invalid_state", "You've already reported this order.");
+    await tx
+      .update(orderChats)
+      .set({ disputeOpen: true })
+      .where(
+        and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, ownerId)),
+      );
+    return ok;
+  });
 }
 
 /** Marks every notification so far as read. */
 export async function markNotificationsRead(): Promise<ActionResult> {
-  db.notificationsReadAt[CURRENT_CUSTOMER_ID] = nowIso();
+  const user = await signedInUser();
+  const now = new Date();
+  await postgres
+    .insert(customerProfiles)
+    .values({ userId: user.id, notificationsReadAt: now })
+    .onConflictDoUpdate({
+      target: customerProfiles.userId,
+      set: { notificationsReadAt: now },
+    });
   return ok;
 }
 
@@ -1673,13 +2453,13 @@ export async function acceptRequest(
   readyOn: string,
   quote: Quote,
 ): Promise<ActionResult<{ id: string }>> {
-  sweepExpired();
-  const row = db.orders.find((o) => o.id === id);
-  const mine = row && myCandidate(row);
+  const s = await loadSnapshot(id);
+  const row = s.orders.find((o) => o.id === id);
+  const mine = row && myCandidate(s, row);
   if (!row || !mine) return fail("not_found", "Request not found.");
-  if (row.customerId === CURRENT_OWNER_ID)
+  if (row.customerId === s.me)
     return fail("own_order", "You can't accept your own order.");
-  if (row.ownerId === CURRENT_OWNER_ID)
+  if (row.ownerId === s.me)
     return fail("already_yours", "You've already accepted this order.");
   if (row.status === "cancelled")
     return fail("cancelled", "The customer cancelled this order.");
@@ -1703,93 +2483,198 @@ export async function acceptRequest(
   const note = quote.note?.trim();
   if (note && note.length > NOTE_MAX)
     return fail("invalid_input", `Keep the note under ${NOTE_MAX} characters.`);
-  const owner = ownerRow(CURRENT_OWNER_ID);
-  const reason = cantPrint(row, owner);
+  const reason = cantPrint(row, ownerRow(s, s.me));
   if (reason) return fail("no_stock", `${reason}.`);
 
-  const at = nowIso();
-  row.ownerId = CURRENT_OWNER_ID;
-  row.acceptedAt = at;
-  row.readyOn = readyOn;
-  row.quote = { totalCents: quote.totalCents, note: note || undefined };
-  row.collectionCode = String(1000 + Math.floor(Math.random() * 9000));
-  // Only owners still waiting are cleared; a decline stays a decline
-  for (const c of row.candidates)
-    if (c.ownerId === CURRENT_OWNER_ID) c.state = "accepted";
-    else if (c.state === "waiting") c.state = "cleared";
-  setStatus(row, "accepted", at);
+  const at = new Date();
   const t = totals(row.lines);
-  db.chats.push({
-    orderId: id,
-    ownerId: CURRENT_OWNER_ID,
-    disputeOpen: false,
-    ownerLastReadAt: at,
-    messages: [
+  const won = await postgres.transaction(async (tx) => {
+    // Only while it's still open, unexpired, and still waiting on me
+    const moved = await setStatus(
+      tx,
+      id,
+      ["requested"],
+      "accepted",
+      at,
       {
-        id: "m1",
-        authorId: "system",
-        text: `Order ${id} accepted · ${plural(t.models, "model")}, ${plural(t.pieces, "piece")} · ${dayLabel()}`,
-        at,
+        makerUserId: s.me,
+        acceptedAt: at,
+        readyOn,
+        quoteTotalCents: quote.totalCents,
+        quoteNote: note || null,
+        collectionCode: String(1000 + Math.floor(Math.random() * 9000)),
       },
-    ],
+      and(
+        eq(orderTable.round, row.round),
+        gt(orderTable.expiresAt, at),
+        sql`exists (select 1 from ${orderCandidates} where ${orderCandidates.orderId} = ${id} and ${orderCandidates.round} = ${row.round} and ${orderCandidates.makerUserId} = ${s.me} and ${orderCandidates.state} = 'waiting')`,
+      ),
+    );
+    if (!moved) return false;
+    // Only owners still waiting are cleared; a decline stays a decline
+    await tx
+      .update(orderCandidates)
+      .set({ state: "accepted" })
+      .where(
+        and(
+          eq(orderCandidates.orderId, id),
+          eq(orderCandidates.round, row.round),
+          eq(orderCandidates.makerUserId, s.me),
+        ),
+      );
+    await tx
+      .update(orderCandidates)
+      .set({ state: "cleared" })
+      .where(
+        and(
+          eq(orderCandidates.orderId, id),
+          eq(orderCandidates.round, row.round),
+          eq(orderCandidates.state, "waiting"),
+        ),
+      );
+    await tx
+      .insert(orderChats)
+      .values({ orderId: id, makerUserId: s.me, makerLastReadAt: at });
+    await tx.insert(orderChatMessages).values({
+      orderId: id,
+      makerUserId: s.me,
+      text: `Order ${id} accepted · ${plural(t.models, "model")}, ${plural(t.pieces, "piece")} · ${dayLabel(at)}`,
+      createdAt: at,
+    });
+    return true;
   });
-  return { ok: true, data: { id } };
+  if (won) return { ok: true, data: { id } };
+  // Someone got there first: say what happened
+  const [now] = await postgres
+    .select({ status: orderTable.status, expiresAt: orderTable.expiresAt })
+    .from(orderTable)
+    .where(eq(orderTable.id, id));
+  if (now?.status === "cancelled")
+    return fail("cancelled", "The customer cancelled this order.");
+  if (
+    now?.status === "expired" ||
+    (now?.expiresAt && now.expiresAt <= new Date())
+  )
+    return fail("expired", "This request expired before anyone accepted it.");
+  return fail("taken", "Another owner accepted this first.");
+}
+
+/** Sets my answer to an open request in its current round. */
+async function setMyCandidate(
+  s: Snapshot,
+  row: OrderRow,
+  from: "waiting" | "declined",
+  set: Partial<typeof orderCandidates.$inferInsert>,
+) {
+  const changed = await postgres
+    .update(orderCandidates)
+    .set(set)
+    .where(
+      and(
+        eq(orderCandidates.orderId, row.id),
+        eq(orderCandidates.round, row.round),
+        eq(orderCandidates.makerUserId, s.me),
+        eq(orderCandidates.state, from),
+      ),
+    )
+    .returning({ orderId: orderCandidates.orderId });
+  return changed.length > 0;
 }
 
 export async function declineRequest(
   id: string,
   reason?: string,
 ): Promise<ActionResult> {
-  sweepExpired();
-  const row = requestRows().find((o) => o.id === id);
-  const mine = row && myCandidate(row);
-  if (!row || !mine) return fail("not_found", "Request not found.");
-  if (requestState(row) !== "open")
+  const s = await loadSnapshot(id);
+  const row = requestRows(s).find((o) => o.id === id);
+  if (!row || !myCandidate(s, row))
+    return fail("not_found", "Request not found.");
+  if (requestState(s, row) !== "open")
     return fail("invalid_state", "This request is no longer open.");
-  mine.state = "declined";
-  mine.note = reason?.trim() || undefined;
-  return ok;
+  const declined = await setMyCandidate(s, row, "waiting", {
+    state: "declined",
+    note: reason?.trim() || null,
+  });
+  return declined
+    ? ok
+    : fail("invalid_state", "This request is no longer open.");
 }
 
 /** Undo a decline while the request is still open. */
 export async function undoDeclineRequest(id: string): Promise<ActionResult> {
-  sweepExpired();
-  const row = requestRows().find((o) => o.id === id);
-  const mine = row && myCandidate(row);
-  if (!row || !mine) return fail("not_found", "Request not found.");
-  if (requestState(row) !== "declined")
+  const s = await loadSnapshot(id);
+  const row = requestRows(s).find((o) => o.id === id);
+  if (!row || !myCandidate(s, row))
+    return fail("not_found", "Request not found.");
+  if (requestState(s, row) !== "declined")
     return fail("invalid_state", "This request is no longer open.");
-  mine.state = "waiting";
-  mine.note = undefined;
-  return ok;
+  const undone = await setMyCandidate(s, row, "declined", {
+    state: "waiting",
+    note: null,
+  });
+  return undone ? ok : fail("invalid_state", "This request is no longer open.");
 }
 
 /** Hide a request another owner accepted first (or the customer cancelled). */
 export async function dismissRequest(id: string): Promise<ActionResult> {
-  const row = requestRows().find((o) => o.id === id);
-  const mine = row && myCandidate(row);
-  if (!row || !mine) return fail("not_found", "Request not found.");
-  mine.dismissed = true;
+  const s = await loadSnapshot(id);
+  const row = requestRows(s).find((o) => o.id === id);
+  if (!row || !myCandidate(s, row))
+    return fail("not_found", "Request not found.");
+  await postgres
+    .update(orderCandidates)
+    .set({ dismissedAt: new Date() })
+    .where(
+      and(
+        eq(orderCandidates.orderId, id),
+        eq(orderCandidates.round, row.round),
+        eq(orderCandidates.makerUserId, s.me),
+      ),
+    );
   return ok;
 }
 
 // owner: jobs
 
-const myJobRow = (id: string) =>
-  db.orders.find((o) => o.id === id && o.ownerId === CURRENT_OWNER_ID);
+const myJobRow = (s: Snapshot, id: string) =>
+  s.orders.find((o) => o.id === id && o.ownerId === s.me);
+
+/** Still this owner's job. */
+const stillMine = (s: Snapshot) => eq(orderTable.makerUserId, s.me);
 
 export async function startPrinting(id: string): Promise<ActionResult> {
-  const row = myJobRow(id);
+  const s = await loadSnapshot(id);
+  const row = myJobRow(s, id);
   if (!row) return fail("not_found", "Job not found.");
   if (row.status !== "accepted")
     return fail("invalid_state", "This job isn't waiting to print.");
   if (!row.payment)
     return fail("invalid_state", "The customer hasn't paid yet.");
-  const at = nowIso();
-  row.printingAt = at;
-  setStatus(row, "printing", at);
-  postSystem(id, CURRENT_OWNER_ID, `Order ${id} printing · ${dayLabel()}`);
-  return ok;
+  const at = new Date();
+  const started = await postgres.transaction(async (tx) => {
+    const moved = await setStatus(
+      tx,
+      id,
+      ["accepted"],
+      "printing",
+      at,
+      { printingAt: at },
+      stillMine(s),
+    );
+    if (moved)
+      await postSystem(
+        tx,
+        s,
+        id,
+        s.me,
+        `Order ${id} printing · ${dayLabel(at)}`,
+        at,
+      );
+    return moved;
+  });
+  return started
+    ? ok
+    : fail("invalid_state", "This job isn't waiting to print.");
 }
 
 /** Tick a model off as printed (or untick it). */
@@ -1798,23 +2683,41 @@ export async function setLinePrinted(
   lineId: string,
   printed: boolean,
 ): Promise<ActionResult> {
-  const row = myJobRow(id);
+  const s = await loadSnapshot(id);
+  const row = myJobRow(s, id);
   if (!row) return fail("not_found", "Job not found.");
   if (row.status !== "accepted" && row.status !== "printing")
     return fail("invalid_state", "This job is past printing.");
   if (!row.lines.some((l) => l.id === lineId))
     return fail("invalid_input", "That model isn't in this order.");
-  row.printedLineIds = row.printedLineIds.filter((x) => x !== lineId);
-  if (printed) row.printedLineIds.push(lineId);
-  row.updatedAt = nowIso();
-  return ok;
+  const at = new Date();
+  const saved = await postgres.transaction(async (tx) => {
+    // Recheck under the lock: a release or Ready may have landed meanwhile
+    const current = await lockOrder(tx, id);
+    if (
+      current?.makerUserId !== s.me ||
+      (current.status !== "accepted" && current.status !== "printing")
+    )
+      return false;
+    await tx
+      .update(orderLines)
+      .set({ printedAt: printed ? at : null })
+      .where(and(eq(orderLines.id, lineId), eq(orderLines.orderId, id)));
+    await tx
+      .update(orderTable)
+      .set({ updatedAt: at })
+      .where(eq(orderTable.id, id));
+    return true;
+  });
+  return saved ? ok : fail("invalid_state", "This job is past printing.");
 }
 
 export async function markReady(
   id: string,
   window: string,
 ): Promise<ActionResult> {
-  const row = myJobRow(id);
+  const s = await loadSnapshot(id);
+  const row = myJobRow(s, id);
   if (!row) return fail("not_found", "Job not found.");
   if (row.status !== "printing")
     return fail("invalid_state", "Start printing before marking it ready.");
@@ -1823,17 +2726,46 @@ export async function markReady(
       "invalid_state",
       `Tick all ${plural(row.lines.length, "model")} as printed first.`,
     );
-  if (!window.trim()) return fail("invalid_input", "Choose a pickup window.");
-  const at = nowIso();
-  row.pickupWindow = window.trim();
-  row.readyAt = at;
-  setStatus(row, "ready", at);
-  postSystem(
-    id,
-    CURRENT_OWNER_ID,
-    `Order ${id} ready to collect · ${row.pickupWindow}`,
-  );
-  return ok;
+  const pickupWindow = window.trim();
+  if (!pickupWindow) return fail("invalid_input", "Choose a pickup window.");
+  const at = new Date();
+  const ready = await postgres.transaction(async (tx) => {
+    // Recheck under the lock, so an untick that landed meanwhile counts
+    await lockOrder(tx, id);
+    const [unprinted] = await tx
+      .select({ id: orderLines.id })
+      .from(orderLines)
+      .where(and(eq(orderLines.orderId, id), isNull(orderLines.printedAt)))
+      .limit(1);
+    if (unprinted) return "unprinted" as const;
+    const moved = await setStatus(
+      tx,
+      id,
+      ["printing"],
+      "ready",
+      at,
+      { pickupWindow, readyAt: at },
+      stillMine(s),
+    );
+    if (moved)
+      await postSystem(
+        tx,
+        s,
+        id,
+        s.me,
+        `Order ${id} ready to collect · ${pickupWindow}`,
+        at,
+      );
+    return moved;
+  });
+  if (ready === "unprinted")
+    return fail(
+      "invalid_state",
+      `Tick all ${plural(row.lines.length, "model")} as printed first.`,
+    );
+  return ready
+    ? ok
+    : fail("invalid_state", "Start printing before marking it ready.");
 }
 
 /** Longest pickup window text. */
@@ -1844,13 +2776,14 @@ export async function changePickupWindow(
   id: string,
   window: string,
 ): Promise<ActionResult> {
-  const row = myJobRow(id);
+  const s = await loadSnapshot(id);
+  const row = myJobRow(s, id);
   if (!row) return fail("not_found", "Job not found.");
-  if (row.status !== "ready" || row.handedOverAt)
-    return fail(
-      "invalid_state",
-      "You can change the pickup time only while the order is waiting to be collected.",
-    );
+  const notWaiting = fail(
+    "invalid_state",
+    "You can change the pickup time only while the order is waiting to be collected.",
+  );
+  if (row.status !== "ready" || row.handedOverAt) return notWaiting;
   const next = window.trim();
   if (!next) return fail("invalid_input", "Choose a pickup window.");
   if (next.length > WINDOW_MAX)
@@ -1860,10 +2793,23 @@ export async function changePickupWindow(
     );
   if (next === row.pickupWindow)
     return fail("invalid_input", "That's already the pickup time.");
-  row.pickupWindow = next;
-  row.updatedAt = nowIso();
-  postSystem(id, CURRENT_OWNER_ID, `Pickup time changed · ${next}`);
-  return ok;
+  return postgres.transaction(async (tx) => {
+    const changed = await tx
+      .update(orderTable)
+      .set({ pickupWindow: next })
+      .where(
+        and(
+          eq(orderTable.id, id),
+          eq(orderTable.status, "ready"),
+          isNull(orderTable.handedOverAt),
+          stillMine(s),
+        ),
+      )
+      .returning({ id: orderTable.id });
+    if (changed.length === 0) return notWaiting;
+    await postSystem(tx, s, id, s.me, `Pickup time changed · ${next}`);
+    return ok;
+  });
 }
 
 /** The owner types the customer's 4-digit code; the server compares it. */
@@ -1871,7 +2817,8 @@ export async function confirmHandover(
   id: string,
   code: string,
 ): Promise<ActionResult> {
-  const row = myJobRow(id);
+  const s = await loadSnapshot(id);
+  const row = myJobRow(s, id);
   if (!row) return fail("not_found", "Job not found.");
   if (row.status !== "ready" || row.handedOverAt)
     return fail("invalid_state", "This job isn't waiting for handover.");
@@ -1880,12 +2827,34 @@ export async function confirmHandover(
   if (code.trim() !== row.collectionCode)
     return fail(
       "wrong_code",
-      `That code doesn't match. Ask ${userRow(row.customerId).firstName} to check their order page.`,
+      `That code doesn't match. Ask ${userRow(s, row.customerId).firstName} to check their order page.`,
     );
-  row.handedOverAt = nowIso();
-  row.updatedAt = row.handedOverAt;
-  postSystem(id, CURRENT_OWNER_ID, `Order ${id} handed over · ${timeLabel()}`);
-  return ok;
+  const at = new Date();
+  return postgres.transaction(async (tx) => {
+    const handed = await tx
+      .update(orderTable)
+      .set({ handedOverAt: at, updatedAt: at })
+      .where(
+        and(
+          eq(orderTable.id, id),
+          eq(orderTable.status, "ready"),
+          isNull(orderTable.handedOverAt),
+          stillMine(s),
+        ),
+      )
+      .returning({ id: orderTable.id });
+    if (handed.length === 0)
+      return fail("invalid_state", "This job isn't waiting for handover.");
+    await postSystem(
+      tx,
+      s,
+      id,
+      s.me,
+      `Order ${id} handed over · ${timeLabel(at)}`,
+      at,
+    );
+    return ok;
+  });
 }
 
 /** Give the whole order back to the customer, with a reason. */
@@ -1893,46 +2862,68 @@ export async function releaseJob(
   id: string,
   reason: string,
 ): Promise<ActionResult> {
-  const row = myJobRow(id);
+  const s = await loadSnapshot(id);
+  const row = myJobRow(s, id);
   if (!row) return fail("not_found", "Job not found.");
+  const notReleasable = fail(
+    "invalid_state",
+    "Only jobs you haven't finished can be released.",
+  );
   if (row.status !== "accepted" && row.status !== "printing")
-    return fail(
-      "invalid_state",
-      "Only jobs you haven't finished can be released.",
-    );
+    return notReleasable;
   if (!reason.trim())
     return fail("invalid_input", "Tell the customer why you're releasing it.");
-  const at = nowIso();
-  row.releases.push({
-    ownerId: CURRENT_OWNER_ID,
-    reason: reason.trim(),
-    at,
-    acceptedAt: row.acceptedAt,
-    printingAt: row.printingAt,
+  const at = new Date();
+  const result = await postgres.transaction(async (tx) => {
+    const current = await lockOrder(tx, id);
+    const moved = await setStatus(
+      tx,
+      id,
+      ["accepted", "printing"],
+      "released",
+      at,
+      {
+        makerUserId: null,
+        readyOn: null,
+        quoteTotalCents: null,
+        quoteNote: null,
+        collectionCode: null,
+        // The next owner starts their own steps
+        acceptedAt: null,
+        printingAt: null,
+        readyAt: null,
+        pickupWindow: null,
+      },
+      stillMine(s),
+    );
+    if (!moved) return notReleasable;
+    await tx.insert(orderReleases).values({
+      orderId: id,
+      makerUserId: s.me,
+      reason: reason.trim(),
+      at,
+      acceptedAt: current.acceptedAt,
+      printingAt: current.printingAt,
+    });
+    await tx
+      .update(orderLines)
+      .set({ printedAt: null })
+      .where(eq(orderLines.orderId, id));
+    // Refunded in full
+    await refundDue(tx, id);
+    await closeChat(tx, id, s.me, at);
+    await postSystem(
+      tx,
+      s,
+      id,
+      s.me,
+      `You released the order · ${dayLabel(at)} ${timeLabel(at)}`,
+      at,
+    );
+    return ok;
   });
-  if (!row.askedBefore.includes(CURRENT_OWNER_ID))
-    row.askedBefore.push(CURRENT_OWNER_ID);
-  row.ownerId = undefined;
-  row.readyOn = undefined;
-  row.quote = undefined;
-  // Refunded in full.
-  row.payment = undefined;
-  row.collectionCode = undefined;
-  row.printedLineIds = [];
-  // The next owner starts their own steps
-  row.acceptedAt = undefined;
-  row.printingAt = undefined;
-  row.readyAt = undefined;
-  row.pickupWindow = undefined;
-  setStatus(row, "released", at);
-  const chat = chatRow(id);
-  if (chat) chat.closedAt = at;
-  postSystem(
-    id,
-    CURRENT_OWNER_ID,
-    `You released the order · ${dayLabel()} ${timeLabel()}`,
-  );
-  return ok;
+  if (result.ok) await settlePayments(id);
+  return result;
 }
 
 export async function sendChatMessage(
@@ -1940,23 +2931,33 @@ export async function sendChatMessage(
   text: string,
   photo?: string,
 ): Promise<ActionResult> {
-  const row = jobRows().find((o) => o.id === id);
+  const s = await loadSnapshot(id);
+  const row = jobRows(s).find((o) => o.id === id);
   if (!row) return fail("not_found", "Job not found.");
-  const chat = chatRow(id);
-  const { state } = chatInfo(row, chat);
+  const chat = chatRow(s, id);
+  const { state } = chatInfo(s, row, chat);
   if (!chat || state === "read_only" || state === "deleted")
     return fail("read_only", "Messages are closed for this order.");
   if (!text.trim() && !photo)
     return fail("invalid_input", "Write a message or add a photo.");
-  const at = nowIso();
-  chat.messages.push({
-    id: `m${chat.messages.length + 1}`,
-    authorId: CURRENT_OWNER_ID,
-    text: text.trim() || undefined,
-    photo,
-    at,
+  const badPhoto = photo && photoError(photo);
+  if (badPhoto) return fail("invalid_input", badPhoto);
+  const photoKey = photo ? await storeChatPhoto(id, s.me, photo) : null;
+  const at = new Date();
+  await postgres.transaction(async (tx) => {
+    await tx.insert(orderChatMessages).values({
+      orderId: id,
+      makerUserId: s.me,
+      authorUserId: s.me,
+      text: text.trim() || null,
+      photoKey,
+      createdAt: at,
+    });
+    await tx
+      .update(orderChats)
+      .set({ makerLastReadAt: at })
+      .where(and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, s.me)));
   });
-  chat.ownerLastReadAt = at;
   return ok;
 }
 
@@ -1964,17 +2965,99 @@ export async function sendChatMessage(
 
 export async function setAcceptingJobs(on: boolean): Promise<ActionResult> {
   const user = await signedInUser();
-  const owner = makerRow(user.id, await loadMaker(user.id));
-  if (on && !onboarding(owner).canGoLive)
+  const maker = await loadMaker(user.id);
+  if (
+    on &&
+    !onboarding(makerRow(user.id, maker), payoutsFromRow(maker)).canGoLive
+  )
     return fail(
       "invalid_state",
-      "Finish your profile, printers, filament, pickup area and prices first.",
+      "Finish your profile, printers, filament, pickup area, prices and payouts first.",
     );
   await ensureMaker(user.id);
   await postgres
     .update(makerProfiles)
     .set({ acceptingJobs: on })
     .where(eq(makerProfiles.userId, user.id));
+  return ok;
+}
+
+/** App schemes Stripe may send a Maker back to (one per build), as in auth.ts. */
+const APP_SCHEMES = ["tinkroo:", "tinkroo-preview:", "tinkroo-dev:", "exp:"];
+
+/** This site's address, from the request, for links Stripe sends people back to. */
+async function siteOrigin() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return `${proto}://${host}`;
+}
+
+/** An app address Stripe may return to, or null if it isn't one of ours. */
+export function appReturnUrl(url: string | null | undefined) {
+  if (!url) return null;
+  try {
+    return APP_SCHEMES.includes(new URL(url).protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A link to Stripe's hosted pages: `setup` to set up payouts or give Stripe
+ * details it needs, `dashboard` to see payouts and bank details. From the
+ * app, pass the app address to come back to; on the web, the Maker comes
+ * back to setup (or Profile).
+ */
+export async function payoutsLink(
+  kind: "setup" | "dashboard",
+  options: { app?: string; from?: "profile" } = {},
+): Promise<ActionResult<{ url: string }>> {
+  const user = await signedInUser();
+  const origin = await siteOrigin();
+  const app = appReturnUrl(options.app);
+  if (options.app && !app)
+    return fail("invalid_input", "That return address isn't allowed.");
+  const back = new URL("/api/payouts/back", origin);
+  if (app) back.searchParams.set("to", app);
+  else if (options.from) back.searchParams.set("from", options.from);
+  // An expired web link makes a fresh one; the app asks again itself
+  const refresh = app
+    ? back
+    : new URL(
+        `/api/payouts/start?kind=${kind}${options.from ? `&from=${options.from}` : ""}`,
+        origin,
+      );
+  try {
+    const url = await createPayoutsLink(user, kind, {
+      refreshUrl: refresh.toString(),
+      returnUrl: back.toString(),
+    });
+    return { ok: true, data: { url } };
+  } catch (error) {
+    if (error instanceof PayoutsError)
+      return fail("invalid_state", error.message);
+    console.error("[payouts] couldn't make a Stripe link", error);
+    return fail(
+      "unavailable",
+      "We couldn't reach our payments partner. Try again in a minute.",
+    );
+  }
+}
+
+/**
+ * Reads the Maker's payout status from Stripe now, after they leave the
+ * onboarding form. Webhooks keep it current otherwise.
+ */
+export async function refreshPayouts(): Promise<ActionResult> {
+  const user = await signedInUser();
+  const maker = await loadMaker(user.id);
+  if (!maker?.stripeAccountId) return ok;
+  try {
+    await syncPayouts(maker.stripeAccountId);
+  } catch (error) {
+    console.error("[payouts] couldn't refresh status", error);
+  }
   return ok;
 }
 
@@ -1999,7 +3082,7 @@ function buildVolumeError(mm: readonly number[]) {
 
 const DISPLAY_NAME_MAX = 60;
 const HOURS_MAX = 120;
-/** Largest printer photo, after the app or browser shrinks it. */
+/** Largest printer or chat photo, after the app or browser shrinks it. */
 const PHOTO_MAX_BYTES = 400 * 1024;
 const MAX_PRINTERS = 20;
 
@@ -2015,16 +3098,21 @@ function printerPhotosError(
   const keep = [saved?.printer, saved?.serial, saved?.print];
   for (const photo of [photos.printer, photos.serial, photos.print]) {
     if (!photo || keep.includes(photo)) continue;
-    const match =
-      /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(
-        photo,
-      );
-    if (!match) return "Add photos as JPEG, PNG or WebP files.";
-    const base64 = match[1];
-    const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
-    if ((base64.length * 3) / 4 - padding > PHOTO_MAX_BYTES)
-      return "Each photo must be 400 KB or smaller. Try a smaller photo.";
+    const error = photoError(photo);
+    if (error) return error;
   }
+  return undefined;
+}
+
+/** Why a photo (an image data URL) can't be saved, if it can't. */
+function photoError(photo: string) {
+  const match =
+    /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo);
+  if (!match) return "Add photos as JPEG, PNG or WebP files.";
+  const base64 = match[1];
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  if ((base64.length * 3) / 4 - padding > PHOTO_MAX_BYTES)
+    return "Each photo must be 400 KB or smaller. Try a smaller photo.";
   return undefined;
 }
 
@@ -2329,6 +3417,11 @@ export async function updatePickupLocation(input: {
   if (!/^\d{6}$/.test(postalCode))
     return fail("invalid_input", "Enter a 6-digit postal code.");
   const user = await signedInUser();
+  if (!(await locatePostalCode(postalCode)))
+    return fail(
+      "invalid_input",
+      "We couldn't find that postal code. Check it and try again.",
+    );
   const owner = makerRow(user.id, await loadMaker(user.id));
   // Unknown sector: keep the area the owner already has
   const area = input.area ?? fromCode ?? owner.area;

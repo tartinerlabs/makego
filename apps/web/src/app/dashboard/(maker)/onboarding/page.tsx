@@ -19,6 +19,7 @@ import NextLink from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { FilamentForm } from "./components/filament-form";
 import { GoLiveCard } from "./components/go-live-card";
+import { PayoutsStep } from "./components/payouts";
 import { PickupForm } from "./components/pickup-form";
 import { PricesForm } from "./components/prices-form";
 import { PrinterForm } from "./components/printer-form";
@@ -33,6 +34,7 @@ const SETUP_STEPS = [
   "filament",
   "pickup",
   "prices",
+  "payouts",
 ] as const;
 type SetupStep = (typeof SETUP_STEPS)[number];
 
@@ -75,6 +77,13 @@ const STEP_COPY: Record<
       "Your guide when you price an order. Customers don't see these rates, only the one total you give when you accept. Change them any time in Profile.",
     cta: "Add prices",
   },
+  payouts: {
+    title: "Get paid",
+    help: "Your bank account and ID, so we can pay you for each order.",
+    active:
+      "Stripe, our payments partner, checks who you are and pays your earnings into your bank account. Tinkroo never sees your bank details.",
+    cta: "Set up payouts",
+  },
 };
 
 type Props = {
@@ -84,6 +93,8 @@ type Props = {
     printer?: string | string[];
     /** "profile" when opened from the Profile page, to go back there. */
     from?: string | string[];
+    /** Set when going to Stripe failed. */
+    payouts_error?: string | string[];
   }>;
 };
 
@@ -205,6 +216,7 @@ async function Onboarding({ searchParams }: Props) {
         next={nextHref("prices")}
       />
     ),
+    payouts: <PayoutsStep state={state} error={one(params.payouts_error)} />,
   };
 
   /** The first step still to do: its card gets the primary button. */
@@ -213,8 +225,8 @@ async function Onboarding({ searchParams }: Props) {
     <ProgressBar
       aria-label="Setup progress"
       value={state.doneCount}
-      maxValue={5}
-      valueLabel={`${state.doneCount} of 5 done`}
+      maxValue={SETUP_STEPS.length}
+      valueLabel={`${state.doneCount} of ${SETUP_STEPS.length} done`}
     >
       <ProgressBar.Track>
         <ProgressBar.Fill />
@@ -241,10 +253,10 @@ async function Onboarding({ searchParams }: Props) {
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 id="setup-h" className="font-semibold text-lg">
-                Set up five things
+                Set up six things
               </h2>
               <span className="text-muted text-sm">
-                About <span className="font-mono tabular-nums">5</span> minutes
+                About <span className="font-mono tabular-nums">10</span> minutes
                 · <DoneCount state={state} />
               </span>
             </div>
@@ -261,9 +273,7 @@ async function Onboarding({ searchParams }: Props) {
                       done={state[s]}
                       isNext={s === nextStep}
                       summary={summary(s, profile, options.materials)}
-                      todo={
-                        s === "printers" ? photosNeeded(profile) : undefined
-                      }
+                      todo={todo(s, profile, state)}
                     />
                   </li>
                 ))}
@@ -280,7 +290,7 @@ async function Onboarding({ searchParams }: Props) {
       <header className="mb-2 flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h1 id="setup-h" className="font-semibold text-2xl">
-            Set up five things
+            Set up six things
           </h1>
           <span className="text-muted text-sm">
             <DoneCount state={state} />
@@ -308,7 +318,7 @@ async function Onboarding({ searchParams }: Props) {
                 n={i + 1}
                 done={state[s]}
                 summary={summary(s, profile, options.materials)}
-                todo={s === "printers" ? photosNeeded(profile) : undefined}
+                todo={todo(s, profile, state)}
               />
             </Card.Content>
           </Card>
@@ -388,7 +398,7 @@ function DoneCount({ state }: { state: OwnerOnboarding }) {
   return (
     <>
       <span className="font-mono tabular-nums">{state.doneCount}</span> of{" "}
-      <span className="font-mono tabular-nums">5</span> done
+      <span className="font-mono tabular-nums">{SETUP_STEPS.length}</span> done
     </>
   );
 }
@@ -510,6 +520,8 @@ function summary(
       })
       .join(" · ");
   if (step === "pickup") return `${profile.area} · ${profile.postalCode}`;
+  if (step === "payouts")
+    return "Payouts on. Earnings go to your bank account.";
   const prices = profile.prices;
   if (!prices) return "";
   return [
@@ -520,6 +532,16 @@ function summary(
         `${materials.find((m) => m.id === id)?.name ?? id} ${formatSgd(cents)}/g`,
     ),
   ].join(" · ");
+}
+
+/** What's left on a step that's started but not done, if anything. */
+function todo(step: SetupStep, profile: OwnerProfile, state: OwnerOnboarding) {
+  if (step === "printers") return photosNeeded(profile);
+  if (step === "payouts" && state.payoutsStarted)
+    return state.payoutsActionNeeded
+      ? "Stripe needs a few more details from you."
+      : "Stripe is checking your details. This usually takes a few minutes.";
+  return undefined;
 }
 
 /** Printers added without a photo, if any. */
@@ -540,7 +562,7 @@ function OnboardingSkeleton() {
     <div aria-hidden="true" className="flex flex-col gap-4">
       <Skeleton className="h-9 w-72 rounded-lg" />
       <Skeleton className="h-1.5 w-full rounded-full" />
-      {[0, 1, 2, 3, 4].map((i) => (
+      {[0, 1, 2, 3, 4, 5].map((i) => (
         <Card key={i} className="flex-row items-center gap-4">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="flex flex-1 flex-col gap-2">

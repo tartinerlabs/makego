@@ -3,7 +3,9 @@ import { expo } from "@better-auth/expo";
 import brand from "@tinkroo/brand";
 import { db } from "@web/db";
 import * as schema from "@web/db/schema/auth";
+import { hasUnsettledPayments } from "@web/lib/payments";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { oAuthProxy } from "better-auth/plugins";
 
@@ -31,7 +33,18 @@ export const auth = betterAuth({
   // The app's "Delete account". Google-only logins have no password, so the
   // session must be fresh (logged in within the last day, freshAge).
   user: {
-    deleteUser: { enabled: true },
+    deleteUser: {
+      enabled: true,
+      // Paid orders must finish first, so their payment records stay
+      beforeDelete: async (user) => {
+        if (await hasUnsettledPayments(user.id))
+          throw new APIError("BAD_REQUEST", {
+            code: "UNSETTLED_PAYMENTS",
+            message:
+              "You have paid orders that aren't finished yet. Collect or cancel them, then delete your account.",
+          });
+      },
+    },
   },
   socialProviders: {
     google: {

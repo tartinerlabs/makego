@@ -5,6 +5,7 @@ import { getOnboarding, getOrderOptions, getOwnerProfile } from "@web/lib/data";
 import { formatDimensions } from "@web/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PayoutsCard } from "../onboarding/components/payouts";
 import { MakerProfileCard } from "./components/maker-profile-card";
 import { PickupCard } from "./components/pickup-card";
 import { PricesCard } from "./components/prices-card";
@@ -40,10 +41,13 @@ async function Header() {
     getOnboarding(),
   ]);
   return (
-    <ProfileHeader
-      initialOn={profile.acceptingJobs}
-      canGoLive={onboarding.canGoLive}
-    />
+    <>
+      <ProfileHeader
+        initialOn={profile.acceptingJobs}
+        canGoLive={onboarding.canGoLive}
+      />
+      <PayoutsCard state={onboarding} />
+    </>
   );
 }
 

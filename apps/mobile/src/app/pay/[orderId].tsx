@@ -1,21 +1,25 @@
 import { Button, Host, Text } from "@expo/ui";
 import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { useOrders } from "@mobile/data/store";
+import {
+  initPaymentSheet,
+  initStripe,
+  PaymentSheetError,
+  presentPaymentSheet,
+} from "@stripe/stripe-react-native";
+import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   CloseButton,
   ListGroup,
-  PressableFeedback,
   Typography,
   useThemeColor,
   useToast,
 } from "heroui-native";
 import { useState } from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-type Method = "apple_pay" | "google_pay" | "card";
 
 const large = Platform.OS === "ios" ? [controlSize("large")] : [];
 const fullWidth = Platform.OS === "ios" ? [frame({ maxWidth: Infinity })] : [];
@@ -24,23 +28,17 @@ const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /**
- * Pays an accepted order with the phone's wallet (Apple Pay on iOS, Google Pay
- * on Android) or a card. Mock: nothing is charged, the order is marked paid.
+ * Pays an accepted order with Stripe's PaymentSheet: the phone's wallet (Apple
+ * Pay on iOS, Google Pay on Android) or a card. The server sets the amount.
  */
 export default function PayScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
-  const { orders, pay } = useOrders();
+  const { orders, startPayment, confirmPayment } = useOrders();
   const insets = useSafeAreaInsets();
   const { toast } = useToast();
-  // The wallet button is black on light and white on dark, as Apple and Google ask.
-  const [accent, walletText, muted] = useThemeColor([
-    "accent",
-    "background",
-    "muted",
-  ]);
-  const [paying, setPaying] = useState<Method>();
+  const [accent, muted] = useThemeColor(["accent", "muted"]);
+  const [paying, setPaying] = useState(false);
   const order = orders.find((o) => o.id === orderId);
-  const wallet: Method = Platform.OS === "ios" ? "apple_pay" : "google_pay";
 
   if (!order?.awaitingPayment || !order.total) {
     return (
@@ -70,14 +68,43 @@ export default function PayScreen() {
     .filter(Boolean)
     .join(", ");
 
-  const payWith = async (method: Method) => {
-    setPaying(method);
+  const pay = async () => {
+    setPaying(true);
     try {
-      await pay(order.id, method);
+      const { clientSecret, publishableKey } = await startPayment(order.id);
+      await initStripe({
+        publishableKey,
+        merchantIdentifier: "merchant.com.tinkroo.mobile",
+        urlScheme: Linking.createURL("").replace(/:\/\/.*$/, ""),
+      });
+      const init = await initPaymentSheet({
+        paymentIntentClientSecret: clientSecret,
+        merchantDisplayName: "Tinkroo",
+        applePay: { merchantCountryCode: "SG" },
+        googlePay: {
+          merchantCountryCode: "SG",
+          currencyCode: "SGD",
+          testEnv: true,
+        },
+        returnURL: Linking.createURL("stripe-redirect"),
+      });
+      if (init.error) throw new Error(init.error.message);
+      const sheet = await presentPaymentSheet();
+      if (sheet.error) {
+        setPaying(false);
+        if (sheet.error.code !== PaymentSheetError.Canceled)
+          toast.show({ label: sheet.error.message });
+        return;
+      }
+      const paid = await confirmPayment(order.id);
       router.back();
-      toast.show({ label: `Paid ${order.total}` });
+      toast.show({
+        label: paid
+          ? `Paid ${order.total}`
+          : `Your payment of ${order.total} is going through`,
+      });
     } catch (error) {
-      setPaying(undefined);
+      setPaying(false);
       toast.show({
         label:
           error instanceof Error && error.message
@@ -115,51 +142,17 @@ export default function PayScreen() {
         </ListGroup.Item>
       </ListGroup>
 
-      <View className="gap-3">
-        <PressableFeedback
-          accessibilityRole="button"
-          accessibilityLabel={
-            wallet === "apple_pay"
-              ? "Pay with Apple Pay"
-              : "Pay with Google Pay"
-          }
-          isDisabled={!!paying}
-          onPress={() => payWith(wallet)}
-          className="h-[52px] flex-row items-center justify-center gap-1.5 rounded-full bg-foreground"
-        >
-          {paying === wallet ? (
-            <ActivityIndicator color={walletText} />
-          ) : wallet === "apple_pay" ? (
-            <>
-              <SymbolView name="apple.logo" size={20} tintColor={walletText} />
-              <Typography weight="semibold" className="text-lg text-background">
-                Pay
-              </Typography>
-            </>
-          ) : (
-            <Typography weight="medium" className="text-background">
-              Pay with Google Pay
-            </Typography>
-          )}
-        </PressableFeedback>
-
-        <Host
-          matchContents={{ vertical: true }}
-          seedColor={accent}
-          style={{ width: "100%" }}
-        >
-          <Button
-            variant="outlined"
-            disabled={!!paying}
-            onPress={() => payWith("card")}
-            modifiers={large}
-          >
-            <Text style={{ width: "100%" }} modifiers={fullWidth}>
-              {paying === "card" ? "Paying…" : "Pay by card"}
-            </Text>
-          </Button>
-        </Host>
-      </View>
+      <Host
+        matchContents={{ vertical: true }}
+        seedColor={accent}
+        style={{ width: "100%" }}
+      >
+        <Button disabled={paying} onPress={pay} modifiers={large}>
+          <Text style={{ width: "100%" }} modifiers={fullWidth}>
+            {paying ? "Paying…" : `Pay ${order.total}`}
+          </Text>
+        </Button>
+      </Host>
 
       <View className="flex-row gap-2">
         <SymbolView
@@ -168,8 +161,10 @@ export default function PayScreen() {
           tintColor={muted}
         />
         <Typography type="body-sm" color="muted" className="flex-1">
-          Paid through our payment partner. {ownerFirstName} is paid after you
-          collect. Full refund if they can’t finish.
+          Paid securely through Stripe with{" "}
+          {Platform.OS === "ios" ? "Apple Pay" : "Google Pay"} or a card.
+          Tinkroo never sees your card details. Full refund if {ownerFirstName}{" "}
+          can’t finish.
         </Typography>
       </View>
     </View>

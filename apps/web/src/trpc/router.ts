@@ -102,10 +102,16 @@ const prices = z.object({
   bulk: z.object({ pieces: z.number(), totalCents: z.number() }).optional(),
 }) satisfies z.ZodType<MakerPrices>;
 
+/** A pickup postal code, used only for distance. */
+const postalCode = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/);
+
 export const appRouter = router({
   options: publicProcedure.query(() => data.getOrderOptions()),
 
-  areaForPostalCode: publicProcedure
+  areaForPostalCode: protectedProcedure
     .input(z.object({ postalCode: z.string() }))
     .query(({ input }) => data.getAreaForPostalCode(input.postalCode)),
 
@@ -114,16 +120,18 @@ export const appRouter = router({
     nearby: protectedProcedure
       .input(
         z.union([
-          z.object({ orderId: z.string().min(1) }),
-          z.object({ lines: z.array(requestLine).min(1) }),
+          z.object({ orderId: z.string().min(1), postalCode }),
+          z.object({ lines: z.array(requestLine).min(1), postalCode }),
         ]),
       )
       .query(({ input }) => data.listNearbyMakers(input)),
 
     /** One Maker's profile as customers see it. */
     byId: protectedProcedure
-      .input(z.object({ id: z.string().min(1) }))
-      .query(({ input }) => data.getMaker(input.id)),
+      .input(
+        z.object({ id: z.string().min(1), postalCode: postalCode.optional() }),
+      )
+      .query(({ input }) => data.getMaker(input.id, input.postalCode)),
   }),
 
   /**
@@ -189,6 +197,24 @@ export const appRouter = router({
     setAcceptingJobs: protectedProcedure
       .input(z.object({ on: z.boolean() }))
       .mutation(({ input }) => data.setAcceptingJobs(input.on)),
+
+    /**
+     * A one-time link to Stripe's hosted payouts pages, opened in the app's
+     * browser. `returnUrl` is the app address to come back to (our schemes only).
+     */
+    payoutsLink: protectedProcedure
+      .input(
+        z.object({
+          kind: z.enum(["setup", "dashboard"]),
+          returnUrl: z.string().min(1),
+        }),
+      )
+      .mutation(({ input }) =>
+        data.payoutsLink(input.kind, { app: input.returnUrl }),
+      ),
+
+    /** Re-reads payout status from Stripe, after the app's browser closes. */
+    refreshPayouts: protectedProcedure.mutation(() => data.refreshPayouts()),
   }),
 
   notifications: router({
@@ -210,13 +236,13 @@ export const appRouter = router({
       .input(orderId)
       .query(({ input }) => data.getMyOrderChat(input.id)),
 
-    /** Text, a photo (a mock photo key for now), or both. */
+    /** Text, a photo (an image data URL), or both. */
     sendMessage: protectedProcedure
       .input(
         orderId
           .extend({
             text: z.string().trim().max(2000).optional(),
-            photo: z.string().min(1).max(100).optional(),
+            photo: photo.optional(),
           })
           .refine((m) => !!m.text || !!m.photo, {
             message: "Write a message or add a photo.",
@@ -239,14 +265,16 @@ export const appRouter = router({
 
     /** Sends the cart as one request to the chosen owners. */
     send: protectedProcedure
-      .input(z.object({ lines: z.array(requestLine).min(1), ownerIds }))
+      .input(
+        z.object({ lines: z.array(requestLine).min(1), ownerIds, postalCode }),
+      )
       .mutation(({ input }) => data.sendRequest(input)),
 
     /** Sends an expired or released order to new owners. */
     chooseAgain: protectedProcedure
-      .input(orderId.extend({ ownerIds }))
+      .input(orderId.extend({ ownerIds, postalCode }))
       .mutation(({ input }) =>
-        data.chooseMakersAgain(input.id, input.ownerIds),
+        data.chooseMakersAgain(input.id, input.ownerIds, input.postalCode),
       ),
 
     cancel: protectedProcedure
@@ -257,12 +285,18 @@ export const appRouter = router({
       .input(orderId)
       .mutation(({ input }) => data.confirmCollected(input.id)),
 
-    /** Pays the maker's total plus the service fee. Mock: nothing is charged. */
-    pay: protectedProcedure
-      .input(
-        orderId.extend({ method: z.enum(["apple_pay", "google_pay", "card"]) }),
-      )
-      .mutation(({ input }) => data.payOrder(input.id, input.method)),
+    /**
+     * Opens Stripe payment for the maker's total plus the service fee; the app
+     * shows PaymentSheet with the client secret it returns.
+     */
+    startPayment: protectedProcedure
+      .input(orderId)
+      .mutation(({ input }) => data.startPayment(input.id)),
+
+    /** Re-reads the payment from Stripe straight after PaymentSheet closes. */
+    confirmPayment: protectedProcedure
+      .input(orderId)
+      .mutation(({ input }) => data.confirmPayment(input.id)),
 
     /** Turns down the maker's price; the order goes back to choosing makers. */
     declinePrice: protectedProcedure

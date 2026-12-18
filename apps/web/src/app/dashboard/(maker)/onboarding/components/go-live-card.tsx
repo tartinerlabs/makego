@@ -57,7 +57,7 @@ export function GoLiveCard({
             <p className="mt-1 text-muted text-sm">
               {canGoLive
                 ? `Turn on to let customers near ${area} pick you. Turn it off any time, like when you're away or your printers are busy.`
-                : "Turns on after your details, printers (each with a photo), filament, pickup area and prices are set up."}
+                : "Turns on after your details, printers (each with a photo), filament, pickup area, prices and payouts are set up."}
             </p>
           </div>
           <Switch

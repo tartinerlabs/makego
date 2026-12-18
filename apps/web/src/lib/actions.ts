@@ -13,7 +13,6 @@ import type {
   MakerProfileInput,
   MaterialId,
   NewRequestLine,
-  PaymentMethod,
   PrinterInput,
   Quote,
   RatingInput,
@@ -43,7 +42,9 @@ export async function areaForPostalCodeAction(postalCode: string) {
 
 /** Makers who can print a cart, or an expired or released order. Read only. */
 export async function nearbyMakersAction(
-  input: { orderId: string } | { lines: NewRequestLine[] },
+  input: ({ orderId: string } | { lines: NewRequestLine[] }) & {
+    postalCode: string;
+  },
 ) {
   return data.listNearbyMakers(input);
 }
@@ -51,20 +52,29 @@ export async function nearbyMakersAction(
 export async function sendRequestAction(
   lines: NewRequestLine[],
   ownerIds: string[],
+  postalCode: string,
 ) {
-  return done(data.sendRequest({ lines, ownerIds }));
+  return done(data.sendRequest({ lines, ownerIds, postalCode }));
 }
 
-export async function chooseMakersAgainAction(id: string, ownerIds: string[]) {
-  return done(data.chooseMakersAgain(id, ownerIds));
+export async function chooseMakersAgainAction(
+  id: string,
+  ownerIds: string[],
+  postalCode: string,
+) {
+  return done(data.chooseMakersAgain(id, ownerIds, postalCode));
 }
 
 export async function cancelOrderAction(id: string) {
   return done(data.cancelOrder(id));
 }
 
-export async function payOrderAction(id: string, method: PaymentMethod) {
-  return done(data.payOrder(id, method));
+export async function startPaymentAction(id: string) {
+  return done(data.startPayment(id));
+}
+
+export async function confirmPaymentAction(id: string) {
+  return done(data.confirmPayment(id));
 }
 
 export async function declinePriceAction(id: string) {
