@@ -460,7 +460,11 @@ export async function applyRefund(refund: Stripe.Refund) {
 /**
  * A customer disputed a payment with their bank. Stripe takes the disputed
  * amount from Tinkroo's balance straight away; we record it, and if the
- * dispute is lost we take the Maker's share back by reversing the transfer.
+ * dispute is lost we take the Maker's share back by reversing the transfer
+ * (Stripe doesn't do this for destination charges).
+ *
+ * The Maker's share comes from Stripe's charge, not our database, so this
+ * still works after the customer's account and orders are deleted.
  */
 export async function applyDispute(dispute: Stripe.Dispute) {
   const intentId =
@@ -468,31 +472,36 @@ export async function applyDispute(dispute: Stripe.Dispute) {
       ? dispute.payment_intent
       : dispute.payment_intent?.id;
   if (!intentId) return false;
-  const [row] = await db
+  const updated = await db
     .update(orderPayments)
     .set({
       disputeStatus: dispute.status,
       disputedAt: new Date(dispute.created * 1000),
     })
     .where(eq(orderPayments.stripePaymentIntentId, intentId))
-    .returning();
-  if (!row) return false;
-  if (dispute.status !== "lost") return true;
+    .returning({ id: orderPayments.id });
+  if (dispute.status !== "lost") return updated.length > 0;
 
   const stripe = getStripe();
   const chargeId =
     typeof dispute.charge === "string" ? dispute.charge : dispute.charge.id;
-  const charge = await stripe.charges.retrieve(chargeId);
-  const transferId =
-    typeof charge.transfer === "string" ? charge.transfer : charge.transfer?.id;
-  if (!transferId) return true;
+  const charge = await stripe.charges.retrieve(chargeId, {
+    expand: ["transfer"],
+  });
+  const transfer = typeof charge.transfer === "object" ? charge.transfer : null;
+  // Not a Tinkroo destination charge, or the transfer is already reversed
+  // (for example by an earlier refund)
+  if (!transfer || transfer.amount_reversed >= transfer.amount) return true;
   // The Maker's share of the disputed amount; Tinkroo covers its own fee
-  const amount = Math.round(
-    (dispute.amount * row.quoteCents) / row.amountCents,
+  const makerShare = charge.amount - (charge.application_fee_amount ?? 0);
+  const amount = Math.min(
+    Math.round((dispute.amount * makerShare) / charge.amount),
+    transfer.amount - transfer.amount_reversed,
   );
+  if (amount <= 0) return true;
   await stripe.transfers.createReversal(
-    transferId,
-    { amount, metadata: { orderId: row.orderId, disputeId: dispute.id } },
+    transfer.id,
+    { amount, metadata: { disputeId: dispute.id, paymentIntentId: intentId } },
     { idempotencyKey: `dispute-reversal:${dispute.id}` },
   );
   return true;

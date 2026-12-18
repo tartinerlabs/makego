@@ -16,7 +16,9 @@ import type Stripe from "stripe";
  * - Work is small (one Stripe read, one row update) and done before replying,
  *   so a failure returns 500 and Stripe retries it.
  * - Production and local share one Stripe sandbox, so events for accounts or
- *   orders this database doesn't know are acknowledged and ignored.
+ *   orders this database doesn't know are acknowledged and ignored. The one
+ *   exception is a lost dispute: the Maker's share is reversed from Stripe's
+ *   own data, once per dispute, even if the order is gone.
  * - Payments, refunds and disputes are re-read from Stripe rather than taken
  *   from the event, so a late or out-of-order event can't undo a newer state.
  *
