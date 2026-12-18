@@ -38,6 +38,7 @@ import {
 } from "@web/db/schema/orders";
 import { auth } from "@web/lib/auth";
 import { formatSgd } from "@web/lib/format";
+import { distanceKm, locatePostalCode, type Point } from "@web/lib/geocode";
 import {
   cancelOpenPayments,
   issueRefunds,
@@ -155,9 +156,6 @@ type Snapshot = {
   orderCounts: Record<string, number>;
 };
 
-/** Real distance comes last; until then every Maker shows as this far. */
-const DISTANCE_KM = 5;
-
 const iso = (d: Date | null | undefined) => d?.toISOString();
 
 /** The account and nothing loaded yet. */
@@ -248,6 +246,9 @@ function orderRow(o: LoadedOrder): OrderRow {
         ...releasedBy,
       ]),
     ],
+    distances: Object.fromEntries(
+      o.candidates.map((c) => [c.makerUserId, c.distanceKm]),
+    ),
     sentAt: iso(o.sentAt),
     expiresAt: iso(o.expiresAt),
     acceptedAt: iso(o.acceptedAt),
@@ -737,7 +738,7 @@ function toOrder(s: Snapshot, row: OrderRow): Order {
     askedBefore: (row.status === "expired" || row.status === "released"
       ? alreadyAsked(row)
       : row.askedBefore
-    ).map((id) => maker(s, id, DISTANCE_KM)),
+    ).map((id) => maker(s, id, row.distances?.[id] ?? 0)),
     sentAt: row.sentAt,
     expiresAt: row.expiresAt,
     acceptedAt: row.acceptedAt,
@@ -981,7 +982,10 @@ export async function listMyNotifications(): Promise<OrderNotification[]> {
 }
 
 /** A Maker's profile as customers see it. Null for an unknown id or the customer themself. */
-export async function getMaker(id: string): Promise<Maker | null> {
+export async function getMaker(
+  id: string,
+  postalCode?: string,
+): Promise<Maker | null> {
   await connection();
   const s = await baseSnapshot();
   if (id === s.me) return null;
@@ -991,7 +995,18 @@ export async function getMaker(id: string): Promise<Maker | null> {
   });
   if (!record) return null;
   await withMakers(s, [record]);
-  return maker(s, id, DISTANCE_KM);
+  const from = postalCode ? await locatePostalCode(postalCode) : null;
+  return maker(
+    s,
+    id,
+    (from && (await makerDistance(record.postalCode, from))) ?? 0,
+  );
+}
+
+/** How far a Maker's pickup postal code is from a point, or null if unknown. */
+async function makerDistance(postalCode: string | null, from: Point) {
+  const to = postalCode ? await locatePostalCode(postalCode) : null;
+  return to ? distanceKm(from, to) : null;
 }
 
 // ---------- owner view ----------
@@ -1634,12 +1649,17 @@ export async function getOwnerNavCounts(): Promise<OwnerNavCounts> {
   };
 }
 
-/** Area shown to customers for a postal code, or null if it isn't one we cover. */
+/**
+ * Area shown to customers for a postal code, or null if it isn't one we cover
+ * or Google can't find it.
+ */
 export async function getAreaForPostalCode(
   postalCode: string,
 ): Promise<string | null> {
   await connection();
-  return areaFor(postalCode);
+  await signedInUser();
+  const area = areaFor(postalCode);
+  return area && (await locatePostalCode(postalCode)) ? area : null;
 }
 
 function areaFor(postalCode: string) {
@@ -1813,7 +1833,10 @@ async function nearbyMakers(
   s: Snapshot,
   lines: LineRow[],
   exclude: string[],
+  postalCode: string,
 ): Promise<NearbyMakers> {
+  const from = await locatePostalCode(postalCode);
+  if (!from) throw new Error("Pickup postal code not found");
   const records = await postgres.query.makerProfiles.findMany({
     where: {
       acceptingJobs: true,
@@ -1827,11 +1850,22 @@ async function nearbyMakers(
     (m) => m.printers.length > 0 && !exclude.includes(m.userId),
   );
   await withMakers(s, live);
+  const distances = await Promise.all(
+    live.map((m) => makerDistance(m.postalCode, from)),
+  );
+  // A Maker whose pickup can't be placed isn't shown
   const nearby = live
-    .map((m) => ({
-      reason: customerReason(lines, ownerRow(s, m.userId)),
-      maker: maker(s, m.userId, DISTANCE_KM),
-    }))
+    .flatMap((m, i) => {
+      const km = distances[i];
+      return km === null
+        ? []
+        : [
+            {
+              reason: customerReason(lines, ownerRow(s, m.userId)),
+              maker: maker(s, m.userId, km),
+            },
+          ];
+    })
     .sort((a, b) => a.maker.distanceKm - b.maker.distanceKm);
   return {
     eligible: nearby.filter((n) => !n.reason).map((n) => n.maker),
@@ -1881,21 +1915,31 @@ const alreadyAsked = (row: OrderRow) => [
 
 /** Owners who can print a cart, or an expired or released order. */
 export async function listNearbyMakers(
-  input: { orderId: string } | { lines: NewRequestLine[] },
+  input: ({ orderId: string } | { lines: NewRequestLine[] }) & {
+    postalCode: string;
+  },
 ): Promise<NearbyMakers | null> {
   await connection();
   if ("orderId" in input) {
     const s = await loadSnapshot(input.orderId);
     const row = myOrderRow(s, input.orderId);
-    return row ? nearbyMakers(s, row.lines, alreadyAsked(row)) : null;
+    return row
+      ? nearbyMakers(s, row.lines, alreadyAsked(row), input.postalCode)
+      : null;
   }
-  return nearbyMakers(await baseSnapshot(), input.lines.map(toLineRow), []);
+  return nearbyMakers(
+    await baseSnapshot(),
+    input.lines.map(toLineRow),
+    [],
+    input.postalCode,
+  );
 }
 
 /** Sends the whole cart as one request to up to 3 owners. */
 export async function sendRequest(input: {
   lines: NewRequestLine[];
   ownerIds: string[];
+  postalCode: string;
 }): Promise<ActionResult<{ id: string }>> {
   if (input.lines.length === 0)
     return fail("invalid_input", "Your cart is empty.");
@@ -1904,15 +1948,19 @@ export async function sendRequest(input: {
   const ownerIds = [...new Set(input.ownerIds)];
   if (ownerIds.length === 0 || ownerIds.length > MAX_MAKERS_FIRST)
     return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_FIRST} Makers.`);
+  const postalCode = input.postalCode.trim();
+  const area = areaFor(postalCode);
+  if (!area) return fail("invalid_input", "Enter your 6-digit postal code.");
   const s = await baseSnapshot();
   const lines = input.lines.map(toLineRow);
-  const { eligible } = await nearbyMakers(s, lines, []);
+  const { eligible } = await nearbyMakers(s, lines, [], postalCode);
   if (ownerIds.some((id) => !eligible.some((m) => m.id === id)))
     return fail(
       "invalid_input",
       "One of those Makers can't print this order. Choose again.",
     );
-  const [customer] = await loadPeople([s.me]);
+  const kmTo = (id: string) =>
+    eligible.find((m) => m.id === id)?.distanceKm ?? 0;
   const at = new Date();
   const id = await postgres.transaction(async (tx) => {
     const [order] = await tx
@@ -1923,7 +1971,7 @@ export async function sendRequest(input: {
           lines.length > 1
             ? `${lines[0].name} and ${lines.length - 1} more`
             : lines[0].name,
-        pickupArea: customer?.area ?? "Singapore",
+        pickupArea: area,
         travel: "km5",
         status: "requested",
         sentAt: at,
@@ -1963,9 +2011,10 @@ export async function sendRequest(input: {
         round: 1,
         makerUserId,
         state: "waiting" as const,
-        distanceKm: DISTANCE_KM,
+        distanceKm: kmTo(makerUserId),
       })),
     );
+
     return order.id;
   });
   return { ok: true, data: { id } };
@@ -1975,6 +2024,7 @@ export async function sendRequest(input: {
 export async function chooseMakersAgain(
   id: string,
   ownerIds: string[],
+  postalCode: string,
 ): Promise<ActionResult> {
   const s = await loadSnapshot(id);
   const row = myOrderRow(s, id);
@@ -1984,7 +2034,15 @@ export async function chooseMakersAgain(
   const chosen = [...new Set(ownerIds)];
   if (chosen.length === 0 || chosen.length > MAX_MAKERS_AGAIN)
     return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_AGAIN} Makers.`);
-  const { eligible } = await nearbyMakers(s, row.lines, alreadyAsked(row));
+  const code = postalCode.trim();
+  const area = areaFor(code);
+  if (!area) return fail("invalid_input", "Enter your 6-digit postal code.");
+  const { eligible } = await nearbyMakers(
+    s,
+    row.lines,
+    alreadyAsked(row),
+    code,
+  );
   if (chosen.some((ownerId) => !eligible.some((m) => m.id === ownerId)))
     return fail(
       "invalid_input",
@@ -1999,7 +2057,12 @@ export async function chooseMakersAgain(
       ["expired", "released"],
       "requested",
       at,
-      { round, sentAt: at, expiresAt: new Date(at.getTime() + DAY_MS) },
+      {
+        round,
+        sentAt: at,
+        expiresAt: new Date(at.getTime() + DAY_MS),
+        pickupArea: area,
+      },
       eq(orderTable.round, row.round),
     );
     if (!moved) return false;
@@ -2009,7 +2072,7 @@ export async function chooseMakersAgain(
         round,
         makerUserId,
         state: "waiting" as const,
-        distanceKm: DISTANCE_KM,
+        distanceKm: eligible.find((m) => m.id === makerUserId)?.distanceKm ?? 0,
       })),
     );
     return true;
@@ -3333,6 +3396,11 @@ export async function updatePickupLocation(input: {
   if (!/^\d{6}$/.test(postalCode))
     return fail("invalid_input", "Enter a 6-digit postal code.");
   const user = await signedInUser();
+  if (!(await locatePostalCode(postalCode)))
+    return fail(
+      "invalid_input",
+      "We couldn't find that postal code. Check it and try again.",
+    );
   const owner = makerRow(user.id, await loadMaker(user.id));
   // Unknown sector: keep the area the owner already has
   const area = input.area ?? fromCode ?? owner.area;

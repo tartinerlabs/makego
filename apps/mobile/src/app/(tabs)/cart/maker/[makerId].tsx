@@ -2,6 +2,7 @@ import { Button, Host, Text } from "@expo/ui";
 import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
 import { MAX_OWNERS_FIRST_ROUND } from "@mobile/data/mock";
 import { toOwner } from "@mobile/data/orders";
+import { useProfile } from "@mobile/data/store";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -34,7 +35,13 @@ export default function MakerProfileScreen() {
   const trpc = useTRPC();
   const insets = useSafeAreaInsets();
   const [accent, muted] = useThemeColor(["accent", "muted"]);
-  const maker = useQuery(trpc.makers.byId.queryOptions({ id: makerId }));
+  const { profile } = useProfile();
+  const maker = useQuery(
+    trpc.makers.byId.queryOptions({
+      id: makerId,
+      postalCode: profile?.postalCode,
+    }),
+  );
 
   if (maker.isLoading) {
     return (

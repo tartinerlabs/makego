@@ -183,19 +183,22 @@ function PostalCodeCard({ onDone }: { onDone: () => void }) {
 }
 
 function MakerChoices({ mode }: { mode: PickerMode }) {
-  const { cart } = useCustomerStore();
+  const { cart, pickup } = useCustomerStore();
+  const postalCode = pickup?.postalCode ?? "";
   const [makers, setMakers] = useState<Promise<NearbyMakers | null>>();
   const orderId = mode.kind === "order" ? mode.orderId : undefined;
 
-  // Read once per visit, after rendering: the cart can't change on this page.
+  // Read once per visit and postal code: the cart can't change on this page.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the cart is read once
   useEffect(() => {
     setMakers(
       nearbyMakersAction(
-        orderId ? { orderId } : { lines: toRequestLines(cart) },
+        orderId
+          ? { orderId, postalCode }
+          : { lines: toRequestLines(cart), postalCode },
       ),
     );
-  }, [orderId]);
+  }, [orderId, postalCode]);
 
   if (!makers) return <Skeleton className="h-64 rounded-2xl" />;
   return <MakerResults mode={mode} makers={makers} />;
@@ -219,7 +222,8 @@ function MakerList({
   makers: NearbyMakers | null;
 }) {
   const router = useRouter();
-  const { cart, clearCart } = useCustomerStore();
+  const { cart, clearCart, pickup } = useCustomerStore();
+  const postalCode = pickup?.postalCode ?? "";
   const [chosen, setChosen] = useState<string[]>([]);
   const [profile, setProfile] = useState<Maker>();
   const [error, setError] = useState<string>();
@@ -251,7 +255,11 @@ function MakerList({
     setError(undefined);
     startTransition(async () => {
       if (mode.kind === "order") {
-        const result = await chooseMakersAgainAction(mode.orderId, chosen);
+        const result = await chooseMakersAgainAction(
+          mode.orderId,
+          chosen,
+          postalCode,
+        );
         if (!result.ok) {
           setError(result.error);
           return;
@@ -261,7 +269,11 @@ function MakerList({
         );
         return;
       }
-      const result = await sendRequestAction(toRequestLines(cart), chosen);
+      const result = await sendRequestAction(
+        toRequestLines(cart),
+        chosen,
+        postalCode,
+      );
       if (!result.ok) {
         setError(result.error);
         return;

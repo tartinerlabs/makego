@@ -235,12 +235,20 @@ type OrdersStore = {
   error?: { code?: string; message: string };
   refetch: () => void;
   /** Sends the cart as one request to the chosen makers. Returns the new order's id. */
-  send: (lines: RequestLine[], ownerIds: string[]) => Promise<string>;
+  send: (
+    lines: RequestLine[],
+    ownerIds: string[],
+    postalCode: string,
+  ) => Promise<string>;
   cancel: (orderId: string) => Promise<void>;
   /** The customer confirms they collected every piece. */
   confirmCollected: (orderId: string) => Promise<void>;
   /** Sends an expired or released order to new makers (next round). */
-  resend: (orderId: string, ownerIds: string[]) => Promise<void>;
+  resend: (
+    orderId: string,
+    ownerIds: string[],
+    postalCode: string,
+  ) => Promise<void>;
   /** Refreshes unread counts after the chat was opened. */
   markRead: (orderId: string) => void;
   /** Text, a photo (an image data URL), or both. */
@@ -308,8 +316,12 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       ? { code: list.error.data?.code, message: list.error.message }
       : undefined,
     refetch: () => list.refetch(),
-    send: async (lines, ownerIds) => {
-      const result = await sendOrder.mutateAsync({ lines, ownerIds });
+    send: async (lines, ownerIds, postalCode) => {
+      const result = await sendOrder.mutateAsync({
+        lines,
+        ownerIds,
+        postalCode,
+      });
       if (!result.ok) throw new Error(result.error);
       await refresh();
       return result.data.id;
@@ -322,8 +334,10 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       orThrow(await collectOrder.mutateAsync({ id: orderId }));
       await refresh();
     },
-    resend: async (orderId, ownerIds) => {
-      orThrow(await chooseAgain.mutateAsync({ id: orderId, ownerIds }));
+    resend: async (orderId, ownerIds, postalCode) => {
+      orThrow(
+        await chooseAgain.mutateAsync({ id: orderId, ownerIds, postalCode }),
+      );
       await refresh();
     },
     markRead: () => {

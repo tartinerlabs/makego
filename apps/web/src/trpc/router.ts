@@ -102,10 +102,16 @@ const prices = z.object({
   bulk: z.object({ pieces: z.number(), totalCents: z.number() }).optional(),
 }) satisfies z.ZodType<MakerPrices>;
 
+/** A pickup postal code, used only for distance. */
+const postalCode = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/);
+
 export const appRouter = router({
   options: publicProcedure.query(() => data.getOrderOptions()),
 
-  areaForPostalCode: publicProcedure
+  areaForPostalCode: protectedProcedure
     .input(z.object({ postalCode: z.string() }))
     .query(({ input }) => data.getAreaForPostalCode(input.postalCode)),
 
@@ -114,16 +120,18 @@ export const appRouter = router({
     nearby: protectedProcedure
       .input(
         z.union([
-          z.object({ orderId: z.string().min(1) }),
-          z.object({ lines: z.array(requestLine).min(1) }),
+          z.object({ orderId: z.string().min(1), postalCode }),
+          z.object({ lines: z.array(requestLine).min(1), postalCode }),
         ]),
       )
       .query(({ input }) => data.listNearbyMakers(input)),
 
     /** One Maker's profile as customers see it. */
     byId: protectedProcedure
-      .input(z.object({ id: z.string().min(1) }))
-      .query(({ input }) => data.getMaker(input.id)),
+      .input(
+        z.object({ id: z.string().min(1), postalCode: postalCode.optional() }),
+      )
+      .query(({ input }) => data.getMaker(input.id, input.postalCode)),
   }),
 
   /**
@@ -257,14 +265,16 @@ export const appRouter = router({
 
     /** Sends the cart as one request to the chosen owners. */
     send: protectedProcedure
-      .input(z.object({ lines: z.array(requestLine).min(1), ownerIds }))
+      .input(
+        z.object({ lines: z.array(requestLine).min(1), ownerIds, postalCode }),
+      )
       .mutation(({ input }) => data.sendRequest(input)),
 
     /** Sends an expired or released order to new owners. */
     chooseAgain: protectedProcedure
-      .input(orderId.extend({ ownerIds }))
+      .input(orderId.extend({ ownerIds, postalCode }))
       .mutation(({ input }) =>
-        data.chooseMakersAgain(input.id, input.ownerIds),
+        data.chooseMakersAgain(input.id, input.ownerIds, input.postalCode),
       ),
 
     cancel: protectedProcedure
