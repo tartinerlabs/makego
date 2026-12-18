@@ -2272,7 +2272,7 @@ export async function startPayment(
   } catch (error) {
     if (error instanceof PaymentError)
       return fail("invalid_state", error.message);
-    console.error(`[stripe] couldn't start payment for ${id}`, error);
+    console.error("[stripe] couldn't start payment", { orderId: id }, error);
     return fail("unavailable", "Couldn't start the payment. Try again.");
   }
 }
@@ -2314,7 +2314,7 @@ async function settlePayments(id: string) {
     await issueRefunds(id);
   } catch (error) {
     // Refunds left "due" are tried again on the next sync or refund call
-    console.error(`[stripe] couldn't settle payments for ${id}`, error);
+    console.error("[stripe] couldn't settle payments", { orderId: id }, error);
   }
 }
 
