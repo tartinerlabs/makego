@@ -189,6 +189,24 @@ export const appRouter = router({
     setAcceptingJobs: protectedProcedure
       .input(z.object({ on: z.boolean() }))
       .mutation(({ input }) => data.setAcceptingJobs(input.on)),
+
+    /**
+     * A one-time link to Stripe's hosted payouts pages, opened in the app's
+     * browser. `returnUrl` is the app address to come back to (our schemes only).
+     */
+    payoutsLink: protectedProcedure
+      .input(
+        z.object({
+          kind: z.enum(["setup", "dashboard"]),
+          returnUrl: z.string().min(1),
+        }),
+      )
+      .mutation(({ input }) =>
+        data.payoutsLink(input.kind, { app: input.returnUrl }),
+      ),
+
+    /** Re-reads payout status from Stripe, after the app's browser closes. */
+    refreshPayouts: protectedProcedure.mutation(() => data.refreshPayouts()),
   }),
 
   notifications: router({

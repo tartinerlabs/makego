@@ -611,7 +611,7 @@ export type PrinterModel = {
   buildVolumeMm: [number, number, number];
 };
 
-/** Owner setup at /dashboard/onboarding: profile, printers, filament, pickup, prices, then live. */
+/** Owner setup at /dashboard/onboarding: profile, printers, filament, pickup, prices, payouts, then live. */
 export type OwnerOnboarding = {
   /** Display name and kind, plus the UEN for a registered business. */
   profile: boolean;
@@ -620,9 +620,15 @@ export type OwnerOnboarding = {
   filament: boolean;
   pickup: boolean;
   prices: boolean;
-  /** 0–5. */
+  /** Stripe has turned payouts on (`stripe_transfers` is `active`). */
+  payouts: boolean;
+  /** Payouts started: a Stripe account exists. */
+  payoutsStarted: boolean;
+  /** Stripe is waiting on the Maker for more details. */
+  payoutsActionNeeded: boolean;
+  /** 0–6. */
   doneCount: number;
-  /** All five steps done, so Accept new requests can be turned on. */
+  /** All six steps done, so Accept new requests can be turned on. */
   canGoLive: boolean;
   acceptingJobs: boolean;
 };
@@ -679,7 +685,9 @@ export type ActionErrorCode =
   | "paused"
   | "wrong_code"
   | "read_only"
-  | "invalid_input";
+  | "invalid_input"
+  /** A partner service (such as Stripe) couldn't be reached; try again. */
+  | "unavailable";
 
 /** Mutations return a result instead of throwing, so forms can show the message. */
 export type ActionResult<T = undefined> =

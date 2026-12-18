@@ -48,6 +48,18 @@ export const makerProfiles = snakeCase.table("maker_profiles", {
   emailAlerts: boolean().notNull().default(true),
   suspendedAt: timestamp(),
   suspendedReason: text(),
+  /** The Maker's Stripe connected account (Accounts v2). Set only by the server. */
+  stripeAccountId: text().unique(),
+  /**
+   * `configuration.recipient.capabilities.stripe_balance.stripe_transfers.status`
+   * as last read from Stripe. Only `active` can be paid.
+   */
+  payoutsStatus: text({
+    enum: ["active", "pending", "restricted", "rejected", "unsupported"],
+  }),
+  /** Stripe is waiting on the Maker for details (send them back to onboarding). */
+  payoutsActionNeeded: boolean().notNull().default(false),
+  payoutsSyncedAt: timestamp(),
   createdAt: timestamp().notNull().defaultNow(),
   updatedAt: timestamp()
     .notNull()

@@ -1,0 +1,24 @@
+import { appReturnUrl, refreshPayouts } from "@web/lib/data";
+import { NextResponse } from "next/server";
+
+/**
+ * Where Stripe sends a Maker back to. Coming back doesn't mean payouts are on:
+ * the web re-reads the status from Stripe here, and the app does the same when
+ * its browser closes. Webhooks keep it current either way.
+ *
+ * ?to=<app address> goes back into the app (only our own app schemes);
+ * ?from=profile goes back to Profile; otherwise to setup.
+ */
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const app = appReturnUrl(params.get("to"));
+  if (app) return NextResponse.redirect(app, 303);
+  await refreshPayouts();
+  const back = new URL(
+    params.get("from") === "profile"
+      ? "/dashboard/profile"
+      : "/dashboard/onboarding",
+    request.url,
+  );
+  return NextResponse.redirect(back, 303);
+}

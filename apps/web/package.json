@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "portless run --name tinkroo next dev",
+    "dev:stripe": "U=$(portless get tinkroo)/api/stripe/webhook vercel env run -- sh -c 'stripe listen --api-key \"$STRIPE_SECRET_KEY\" --forward-to \"$U\" --forward-connect-to \"$U\" --forward-thin-to \"$U\" --thin-events \"*\"'",
     "build": "next build",
     "start": "next start",
     "check-types": "tsc --noEmit",
@@ -36,6 +37,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-resizable-panels": "4.27.2",
+    "stripe": "23.3.0",
     "tailwind-merge": "3.7.3",
     "zod": "4.6.7"
   },

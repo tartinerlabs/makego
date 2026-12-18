@@ -14,9 +14,10 @@ import { sgd } from "@mobile/data/orders";
 import { authClient } from "@mobile/lib/auth-client";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createURL } from "expo-linking";
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { openBrowserAsync } from "expo-web-browser";
+import { openAuthSessionAsync, openBrowserAsync } from "expo-web-browser";
 import { useThemeColor, useToast } from "heroui-native";
 import { EmptyState } from "heroui-native-pro";
 import { useState, useTransition } from "react";
@@ -242,7 +243,7 @@ function Overview({ setup }: { setup: MakerSetup }) {
       />
       <Host seedColor={accent} style={{ flex: 1 }}>
         <FieldGroup>
-          <FieldGroup.Section title="Set up five things">
+          <FieldGroup.Section title="Set up six things">
             {SETUP_STEPS.map((step, i) => {
               const done = state[step];
               return (
@@ -293,9 +294,10 @@ function Overview({ setup }: { setup: MakerSetup }) {
                 </ListItem>
               );
             })}
+            <PayoutsRow state={state} />
             <FieldGroup.SectionFooter>
               <Text>
-                {`${state.doneCount} of 5 done. About 5 minutes. You stay a customer too: your Saved, Cart and Orders don't change.`}
+                {`${state.doneCount} of 6 done. About 10 minutes. You stay a customer too: your Saved, Cart and Orders don't change.`}
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
@@ -311,7 +313,7 @@ function Overview({ setup }: { setup: MakerSetup }) {
               <Text>
                 {state.canGoLive
                   ? `Turn on to let customers near ${profile.area} pick you. Turn it off any time, like when you're away or your printers are busy.`
-                  : "Turns on after your details, printers, filament, pickup area and prices are set up."}
+                  : "Turns on after your details, printers, filament, pickup area, prices and payouts are set up."}
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
@@ -342,5 +344,93 @@ function Overview({ setup }: { setup: MakerSetup }) {
         </FieldGroup>
       </Host>
     </>
+  );
+}
+
+/** Step 6. Opens Stripe's hosted payouts page in the app's browser. */
+function PayoutsRow({ state }: { state: MakerSetup["state"] }) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const [success, muted] = useThemeColor(["success", "muted"]);
+  const { mutateAsync: payoutsLink } = useMutation(
+    trpc.maker.payoutsLink.mutationOptions(),
+  );
+  const { mutateAsync: refreshPayouts } = useMutation(
+    trpc.maker.refreshPayouts.mutationOptions(),
+  );
+  const [isOpeningStripe, startOpeningStripe] = useTransition();
+
+  // Payouts are set up on Stripe's own page. Stripe sends the Maker back to
+  // this screen; the status is then read from Stripe, never assumed.
+  const openStripe = () =>
+    startOpeningStripe(async () => {
+      if (!state.profile) {
+        Alert.alert(
+          "Add your details first",
+          "We use your name and phone to start your payouts form.",
+        );
+        return;
+      }
+      try {
+        const returnUrl = createURL("maker-setup");
+        const result = await payoutsLink({ kind: "setup", returnUrl });
+        if (!result.ok) {
+          Alert.alert("Couldn't open Stripe", result.error);
+          return;
+        }
+        await openAuthSessionAsync(result.data.url, returnUrl);
+        await refreshPayouts();
+        await queryClient.invalidateQueries({
+          queryKey: trpc.maker.setup.queryKey(),
+        });
+      } catch (error) {
+        saveFailed(error, "Couldn't open Stripe");
+      }
+    });
+
+  return (
+    <ListItem
+      onPress={
+        state.payouts && !state.payoutsActionNeeded ? undefined : openStripe
+      }
+      leading={
+        <SymbolView
+          name={
+            state.payouts
+              ? {
+                  ios: "checkmark.circle.fill",
+                  android: "check_circle",
+                }
+              : { ios: "6.circle", android: "radio_button_unchecked" }
+          }
+          size={26}
+          tintColor={state.payouts ? success : muted}
+          accessibilityLabel={state.payouts ? "Done" : "Step 6"}
+        />
+      }
+      supportingText={
+        state.payoutsActionNeeded
+          ? "Stripe needs a few more details from you."
+          : state.payouts
+            ? "Payouts on. Earnings go to your bank account."
+            : state.payoutsStarted
+              ? "Stripe is checking your details. This usually takes a few minutes."
+              : "Not set up. Your bank account and ID, so we can pay you. Opens Stripe."
+      }
+      trailing={
+        isOpeningStripe ? (
+          <ActivityIndicator />
+        ) : (
+          <SymbolView
+            name={{ ios: "arrow.up.right", android: "open_in_new" }}
+            size={13}
+            weight="semibold"
+            tintColor={muted}
+          />
+        )
+      }
+    >
+      <Text textStyle={{ fontWeight: "600" }}>Get paid</Text>
+    </ListItem>
   );
 }
