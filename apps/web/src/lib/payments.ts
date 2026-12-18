@@ -22,7 +22,7 @@ import {
 } from "@web/db/schema/orders";
 import type { PaymentMethod } from "@web/lib/data/types";
 import { getStripe } from "@web/lib/stripe";
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type Stripe from "stripe";
 
 type PaymentRow = typeof orderPayments.$inferSelect;
@@ -40,18 +40,36 @@ const OPEN_DISPUTES = [
  * order: a payment going through, a paid order not yet collected, a refund
  * not finished, or an open dispute. Accounts with any of these can't be
  * deleted, or the records needed to settle them would go with it.
+ *
+ * Payments still awaiting payment are re-read from Stripe first, so one paid
+ * moments ago, before its webhook arrived, counts too. Throws if Stripe can't
+ * be reached, which refuses the deletion.
  */
 export async function hasUnsettledPayments(userId: string): Promise<boolean> {
+  const mine = or(
+    eq(orders.customerUserId, userId),
+    eq(orderPayments.makerUserId, userId),
+  );
+  const waiting = await db
+    .select({ intentId: orderPayments.stripePaymentIntentId })
+    .from(orderPayments)
+    .innerJoin(orders, eq(orders.id, orderPayments.orderId))
+    .where(
+      and(
+        mine,
+        eq(orderPayments.status, "requires_payment"),
+        isNotNull(orderPayments.stripePaymentIntentId),
+      ),
+    );
+  for (const { intentId } of waiting) if (intentId) await syncPayment(intentId);
+
   const [row] = await db
     .select({ id: orderPayments.id })
     .from(orderPayments)
     .innerJoin(orders, eq(orders.id, orderPayments.orderId))
     .where(
       and(
-        or(
-          eq(orders.customerUserId, userId),
-          eq(orderPayments.makerUserId, userId),
-        ),
+        mine,
         or(
           eq(orderPayments.status, "processing"),
           and(
