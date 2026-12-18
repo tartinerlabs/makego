@@ -135,7 +135,9 @@ export default function ProfileScreen() {
                     label:
                       error.code === "SESSION_EXPIRED"
                         ? "Log out and log in again, then delete your account"
-                        : "Couldn't delete your account. Try again.",
+                        : error.code === "UNSETTLED_PAYMENTS" && error.message
+                          ? error.message
+                          : "Couldn't delete your account. Try again.",
                   });
                   return;
                 }

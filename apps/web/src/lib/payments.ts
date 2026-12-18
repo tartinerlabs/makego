@@ -22,10 +22,51 @@ import {
 } from "@web/db/schema/orders";
 import type { PaymentMethod } from "@web/lib/data/types";
 import { getStripe } from "@web/lib/stripe";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type Stripe from "stripe";
 
 type PaymentRow = typeof orderPayments.$inferSelect;
+
+/** Disputes Stripe hasn't decided yet. */
+const OPEN_DISPUTES = [
+  "needs_response",
+  "under_review",
+  "warning_needs_response",
+  "warning_under_review",
+];
+
+/**
+ * Whether the user, as customer or Maker, has money still moving on an
+ * order: a payment going through, a paid order not yet collected, a refund
+ * not finished, or an open dispute. Accounts with any of these can't be
+ * deleted, or the records needed to settle them would go with it.
+ */
+export async function hasUnsettledPayments(userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: orderPayments.id })
+    .from(orderPayments)
+    .innerJoin(orders, eq(orders.id, orderPayments.orderId))
+    .where(
+      and(
+        or(
+          eq(orders.customerUserId, userId),
+          eq(orderPayments.makerUserId, userId),
+        ),
+        or(
+          eq(orderPayments.status, "processing"),
+          and(
+            eq(orderPayments.status, "succeeded"),
+            isNull(orderPayments.refundStatus),
+            inArray(orders.status, ["accepted", "printing", "ready"]),
+          ),
+          inArray(orderPayments.refundStatus, ["due", "pending", "failed"]),
+          inArray(orderPayments.disputeStatus, OPEN_DISPUTES),
+        ),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
 
 export type StartedPayment =
   | { kind: "pay"; clientSecret: string; publishableKey: string }
