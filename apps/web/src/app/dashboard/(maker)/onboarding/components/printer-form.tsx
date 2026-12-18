@@ -35,6 +35,7 @@ import {
   type PrinterTechnology,
   SAVED_PHOTO,
 } from "@web/lib/data/types";
+import { shrinkPhoto } from "@web/lib/shrink-photo";
 import { Camera } from "lucide-react";
 import Image from "next/image";
 import NextLink from "next/link";
@@ -72,37 +73,6 @@ const TECHNOLOGY_HINT: Record<PrinterTechnology, string> = {
 };
 
 const LAYER_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-
-/** Longest side of a shrunk photo, in pixels. */
-const PHOTO_MAX_SIDE = 1280;
-/** Shrunk photo target, so a printer's three photos fit in one save. */
-const PHOTO_MAX_BYTES = 250_000;
-
-/** Shrinks a photo to a JPEG data URL of about 250 KB or less. */
-async function shrinkPhoto(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  let scale = Math.min(
-    1,
-    PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height),
-  );
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("No canvas");
-  for (;;) {
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.85, 0.75, 0.65, 0.55]) {
-      const url = canvas.toDataURL("image/jpeg", quality);
-      // Decoded size of the base64 part
-      if ((url.length - url.indexOf(",") - 1) * 0.75 <= PHOTO_MAX_BYTES) {
-        bitmap.close();
-        return url;
-      }
-    }
-    scale *= 0.75;
-  }
-}
 
 /** SAVED_PHOTO for a photo that's still the saved one. */
 const keep = (photo: string, saved?: string) =>

@@ -817,22 +817,24 @@ export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
     state,
     deletesOn,
     firstUnreadId,
-    messages: chat.messages.map((m) => ({
-      id: m.id,
-      kind:
-        m.authorId === "system"
-          ? "system"
-          : m.authorId === s.me
-            ? "mine"
-            : "theirs",
-      text: m.text,
-      photo: m.photo,
-      at: m.at,
-    })),
+    messages: await Promise.all(
+      chat.messages.map(async (m) => ({
+        id: m.id,
+        kind:
+          m.authorId === "system"
+            ? "system"
+            : m.authorId === s.me
+              ? "mine"
+              : "theirs",
+        text: m.text,
+        photo: m.photo && (await chatPhotoLink(m.photo)),
+        at: m.at,
+      })),
+    ),
   };
 }
 
-/** Sends a message, a photo (a mock photo key for now) or both to the order's maker. */
+/** Sends a message, a photo (an image data URL) or both to the order's maker. */
 export async function sendOrderMessage(
   id: string,
   text = "",
@@ -847,6 +849,9 @@ export async function sendOrderMessage(
     return fail("read_only", "Messages are closed for this order.");
   if (!text.trim() && !photo)
     return fail("invalid_input", "Write a message or add a photo.");
+  const badPhoto = photo && photoError(photo);
+  if (badPhoto) return fail("invalid_input", badPhoto);
+  const photoKey = photo ? await storeChatPhoto(id, chat.ownerId, photo) : null;
   const at = new Date();
   await postgres.transaction(async (tx) => {
     await tx.insert(orderChatMessages).values({
@@ -854,7 +859,7 @@ export async function sendOrderMessage(
       makerUserId: chat.ownerId,
       authorUserId: s.me,
       text: text.trim() || null,
-      photoKey: photo ?? null,
+      photoKey,
       createdAt: at,
     });
     await tx
@@ -1249,18 +1254,20 @@ export async function getJobChat(id: string): Promise<JobChat | null> {
   const deleted = state === "deleted" || !chat;
   const messages = deleted
     ? []
-    : chat.messages.map((m) => ({
-        id: m.id,
-        kind:
-          m.authorId === "system"
-            ? ("system" as const)
-            : m.authorId === s.me
-              ? ("mine" as const)
-              : ("theirs" as const),
-        text: m.text,
-        photo: m.photo,
-        at: m.at,
-      }));
+    : await Promise.all(
+        chat.messages.map(async (m) => ({
+          id: m.id,
+          kind:
+            m.authorId === "system"
+              ? ("system" as const)
+              : m.authorId === s.me
+                ? ("mine" as const)
+                : ("theirs" as const),
+          text: m.text,
+          photo: m.photo && (await chatPhotoLink(m.photo)),
+          at: m.at,
+        })),
+      );
   const firstUnreadId = deleted
     ? undefined
     : chat.messages.find(
@@ -1297,7 +1304,7 @@ type MakerRecord = typeof makerProfiles.$inferSelect & {
 };
 
 const PHOTO_BUCKET = "printer-photos";
-/** How long a link to a printer photo works. */
+/** How long a link to a printer or chat photo works. */
 const PHOTO_LINK_SECONDS = 15 * 60;
 
 /** Reads the bucket's credentials, endpoint and region from the AWS_* variables Neon sets. */
@@ -1456,6 +1463,37 @@ async function deletePhotos(keys: (string | undefined)[]) {
           new DeleteObjectCommand({ Bucket: PHOTO_BUCKET, Key: key }),
         ),
       ),
+  );
+}
+
+const CHAT_PHOTO_BUCKET = "chat-photos";
+
+/** Saves a checked chat photo (a data URL) to the bucket and returns its key. */
+async function storeChatPhoto(
+  orderId: string,
+  makerUserId: string,
+  photo: string,
+) {
+  const match = /^data:(image\/(\w+));base64,(.+)$/.exec(photo);
+  if (!match) throw new Error("Not a photo");
+  const key = `orders/${orderId}/${makerUserId}/${crypto.randomUUID()}.${match[2] === "jpeg" ? "jpg" : match[2]}`;
+  await photoStore.send(
+    new PutObjectCommand({
+      Bucket: CHAT_PHOTO_BUCKET,
+      Key: key,
+      Body: Buffer.from(match[3], "base64"),
+      ContentType: match[1],
+    }),
+  );
+  return key;
+}
+
+/** A short-lived link to a chat photo, for the people in that chat. */
+function chatPhotoLink(key: string) {
+  return getSignedUrl(
+    photoStore,
+    new GetObjectCommand({ Bucket: CHAT_PHOTO_BUCKET, Key: key }),
+    { expiresIn: PHOTO_LINK_SECONDS },
   );
 }
 
@@ -2818,6 +2856,9 @@ export async function sendChatMessage(
     return fail("read_only", "Messages are closed for this order.");
   if (!text.trim() && !photo)
     return fail("invalid_input", "Write a message or add a photo.");
+  const badPhoto = photo && photoError(photo);
+  if (badPhoto) return fail("invalid_input", badPhoto);
+  const photoKey = photo ? await storeChatPhoto(id, s.me, photo) : null;
   const at = new Date();
   await postgres.transaction(async (tx) => {
     await tx.insert(orderChatMessages).values({
@@ -2825,7 +2866,7 @@ export async function sendChatMessage(
       makerUserId: s.me,
       authorUserId: s.me,
       text: text.trim() || null,
-      photoKey: photo ?? null,
+      photoKey,
       createdAt: at,
     });
     await tx
@@ -2957,7 +2998,7 @@ function buildVolumeError(mm: readonly number[]) {
 
 const DISPLAY_NAME_MAX = 60;
 const HOURS_MAX = 120;
-/** Largest printer photo, after the app or browser shrinks it. */
+/** Largest printer or chat photo, after the app or browser shrinks it. */
 const PHOTO_MAX_BYTES = 400 * 1024;
 const MAX_PRINTERS = 20;
 
@@ -2973,16 +3014,21 @@ function printerPhotosError(
   const keep = [saved?.printer, saved?.serial, saved?.print];
   for (const photo of [photos.printer, photos.serial, photos.print]) {
     if (!photo || keep.includes(photo)) continue;
-    const match =
-      /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(
-        photo,
-      );
-    if (!match) return "Add photos as JPEG, PNG or WebP files.";
-    const base64 = match[1];
-    const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
-    if ((base64.length * 3) / 4 - padding > PHOTO_MAX_BYTES)
-      return "Each photo must be 400 KB or smaller. Try a smaller photo.";
+    const error = photoError(photo);
+    if (error) return error;
   }
+  return undefined;
+}
+
+/** Why a photo (an image data URL) can't be saved, if it can't. */
+function photoError(photo: string) {
+  const match =
+    /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo);
+  if (!match) return "Add photos as JPEG, PNG or WebP files.";
+  const base64 = match[1];
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  if ((base64.length * 3) / 4 - padding > PHOTO_MAX_BYTES)
+    return "Each photo must be 400 KB or smaller. Try a smaller photo.";
   return undefined;
 }
 

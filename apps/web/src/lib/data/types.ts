@@ -519,7 +519,7 @@ export type ChatMessage = {
   /** Relative to the viewer. */
   kind: "system" | "mine" | "theirs";
   text?: string;
-  /** Mock photo key, e.g. "bed" or "hand". */
+  /** A short-lived link to the photo, or a data URL while it's sending. */
   photo?: string;
   at: string;
 };

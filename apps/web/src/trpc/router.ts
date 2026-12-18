@@ -228,13 +228,13 @@ export const appRouter = router({
       .input(orderId)
       .query(({ input }) => data.getMyOrderChat(input.id)),
 
-    /** Text, a photo (a mock photo key for now), or both. */
+    /** Text, a photo (an image data URL), or both. */
     sendMessage: protectedProcedure
       .input(
         orderId
           .extend({
             text: z.string().trim().max(2000).optional(),
-            photo: z.string().min(1).max(100).optional(),
+            photo: photo.optional(),
           })
           .refine((m) => !!m.text || !!m.photo, {
             message: "Write a message or add a photo.",

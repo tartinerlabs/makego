@@ -12,14 +12,9 @@ import {
 } from "@heroui-pro/react";
 import type { ActionResult, ChatMessage as Message } from "@web/lib/data/types";
 import { formatDateTime } from "@web/lib/format";
-import { ArrowUp, ImageIcon, ImagePlus } from "lucide-react";
+import { shrinkPhoto } from "@web/lib/shrink-photo";
+import { ArrowUp, ImagePlus } from "lucide-react";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
-
-/** Mock photo keys from the data layer, described for screen readers. */
-const PHOTO_ALT: Record<string, string> = {
-  bed: "Photo of the finished prints on the print bed",
-  hand: "Photo of the prints in hand",
-};
 
 type Props = {
   /** The job or order id, passed to `send`. */
@@ -47,7 +42,7 @@ export function ChatThread({
   emptyText,
 }: Props) {
   const [draft, setDraft] = useState("");
-  // Photo uploads have no storage yet: a picked photo is sent as the mock "bed" photo
+  /** The picked photo, shrunk to a JPEG data URL. */
   const [photo, setPhoto] = useState<string>();
   const [shown, addShown] = useOptimistic(messages, (state, sent: Message) => [
     ...state,
@@ -131,8 +126,14 @@ export function ChatThread({
             <ChatAttachmentInput
               accept="image/*"
               multiple={false}
-              onFilesSelected={(files) => {
-                if (files.length > 0) setPhoto("bed");
+              onFilesSelected={async (files) => {
+                const file = files[0];
+                if (!file) return;
+                try {
+                  setPhoto(await shrinkPhoto(file));
+                } catch {
+                  toast.danger("Couldn't add that photo. Try another one.");
+                }
               }}
             >
               <PromptInput.Shell>
@@ -142,11 +143,10 @@ export function ChatThread({
                       <ChatAttachmentGroup>
                         <ChatAttachment
                           mimeType="image/jpeg"
-                          name={PHOTO_ALT[photo] ?? "Photo"}
+                          name="Photo to send"
+                          src={photo}
                         >
-                          <ChatAttachment.Preview>
-                            <ChatAttachment.Icon />
-                          </ChatAttachment.Preview>
+                          <ChatAttachment.Preview />
                           <ChatAttachment.Remove
                             aria-label="Remove photo"
                             onPress={() => setPhoto(undefined)}
@@ -219,13 +219,13 @@ function MessageRow({
   );
   const photo = m.photo && (
     <ChatMessage.Media>
-      <figure
-        role="img"
-        aria-label={PHOTO_ALT[m.photo] ?? "Photo"}
-        className="flex aspect-video w-64 max-w-full items-center justify-center rounded-xl bg-default text-muted"
-      >
-        <ImageIcon aria-hidden className="size-8" />
-      </figure>
+      {/* A short-lived signed link, so not through next/image */}
+      {/* biome-ignore lint/performance/noImgElement: signed private link */}
+      <img
+        src={m.photo}
+        alt={m.kind === "mine" ? "Your photo" : `Photo from ${otherName}`}
+        className="w-64 max-w-full rounded-xl bg-default object-cover"
+      />
     </ChatMessage.Media>
   );
 

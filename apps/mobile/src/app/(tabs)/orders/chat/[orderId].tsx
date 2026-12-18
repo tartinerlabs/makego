@@ -8,13 +8,10 @@ import {
   shapes,
   textFieldStyle,
 } from "@expo/ui/swift-ui/modifiers";
-import {
-  chatPhotos,
-  customerChatPhotoKeys,
-  statusLabel,
-} from "@mobile/data/mock";
+import { statusLabel } from "@mobile/data/mock";
 import { toChatMessages } from "@mobile/data/orders";
 import { useOrders } from "@mobile/data/store";
+import { pickPhoto } from "@mobile/lib/photo";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
@@ -31,6 +28,7 @@ import {
 import { EmptyState } from "heroui-native-pro";
 import { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -51,8 +49,8 @@ export default function OrderChatScreen() {
   const draft = useNativeState("");
   // The native draft state doesn't re-render, so track emptiness for Send.
   const [hasDraft, setHasDraft] = useState(false);
-  // A mock photo key from chatPhotos, until the app has a photo picker.
-  const [photoKey, setPhotoKey] = useState<string>();
+  /** The picked photo, shrunk to a JPEG data URL. */
+  const [photo, setPhoto] = useState<string>();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const rootRef = useRef<ViewInstance>(null);
   const [topOffset, setTopOffset] = useState(0);
@@ -209,32 +207,34 @@ export default function OrderChatScreen() {
 
   const send = () => {
     const text = draft.get().trim();
-    const photo = photoKey;
-    if (!text && !photo) return;
+    const sentPhoto = photo;
+    if (!text && !sentPhoto) return;
     draft.set("");
     setHasDraft(false);
-    setPhotoKey(undefined);
-    sendMessage(order.id, text, photo).catch(() => {
+    setPhoto(undefined);
+    sendMessage(order.id, text, sentPhoto).catch(() => {
       draft.set(text);
       setHasDraft(!!text);
-      setPhotoKey(photo);
+      setPhoto(sentPhoto);
       toast.show({ label: "Couldn’t send your message. Try again." });
     });
   };
 
-  // Each tap swaps in the next sample photo.
-  const addPhoto = () => {
-    const index = photoKey
-      ? customerChatPhotoKeys.indexOf(
-          photoKey as (typeof customerChatPhotoKeys)[number],
-        )
-      : -1;
-    setPhotoKey(
-      customerChatPhotoKeys[(index + 1) % customerChatPhotoKeys.length],
-    );
-  };
+  const addPhoto = (source: "camera" | "library") =>
+    pickPhoto(source)
+      .then((picked) => picked && setPhoto(picked))
+      .catch(() =>
+        toast.show({ label: "Couldn’t add that photo. Try another one." }),
+      );
 
-  const canSend = hasDraft || !!photoKey;
+  const choosePhoto = () =>
+    Alert.alert(photo ? "Change photo" : "Add a photo", undefined, [
+      { text: "Take a photo", onPress: () => addPhoto("camera") },
+      { text: "Choose from library", onPress: () => addPhoto("library") },
+      { text: "Cancel", style: "cancel" },
+    ]);
+
+  const canSend = hasDraft || !!photo;
   const tapTarget =
     Platform.OS === "ios"
       ? [frame({ minHeight: 44 }), contentShape(shapes.rectangle())]
@@ -402,11 +402,11 @@ export default function OrderChatScreen() {
           className="border-t border-border bg-background px-3 pt-2"
           style={{ paddingBottom: (keyboardShown ? 0 : insets.bottom) + 8 }}
         >
-          {photoKey ? (
+          {photo ? (
             <View className="w-full max-w-2xl self-center flex-row items-center gap-3 pb-2">
               <View className="size-12 overflow-hidden rounded-xl bg-surface-secondary">
                 <Image
-                  source={chatPhotos[photoKey]}
+                  source={photo}
                   contentFit="cover"
                   accessible={false}
                   style={{ width: "100%", height: "100%" }}
@@ -422,7 +422,7 @@ export default function OrderChatScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Remove photo"
               >
-                <Button variant="text" onPress={() => setPhotoKey(undefined)}>
+                <Button variant="text" onPress={() => setPhoto(undefined)}>
                   <Text textStyle={{ color: muted }} modifiers={tapTarget}>
                     Remove
                   </Text>
@@ -435,12 +435,10 @@ export default function OrderChatScreen() {
               {Platform.OS === "ios" ? (
                 <Button
                   variant="text"
-                  onPress={addPhoto}
+                  onPress={choosePhoto}
                   modifiers={[
                     controlSize("large"),
-                    accessibilityLabel(
-                      photoKey ? "Change photo" : "Add a photo",
-                    ),
+                    accessibilityLabel(photo ? "Change photo" : "Add a photo"),
                   ]}
                 >
                   <Icon name="photo" />
@@ -448,8 +446,8 @@ export default function OrderChatScreen() {
               ) : (
                 <Button
                   variant="text"
-                  label={photoKey ? "Change photo" : "Add a photo"}
-                  onPress={addPhoto}
+                  label={photo ? "Change photo" : "Add a photo"}
+                  onPress={choosePhoto}
                 />
               )}
             </Host>

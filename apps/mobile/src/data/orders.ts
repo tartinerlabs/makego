@@ -1,9 +1,4 @@
-import {
-  chatPhotos,
-  linePhotos,
-  MAX_OWNERS_AGAIN,
-  models,
-} from "@mobile/data/mock";
+import { linePhotos, MAX_OWNERS_AGAIN, models } from "@mobile/data/mock";
 import type {
   ChatMessage,
   Material,
@@ -418,7 +413,7 @@ export function toChatMessages(chat: ApiOrderChat): ChatMessage[] {
       kind: m.kind,
       text: m.text,
       time: m.kind === "system" ? undefined : messageTime(m.at),
-      photo: m.photo ? chatPhotos[m.photo] : undefined,
+      photo: m.photo,
     };
     return m.id === chat.firstUnreadId
       ? [{ id: "divider", kind: "divider", text: `${unread} new` }, message]

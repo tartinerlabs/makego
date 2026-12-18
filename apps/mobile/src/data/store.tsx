@@ -243,7 +243,7 @@ type OrdersStore = {
   resend: (orderId: string, ownerIds: string[]) => Promise<void>;
   /** Refreshes unread counts after the chat was opened. */
   markRead: (orderId: string) => void;
-  /** Text, a mock photo key from chatPhotos, or both. */
+  /** Text, a photo (an image data URL), or both. */
   sendMessage: (orderId: string, text: string, photo?: string) => Promise<void>;
   /** Rates the maker of a collected order, once. */
   rate: (orderId: string, rating: Rating) => Promise<void>;
