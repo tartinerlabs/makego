@@ -10,8 +10,8 @@ import type Stripe from "stripe";
  * Every Stripe event comes here: snapshot (v1) events from the platform and
  * from connected accounts, and thin (v2) account events.
  *
- * - Each signature is checked. A missing secret refuses the event (500, so
- *   Stripe retries once it's set) rather than trusting it.
+ * - Each signature is checked by the SDK. With a secret missing it can't
+ *   verify, so the event is refused rather than trusted.
  * - Each event is handled once; a redelivery is acknowledged and skipped.
  * - Work is small (one Stripe read, one row update) and done before replying,
  *   so a failure returns 500 and Stripe retries it.
@@ -53,17 +53,12 @@ const ACCOUNT_EVENTS = new Set([
 ]);
 
 async function thinEvent(payload: string, signature: string) {
-  const secret = process.env.STRIPE_THIN_WEBHOOK_SECRET;
-  if (!secret) {
-    console.error("[stripe] STRIPE_THIN_WEBHOOK_SECRET is not set");
-    return text("Webhook secret not configured", 500);
-  }
   let notification: Stripe.V2.Core.EventNotification;
   try {
     notification = getStripe().parseEventNotification(
       payload,
       signature,
-      secret,
+      process.env.STRIPE_THIN_WEBHOOK_SECRET as string,
     );
   } catch {
     return text("Bad signature", 400);
@@ -93,10 +88,6 @@ async function snapshotEvent(payload: string, signature: string) {
     process.env.STRIPE_WEBHOOK_SECRET,
     process.env.STRIPE_CONNECT_WEBHOOK_SECRET,
   ].filter((s): s is string => !!s);
-  if (secrets.length === 0) {
-    console.error("[stripe] STRIPE_WEBHOOK_SECRET is not set");
-    return text("Webhook secret not configured", 500);
-  }
   let event: Stripe.Event | undefined;
   for (const secret of secrets) {
     try {

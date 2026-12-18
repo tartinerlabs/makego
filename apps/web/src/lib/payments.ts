@@ -27,17 +27,6 @@ import type Stripe from "stripe";
 
 type PaymentRow = typeof orderPayments.$inferSelect;
 
-/** Only test publishable keys go to the browser and the app. */
-export function publishableKey(): string {
-  const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-  if (!key) throw new Error("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set.");
-  if (!key.startsWith("pk_test_"))
-    throw new Error(
-      "Only Stripe test publishable keys (pk_test_) are allowed.",
-    );
-  return key;
-}
-
 export type StartedPayment =
   | { kind: "pay"; clientSecret: string; publishableKey: string }
   | { kind: "processing" }
@@ -98,7 +87,8 @@ export async function preparePayment(input: {
       return {
         kind: "pay",
         clientSecret: intent.client_secret,
-        publishableKey: publishableKey(),
+        publishableKey: process.env
+          .NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY as string,
       };
   }
 
@@ -137,7 +127,7 @@ export async function preparePayment(input: {
   return {
     kind: "pay",
     clientSecret: intent.client_secret,
-    publishableKey: publishableKey(),
+    publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY as string,
   };
 }
 

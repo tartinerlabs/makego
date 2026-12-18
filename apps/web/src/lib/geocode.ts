@@ -5,7 +5,7 @@ export type Point = { latitude: number; longitude: number };
 /**
  * Where a postal code is, or null if Google can't find it. Cached across all
  * servers and kept out of our database.
- * Throws if Google can't be reached or the key isn't set; errors aren't cached.
+ * Throws if Google can't be reached or refuses the request; errors aren't cached.
  */
 export async function locatePostalCode(
   postalCode: string,
@@ -15,15 +15,13 @@ export async function locatePostalCode(
   cacheLife("max");
   // One postal code's entry can be cleared with revalidateTag
   cacheTag(`geocode:${country}:${postalCode}`);
-  const key = process.env.GOOGLE_MAPS_API_KEY;
-  if (!key) throw new Error("GOOGLE_MAPS_API_KEY is not set");
   // Google Geocoding API v4, by postal code within one country
   const url = new URL("https://geocode.googleapis.com/v4/geocode/address");
   url.searchParams.set("address.regionCode", country);
   url.searchParams.set("address.postalCode", postalCode);
   const response = await fetch(url, {
     headers: {
-      "X-Goog-Api-Key": key,
+      "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY as string,
       "X-Goog-FieldMask": "results.location,results.types",
     },
   });
