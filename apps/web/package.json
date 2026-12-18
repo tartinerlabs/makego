@@ -23,6 +23,7 @@
     "@iconify/react": "6.0.5",
     "@neon/config": "1.14.18",
     "@tinkroo/brand": "workspace:*",
+    "@tinkroo/mesh": "workspace:*",
     "@trpc/server": "11.36.11",
     "@vercel/functions": "3.12.2",
     "better-auth": "1.7.30",

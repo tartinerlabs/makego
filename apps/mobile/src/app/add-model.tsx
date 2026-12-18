@@ -72,7 +72,11 @@ export default function AddModelScreen() {
     }
     router.replace({
       pathname: "/upload-model",
-      params: { file: file.name, bytes: String(file.size ?? 0) },
+      params: {
+        file: file.name,
+        bytes: String(file.size ?? 0),
+        uri: file.uri,
+      },
     });
   };
 

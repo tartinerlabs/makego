@@ -1,4 +1,11 @@
 import { useSaved } from "@mobile/data/store";
+import {
+  checkModel,
+  formatSize,
+  ISSUE_MESSAGES,
+  type ModelCheck,
+} from "@tinkroo/mesh";
+import { File } from "expo-file-system";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -11,7 +18,7 @@ import {
   useThemeColor,
   useToast,
 } from "heroui-native";
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ScrollView, View } from "react-native";
 
 const MAX_NAME = 80;
@@ -32,19 +39,44 @@ const fileSize = (bytes: number) =>
     : `${Math.max(1, Math.round(bytes / 1000))} KB`;
 
 /**
- * Names a model picked from Files (the add sheet opens the picker) and saves
- * it. The file stays on this phone until a maker accepts an order with it.
+ * Names a model picked from Files (the add sheet opens the picker), checks it
+ * on this phone and saves it. The file stays on this phone until a maker
+ * accepts an order with it.
  */
 export default function UploadModelScreen() {
-  const { file = "", bytes = "0" } = useLocalSearchParams<{
+  const {
+    file = "",
+    bytes = "0",
+    uri = "",
+  } = useLocalSearchParams<{
     file?: string;
     bytes?: string;
+    uri?: string;
   }>();
   const saved = useSaved();
   const { toast } = useToast();
-  const [linkColor, muted] = useThemeColor(["link", "muted"]);
+  const [linkColor, muted, warning] = useThemeColor([
+    "link",
+    "muted",
+    "warning",
+  ]);
   const [name, setName] = useState(() => nameFromFile(file));
-  const canSave = name.trim().length > 0;
+  const [check, setCheck] = useState<ModelCheck>();
+  const [isPending, startTransition] = useTransition();
+  const canSave = name.trim().length > 0 && !isPending;
+
+  // Read on this phone, not uploaded: size, separate parts and likely problems.
+  useEffect(() => {
+    if (!uri) return;
+    startTransition(async () => {
+      try {
+        setCheck(checkModel(file, await new File(uri).bytes()));
+      } catch {
+        setCheck({ ok: false, reason: "unreadable" });
+      }
+    });
+  }, [file, uri]);
+  const issues = check?.ok ? check.issues : [];
 
   const save = () => {
     if (!canSave) return;
@@ -54,6 +86,15 @@ export default function UploadModelScreen() {
       source: file,
       hex: "#e7e5e4",
       isNew: true,
+      ...(check?.ok
+        ? {
+            size: formatSize(check.sizeMm),
+            parts: check.parts,
+            fit: issues[0]
+              ? { ok: false, message: ISSUE_MESSAGES[issues[0]] }
+              : undefined,
+          }
+        : {}),
     });
     router.back();
     toast.show({ label: `Saved ${name.trim()}` });
@@ -131,14 +172,65 @@ export default function UploadModelScreen() {
                 />
               </ListGroup.ItemPrefix>
               <ListGroup.ItemContent>
-                <ListGroup.ItemTitle>Size and fit</ListGroup.ItemTitle>
+                <ListGroup.ItemTitle>
+                  {check?.ok || isPending ? "Size" : "Size and fit"}
+                </ListGroup.ItemTitle>
               </ListGroup.ItemContent>
               <ListGroup.ItemSuffix>
-                <Typography color="muted">The maker checks</Typography>
+                <Typography color="muted" className="tabular-nums">
+                  {isPending
+                    ? "Checking…"
+                    : check?.ok
+                      ? formatSize(check.sizeMm)
+                      : "The maker checks"}
+                </Typography>
               </ListGroup.ItemSuffix>
             </ListGroup.Item>
+            {check?.ok && check.parts > 1 ? (
+              <>
+                <Separator className="mx-4" />
+                <ListGroup.Item>
+                  <ListGroup.ItemPrefix>
+                    <SymbolView
+                      name={{ ios: "square.on.square", android: "layers" }}
+                      size={18}
+                      tintColor={muted}
+                      accessible={false}
+                    />
+                  </ListGroup.ItemPrefix>
+                  <ListGroup.ItemContent>
+                    <ListGroup.ItemTitle>Parts</ListGroup.ItemTitle>
+                  </ListGroup.ItemContent>
+                  <ListGroup.ItemSuffix>
+                    <Typography color="muted" className="tabular-nums">
+                      {check.parts}
+                    </Typography>
+                  </ListGroup.ItemSuffix>
+                </ListGroup.Item>
+              </>
+            ) : null}
           </ListGroup>
         </View>
+
+        {issues.map((issue) => (
+          <View key={issue} className="flex-row gap-2 px-1">
+            <SymbolView
+              name={{ ios: "exclamationmark.triangle", android: "warning" }}
+              size={15}
+              tintColor={warning}
+              accessible={false}
+            />
+            <Typography type="body-sm" className="flex-1 text-warning">
+              {ISSUE_MESSAGES[issue]}
+            </Typography>
+          </View>
+        ))}
+        {check && !check.ok && check.reason === "unreadable" ? (
+          <Typography type="body-sm" color="muted" className="px-1">
+            We couldn't read this file. You can still save it, and your maker
+            will check it.
+          </Typography>
+        ) : null}
 
         <View className="flex-row gap-2 px-1">
           <SymbolView

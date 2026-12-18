@@ -1,20 +1,28 @@
 "use client";
 
 import {
+  Alert,
   Button,
   Description,
   FieldError,
   Input,
   Label,
   Modal,
+  Spinner,
   Tabs,
   TextField,
   toast,
 } from "@heroui/react";
+import {
+  checkModel,
+  formatSize,
+  ISSUE_MESSAGES,
+  type ModelCheck,
+} from "@tinkroo/mesh";
 import { formatBytes } from "@web/lib/format";
 import { linkedModel, parseModelLink } from "@web/lib/model-link";
 import { FileUp } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useRef, useState, useTransition } from "react";
 import { MAX_NAME, useCustomerStore } from "../../components/customer-store";
 
 const FILE_TYPES = ".stl,.3mf,.obj,.step,.stp";
@@ -46,6 +54,8 @@ export function AddModelModal({
   const [linkError, setLinkError] = useState<string>();
   const [file, setFile] = useState<File>();
   const [fileName, setFileName] = useState("");
+  const [check, setCheck] = useState<ModelCheck>();
+  const [isPending, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const parsed = parseModelLink(link);
@@ -56,6 +66,7 @@ export function AddModelModal({
     setLinkError(undefined);
     setFile(undefined);
     setFileName("");
+    setCheck(undefined);
   };
 
   const close = () => {
@@ -98,11 +109,24 @@ export function AddModelModal({
         source: file.name,
         hex: "#e7e5e4",
         fileCount: 1,
+        sizeMm: check?.ok ? check.sizeMm : undefined,
       }),
     );
   };
 
-  const canSave = tab === "link" ? link.trim().length > 0 : Boolean(file);
+  const canSave =
+    tab === "link" ? link.trim().length > 0 : Boolean(file) && !isPending;
+
+  /** Reads the file here in the browser; nothing is uploaded. */
+  const pick = (picked: File) => {
+    setFile(picked);
+    setFileName(nameFromFile(picked.name));
+    setCheck(undefined);
+    startTransition(async () => {
+      const bytes = new Uint8Array(await picked.arrayBuffer());
+      setCheck(checkModel(picked.name, bytes));
+    });
+  };
 
   return (
     <Modal.Backdrop
@@ -181,8 +205,7 @@ export function AddModelModal({
                     onChange={(e) => {
                       const picked = e.target.files?.[0];
                       if (!picked) return;
-                      setFile(picked);
-                      setFileName(nameFromFile(picked.name));
+                      pick(picked);
                       e.target.value = "";
                     }}
                   />
@@ -209,6 +232,38 @@ export function AddModelModal({
                       </>
                     )}
                   </Button>
+                  {isPending ? (
+                    <p className="flex items-center gap-2 text-sm text-muted">
+                      <Spinner color="current" size="sm" />
+                      Checking your file…
+                    </p>
+                  ) : check?.ok ? (
+                    <>
+                      <p className="text-sm text-muted tabular-nums">
+                        {formatSize(check.sizeMm)}
+                        {check.parts > 1 ? ` · ${check.parts} parts` : ""}
+                      </p>
+                      {check.issues.length > 0 ? (
+                        <Alert status="warning">
+                          <Alert.Indicator />
+                          <Alert.Content>
+                            <Alert.Title>Worth a look</Alert.Title>
+                            {check.issues.map((issue) => (
+                              <Alert.Description key={issue}>
+                                {ISSUE_MESSAGES[issue]}
+                              </Alert.Description>
+                            ))}
+                          </Alert.Content>
+                        </Alert>
+                      ) : null}
+                    </>
+                  ) : check ? (
+                    <p className="text-sm text-muted">
+                      {check.reason === "unreadable"
+                        ? "We couldn't read this file. You can still save it, and your maker will check it."
+                        : "Your maker will check the size and fit."}
+                    </p>
+                  ) : null}
                   {file ? (
                     <TextField
                       value={fileName}
