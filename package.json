@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "turbo run dev",
-    "dev:web": "turbo run dev:web",
-    "dev:mobile": "turbo run dev:mobile",
+    "dev:web": "turbo run @tinkroo/web#dev",
+    "dev:mobile": "turbo run @tinkroo/mobile#dev",
     "ios": "turbo run ios",
     "android": "turbo run android",
     "eas": "pnpm --filter @tinkroo/mobile exec eas",

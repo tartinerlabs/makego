@@ -2,10 +2,6 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    "dev:web": {
-      "cache": false,
-      "persistent": true
-    },
     "build": {
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "env": [

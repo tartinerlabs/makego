@@ -67,7 +67,6 @@
   },
   "scripts": {
     "dev": "APP_VARIANT=development expo start",
-    "dev:mobile": "pnpm run dev",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "APP_VARIANT=development expo run:android",
     "ios": "APP_VARIANT=development expo run:ios",
