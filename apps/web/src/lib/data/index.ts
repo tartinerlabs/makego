@@ -1044,7 +1044,7 @@ function toRequest(s: Snapshot, row: OrderRow): Request {
           ? "customer_cancelled"
           : "other_owner"
         : undefined,
-    customerArea: userRow(s, row.customerId).area,
+    customerArea: row.pickupArea,
     distanceKm: myCandidate(s, row)?.distanceKm ?? 0,
     otherOwners: row.candidates.length - 1,
     clearedOwners: row.candidates.filter((c) => c.state === "cleared").length,
@@ -1156,7 +1156,7 @@ function toJob(s: Snapshot, row: OrderRow): Job {
       name: displayName(customer),
       firstName: customer.firstName,
       initials: customer.initials,
-      area: customer.area,
+      area: row.pickupArea,
       distanceKm: myCandidate(s, row)?.distanceKm ?? 0,
       ordersCount: s.orderCounts[customer.id] ?? 0,
     },
@@ -2691,7 +2691,14 @@ export async function setLinePrinted(
   if (!row.lines.some((l) => l.id === lineId))
     return fail("invalid_input", "That model isn't in this order.");
   const at = new Date();
-  await postgres.transaction(async (tx) => {
+  const saved = await postgres.transaction(async (tx) => {
+    // Recheck under the lock: a release or Ready may have landed meanwhile
+    const current = await lockOrder(tx, id);
+    if (
+      current?.makerUserId !== s.me ||
+      (current.status !== "accepted" && current.status !== "printing")
+    )
+      return false;
     await tx
       .update(orderLines)
       .set({ printedAt: printed ? at : null })
@@ -2700,8 +2707,9 @@ export async function setLinePrinted(
       .update(orderTable)
       .set({ updatedAt: at })
       .where(eq(orderTable.id, id));
+    return true;
   });
-  return ok;
+  return saved ? ok : fail("invalid_state", "This job is past printing.");
 }
 
 export async function markReady(
@@ -2722,6 +2730,14 @@ export async function markReady(
   if (!pickupWindow) return fail("invalid_input", "Choose a pickup window.");
   const at = new Date();
   const ready = await postgres.transaction(async (tx) => {
+    // Recheck under the lock, so an untick that landed meanwhile counts
+    await lockOrder(tx, id);
+    const [unprinted] = await tx
+      .select({ id: orderLines.id })
+      .from(orderLines)
+      .where(and(eq(orderLines.orderId, id), isNull(orderLines.printedAt)))
+      .limit(1);
+    if (unprinted) return "unprinted" as const;
     const moved = await setStatus(
       tx,
       id,
@@ -2742,6 +2758,11 @@ export async function markReady(
       );
     return moved;
   });
+  if (ready === "unprinted")
+    return fail(
+      "invalid_state",
+      `Tick all ${plural(row.lines.length, "model")} as printed first.`,
+    );
   return ready
     ? ok
     : fail("invalid_state", "Start printing before marking it ready.");
