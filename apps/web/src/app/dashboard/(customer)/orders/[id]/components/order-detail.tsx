@@ -14,6 +14,7 @@ import {
   formatDay,
   formatDimensions,
   formatSgd,
+  REPORT_LABEL,
 } from "@web/lib/format";
 import { Check, Clock, Lock, MapPin, MessageCircle } from "lucide-react";
 import Link from "next/link";
@@ -22,11 +23,11 @@ import type { ReactNode } from "react";
 import { CancelOrderButton } from "./cancel-order-button";
 import { ConfirmCollectedButton } from "./confirm-collected-button";
 import {
+  ChangePickupButton,
   DeclinePriceButton,
   PayButton,
   PrintAgainButton,
   RateButton,
-  REPORT_LABEL,
   ReceiptButton,
   ReportButton,
 } from "./order-actions";
@@ -389,11 +390,17 @@ function PickupCard({ order, makerName }: { order: Order; makerName: string }) {
             </div>
           ) : null}
         </Card.Content>
-        {order.handedOverAt ? (
-          <Card.Footer>
+        <Card.Footer>
+          {order.handedOverAt ? (
             <ConfirmCollectedButton orderId={order.id} />
-          </Card.Footer>
-        ) : null}
+          ) : (
+            <ChangePickupButton
+              orderId={order.id}
+              makerName={makerName}
+              current={order.pickup.window}
+            />
+          )}
+        </Card.Footer>
       </Card>
     );
   }

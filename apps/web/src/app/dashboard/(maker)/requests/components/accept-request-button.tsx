@@ -372,7 +372,7 @@ export function AcceptRequestButton({
                   />
                   <span>
                     {request.otherOwners > 0
-                      ? `Sent to you and ${plural(request.otherOwners, "other maker")}. The first to accept gets it.`
+                      ? `Sent to you and ${plural(request.otherOwners, "other Maker")}. The first to accept gets it.`
                       : "Sent to you only."}{" "}
                     <span className="font-mono tabular-nums">
                       {expiresIn(request.expiresAt, now).text}

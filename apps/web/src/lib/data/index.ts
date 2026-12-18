@@ -502,7 +502,7 @@ export async function getMyOrder(id: string): Promise<Order | null> {
 function acceptedBy(row: OrderRow, at: string) {
   const ownerId =
     row.releases.find((r) => r.acceptedAt === at)?.ownerId ?? row.ownerId;
-  return ownerId ? userRow(ownerId).firstName : "A maker";
+  return ownerId ? userRow(ownerId).firstName : "A Maker";
 }
 
 /**
@@ -562,18 +562,18 @@ export async function listMyNotifications(): Promise<OrderNotification[]> {
         add(
           "expired",
           e.at,
-          "No one accepted in 24 h. Choose other makers.",
+          "No one accepted in 24 h. Choose other Makers.",
           e.at,
         );
       } else if (e.status === "released") {
         const release = row.releases.find((r) => r.at === e.at);
         const name = release
           ? userRow(release.ownerId).firstName
-          : "Your maker";
+          : "Your Maker";
         add(
           "released",
           e.at,
-          `${name} released the order. Choose other makers.`,
+          `${name} released the order. Choose other Makers.`,
           e.at,
         );
       }
@@ -1404,13 +1404,13 @@ export async function sendRequest(input: {
     return fail("invalid_input", "Pick one of the colours on offer.");
   const ownerIds = [...new Set(input.ownerIds)];
   if (ownerIds.length === 0 || ownerIds.length > MAX_MAKERS_FIRST)
-    return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_FIRST} makers.`);
+    return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_FIRST} Makers.`);
   const lines = input.lines.map(toLineRow);
   const { eligible } = nearbyMakers(lines, []);
   if (ownerIds.some((id) => !eligible.some((m) => m.id === id)))
     return fail(
       "invalid_input",
-      "One of those makers can't print this order. Choose again.",
+      "One of those Makers can't print this order. Choose again.",
     );
   const at = nowIso();
   const id = nextOrderId();
@@ -1452,16 +1452,16 @@ export async function chooseMakersAgain(
   const row = myOrderRow(id);
   if (!row) return fail("not_found", "Order not found.");
   if (row.status !== "expired" && row.status !== "released")
-    return fail("invalid_state", "This order is already with a maker.");
+    return fail("invalid_state", "This order is already with a Maker.");
   const chosen = [...new Set(ownerIds)];
   if (chosen.length === 0 || chosen.length > MAX_MAKERS_AGAIN)
-    return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_AGAIN} makers.`);
+    return fail("invalid_input", `Choose 1 to ${MAX_MAKERS_AGAIN} Makers.`);
   const asked = alreadyAsked(row);
   const { eligible } = nearbyMakers(row.lines, asked);
   if (chosen.some((ownerId) => !eligible.some((m) => m.id === ownerId)))
     return fail(
       "invalid_input",
-      "One of those makers can't print this order. Choose again.",
+      "One of those Makers can't print this order. Choose again.",
     );
   const at = nowIso();
   row.askedBefore = asked;
@@ -1536,7 +1536,7 @@ export async function rateOrder(
   const row = myOrderRow(id);
   if (!row) return fail("not_found", "Order not found.");
   if (row.status !== "collected" || !row.ownerId)
-    return fail("invalid_state", "You can rate your maker after you collect.");
+    return fail("invalid_state", "You can rate your Maker after you collect.");
   if (row.rating)
     return fail("invalid_state", "You've already rated this order.");
   if (!Number.isInteger(input.stars) || input.stars < 1 || input.stars > 5)

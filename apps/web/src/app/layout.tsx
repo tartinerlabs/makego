@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://tinkroo.com"),
   title: { template: `%s | ${brand.name}`, default: brand.name },
-  description: "3D prints from makers near you",
+  description: "3D prints from Makers near you",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

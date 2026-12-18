@@ -351,7 +351,7 @@ function Closed({ request: r }: { request: Request }) {
     r.state === "declined"
       ? [
           "You declined this request",
-          "The customer can still get it from the other makers they asked.",
+          "The customer can still get it from the other Makers they asked.",
         ]
       : r.state === "expired"
         ? [

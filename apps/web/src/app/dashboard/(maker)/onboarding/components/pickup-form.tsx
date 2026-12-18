@@ -126,7 +126,7 @@ export function PickupForm({
                   ))}
                 </ListBox>
               </Select.Popover>
-              <Description>Shown to customers choosing a maker</Description>
+              <Description>Shown to customers choosing a Maker</Description>
               <FieldError>{areaError}</FieldError>
             </Select>
           ) : (

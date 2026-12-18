@@ -1,4 +1,4 @@
-import type { Order, OrderStatus } from "@web/lib/data/types";
+import type { Order, OrderStatus, ReportReason } from "@web/lib/data/types";
 
 const SG = "Asia/Singapore";
 
@@ -54,6 +54,13 @@ export function formatMinutes(minutes: number) {
   const m = minutes % 60;
   return h ? `${h} h ${String(m).padStart(2, "0")} m` : `${m} m`;
 }
+
+export const REPORT_LABEL: Record<ReportReason, string> = {
+  wrong_print: "Print doesn't match what I ordered",
+  broken_or_missing: "Broken or missing pieces",
+  no_show: "Maker didn't turn up",
+  other: "Something else",
+};
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   requested: "Requested",
