@@ -1,4 +1,5 @@
 import { authClient } from "@mobile/lib/auth-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "heroui-native";
 import { useTransition } from "react";
 
@@ -8,6 +9,7 @@ import { useTransition } from "react";
  */
 export function useGoogleLogin(onLoggedIn?: () => void) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
 
   const login = () =>
@@ -25,7 +27,11 @@ export function useGoogleLogin(onLoggedIn?: () => void) {
         // Closing the Google browser also resolves without an error, so only
         // treat it as a login once a session really exists. Cancel: do nothing.
         const { data } = await authClient.getSession();
-        if (data?.user) onLoggedIn?.();
+        if (!data?.user) return;
+        // Queries made while logged out hold UNAUTHORIZED errors (Orders shows
+        // "Log in to see your orders"). Reset them so they fetch as this user.
+        queryClient.resetQueries();
+        onLoggedIn?.();
       } catch {
         toast.show({ label: "Couldn't log in" });
       }
