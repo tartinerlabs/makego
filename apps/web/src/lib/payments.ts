@@ -492,6 +492,14 @@ export async function applyDispute(dispute: Stripe.Dispute) {
   // Not a Tinkroo destination charge, or the transfer is already reversed
   // (for example by an earlier refund)
   if (!transfer || transfer.amount_reversed >= transfer.amount) return true;
+  // Already reversed for this dispute. Checked before working out the amount,
+  // which shrinks after the first reversal and would then clash with the
+  // idempotency key on a redelivery.
+  const reversals = await stripe.transfers.listReversals(transfer.id, {
+    limit: 100,
+  });
+  if (reversals.data.some((r) => r.metadata?.disputeId === dispute.id))
+    return true;
   // The Maker's share of the disputed amount; Tinkroo covers its own fee
   const makerShare = charge.amount - (charge.application_fee_amount ?? 0);
   const amount = Math.min(
