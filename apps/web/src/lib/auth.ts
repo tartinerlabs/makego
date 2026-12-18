@@ -1,6 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { expo } from "@better-auth/expo";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import { db } from "@web/db";
 import * as schema from "@web/db/schema/auth";
 import { betterAuth } from "better-auth";

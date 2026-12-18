@@ -1,4 +1,4 @@
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";

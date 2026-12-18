@@ -236,12 +236,12 @@ importers:
       '@lodev09/react-native-true-sheet':
         specifier: 4.2.1
         version: 4.2.1(d4a3dd78daf4967460e8a35c4f4e3da8)
-      '@repo/brand':
-        specifier: workspace:*
-        version: link:../../packages/brand
       '@tanstack/react-query':
         specifier: 5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.0)
+      '@tinkroo/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@trpc/client':
         specifier: 11.36.11
         version: 11.36.11(@trpc/server@11.36.11(@types/ws@7.4.7)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@6.0.3))(typescript@6.0.3)
@@ -426,7 +426,7 @@ importers:
       '@neon/config':
         specifier: 1.14.18
         version: 1.14.18
-      '@repo/brand':
+      '@tinkroo/brand':
         specifier: workspace:*
         version: link:../../packages/brand
       '@trpc/server':

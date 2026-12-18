@@ -8,7 +8,7 @@ import {
 import { ModelTile } from "@mobile/components/model-tile";
 import { useSaved } from "@mobile/data/store";
 import { authClient } from "@mobile/lib/auth-client";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Card, Typography, useThemeColor } from "heroui-native";

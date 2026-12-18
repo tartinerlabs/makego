@@ -8,7 +8,7 @@ import {
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useGoogleLogin } from "@mobile/lib/login";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import { useAssets } from "expo-asset";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";

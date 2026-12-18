@@ -1,4 +1,4 @@
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import { Providers } from "@web/components/providers";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";

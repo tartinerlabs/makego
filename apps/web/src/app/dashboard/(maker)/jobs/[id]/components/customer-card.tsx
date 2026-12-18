@@ -1,6 +1,6 @@
 import { Avatar, Card, Chip } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import type { Job } from "@web/lib/data/types";
 import { formatKm } from "@web/lib/format";
 import { MessageSquare } from "lucide-react";

@@ -9,7 +9,7 @@ import {
   Label,
   TextField,
 } from "@heroui/react";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import { Check, CircleAlert, Printer, ShoppingBag } from "lucide-react";
 import {
   type ReactNode,

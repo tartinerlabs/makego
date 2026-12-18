@@ -3,7 +3,7 @@ import { AccountToolbar } from "@mobile/components/account-button";
 import { ModelTile } from "@mobile/components/model-tile";
 import { useCart, useSaved } from "@mobile/data/store";
 import type { SavedModel } from "@mobile/data/types";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import * as DocumentPicker from "expo-document-picker";
 import { Link, router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";

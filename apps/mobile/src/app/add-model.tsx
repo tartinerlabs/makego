@@ -1,5 +1,5 @@
 import { Button, Host, Text } from "@expo/ui";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";

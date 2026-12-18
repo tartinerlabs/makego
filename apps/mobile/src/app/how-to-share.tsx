@@ -1,6 +1,6 @@
 import { Button, Host, Text } from "@expo/ui";
 import { controlSize, frame } from "@expo/ui/swift-ui/modifiers";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import { router } from "expo-router";
 import { Typography, useThemeColor } from "heroui-native";
 import { Platform, View } from "react-native";

@@ -1,5 +1,5 @@
 import { Link } from "@heroui/react";
-import brand from "@repo/brand";
+import brand from "@tinkroo/brand";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Terms" };

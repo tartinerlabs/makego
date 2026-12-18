@@ -9,8 +9,8 @@ import {
   requestNotifications,
   useNotificationStatus,
 } from "@mobile/lib/notifications";
-import brand from "@repo/brand";
 import { useQueryClient } from "@tanstack/react-query";
+import brand from "@tinkroo/brand";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { openBrowserAsync } from "expo-web-browser";
