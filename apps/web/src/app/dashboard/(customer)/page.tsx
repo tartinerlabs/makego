@@ -3,7 +3,7 @@ import { StatusChip } from "@web/components/status-chip";
 import { listMyOrders, type Order } from "@web/lib/data";
 import { formatSgd, isActive } from "@web/lib/format";
 import { ChevronRight } from "lucide-react";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CartAndSaved } from "./components/cart-and-saved";
@@ -31,11 +31,13 @@ export default function OverviewPage() {
   );
 }
 
-const orderHref = (o: Order, rest = "") =>
-  `/dashboard/orders/${encodeURIComponent(o.id)}${rest}`;
+const orderHref = (o: Order, rest: "" | "/makers" | "/chat" = "") =>
+  `/dashboard/orders/${encodeURIComponent(o.id)}${rest}` as const;
 
 /** The one thing the customer should do next on an order, if any. */
-function nextStep(o: Order): { text: string; href: string } | null {
+function nextStep(
+  o: Order,
+): { text: string; href: ReturnType<typeof orderHref> } | null {
   if (o.status === "accepted" && o.quote && !o.payment)
     return {
       text: `Pay ${formatSgd(o.quote.totalCents + o.serviceFeeCents)} so ${o.owner?.name ?? "the Maker"} can start`,
@@ -118,7 +120,13 @@ async function Orders() {
   );
 }
 
-function Row({ href, children }: { href: string; children: React.ReactNode }) {
+function Row<T extends string>({
+  href,
+  children,
+}: {
+  href: Route<T>;
+  children: React.ReactNode;
+}) {
   return (
     <li>
       <Link

@@ -1,6 +1,9 @@
 import { Avatar, Breadcrumbs, Card, Skeleton } from "@heroui/react";
 import { ChatThread } from "@web/components/chat-thread";
-import { sendOrderMessageAction } from "@web/lib/actions";
+import {
+  markOrderChatReadAction,
+  sendOrderMessageAction,
+} from "@web/lib/actions";
 import { getMyOrder, getMyOrderChat } from "@web/lib/data";
 import { formatDay } from "@web/lib/format";
 import type { Metadata } from "next";
@@ -11,9 +14,7 @@ export const metadata: Metadata = { title: "Messages" };
 
 export default function OrderChatPage({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: PageProps<"/dashboard/orders/[id]/chat">) {
   return (
     <div className="flex flex-col gap-4 pt-6">
       <Suspense fallback={<Skeleton className="h-192 rounded-2xl" />}>
@@ -26,12 +27,11 @@ export default function OrderChatPage({
 /** "Jun Hao T." -> "Jun Hao" */
 const firstName = (name: string) => name.replace(/\s+\S\.$/, "");
 
-async function OrderChat({ params }: { params: Promise<{ id: string }> }) {
+async function OrderChat({
+  params,
+}: Pick<PageProps<"/dashboard/orders/[id]/chat">, "params">) {
   const { id } = await params;
-  // The chat marks the Maker's messages read, so read the order (and its
-  // unread count) first.
-  const order = await getMyOrder(id);
-  const chat = order?.owner ? await getMyOrderChat(id) : null;
+  const [order, chat] = await Promise.all([getMyOrder(id), getMyOrderChat(id)]);
   if (!order?.owner || !chat) notFound();
   const owner = order.owner;
   const name = firstName(owner.name);
@@ -72,6 +72,7 @@ async function OrderChat({ params }: { params: Promise<{ id: string }> }) {
         <ChatThread
           threadId={id}
           send={sendOrderMessageAction}
+          markRead={markOrderChatReadAction}
           messages={chat.messages}
           firstUnreadId={chat.firstUnreadId}
           otherName={name}

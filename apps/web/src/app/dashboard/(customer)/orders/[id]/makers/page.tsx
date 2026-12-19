@@ -1,4 +1,4 @@
-import { Breadcrumbs } from "@heroui/react";
+import { Breadcrumbs, Skeleton } from "@heroui/react";
 import { getMyOrder } from "@web/lib/data";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -9,19 +9,19 @@ export const metadata: Metadata = { title: "Choose Makers again" };
 
 export default function ChooseAgainPage({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: PageProps<"/dashboard/orders/[id]/makers">) {
   return (
     <div className="flex flex-col gap-6 pt-6">
-      <Suspense>
+      <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
         <ChooseAgain params={params} />
       </Suspense>
     </div>
   );
 }
 
-async function ChooseAgain({ params }: { params: Promise<{ id: string }> }) {
+async function ChooseAgain({
+  params,
+}: Pick<PageProps<"/dashboard/orders/[id]/makers">, "params">) {
   const { id } = await params;
   const order = await getMyOrder(id);
   if (!order) notFound();

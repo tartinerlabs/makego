@@ -9,6 +9,7 @@ import {
 } from "@heroui-pro/react";
 import { listMyOrders, type Order } from "@web/lib/data";
 import { Box } from "lucide-react";
+import { io } from "next/cache";
 import Link from "next/link";
 import { type OrderRow, OrdersTable } from "./orders-table";
 
@@ -84,6 +85,7 @@ export async function OrdersOverview() {
   }
 
   // Read after the data so the time is per request, not prerendered
+  await io();
   const now = Date.now();
   return <OrdersTable orders={orders.map((o) => toRow(o, now))} />;
 }

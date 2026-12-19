@@ -16,7 +16,7 @@ export function AcceptedBanner({
   postalCode: string;
 }) {
   const { customer } = job;
-  const jobHref = `/dashboard/jobs/${job.id}`;
+  const jobHref = `/dashboard/jobs/${job.id}` as const;
 
   return (
     <Card role="status" aria-label="Accepted and cleared" className="gap-4">

@@ -15,7 +15,6 @@ import {
 import { savePricesAction } from "@web/lib/actions";
 import type { MakerPrices, Material, MaterialId } from "@web/lib/data/types";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 
 type Props = {
@@ -62,7 +61,6 @@ export function PricesForm({ materials, prices, next }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   const set = (key: Key) => (v: number) =>
     setValues((prev) => ({ ...prev, [key]: v }));
@@ -78,28 +76,27 @@ export function PricesForm({ materials, prices, next }: Props) {
       return;
     }
     startTransition(async () => {
-      const result = await savePricesAction({
-        minOrderCents: cents(values.minOrder),
-        setupFeeCents: cents(values.setupFee),
-        perGramCents: Object.fromEntries(
-          materials.map((m) => [m.id, cents(perGram[m.id] ?? Number.NaN)]),
-        ),
-        longPrintPerHourCents: cents(values.longPrint),
-        multiColourPerModelCents: cents(values.multiColour),
-        urgentPercent: values.urgent,
-        bulk:
-          hasPieces && hasPrice
-            ? {
-                pieces: values.bulkPieces,
-                totalCents: cents(values.bulkPrice),
-              }
-            : undefined,
-      });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      router.push(next);
+      const result = await savePricesAction(
+        {
+          minOrderCents: cents(values.minOrder),
+          setupFeeCents: cents(values.setupFee),
+          perGramCents: Object.fromEntries(
+            materials.map((m) => [m.id, cents(perGram[m.id] ?? Number.NaN)]),
+          ),
+          longPrintPerHourCents: cents(values.longPrint),
+          multiColourPerModelCents: cents(values.multiColour),
+          urgentPercent: values.urgent,
+          bulk:
+            hasPieces && hasPrice
+              ? {
+                  pieces: values.bulkPieces,
+                  totalCents: cents(values.bulkPrice),
+                }
+              : undefined,
+        },
+        next,
+      );
+      if (!result.ok) setError(result.error);
     });
   }
 

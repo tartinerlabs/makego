@@ -3,8 +3,7 @@
 import { Alert, AlertDialog, Button, Card, Switch } from "@heroui/react";
 import { AlertSettings } from "@web/app/dashboard/(maker)/requests/components/alert-settings";
 import { setAcceptingJobsAction } from "@web/lib/actions";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 type Props = {
   canGoLive: boolean;
@@ -20,11 +19,11 @@ export function GoLiveCard({
   area,
   emailAlerts,
 }: Props) {
-  const [on, setOn] = useState(acceptingJobs);
+  // Shows the new value while saving; the server's value takes over after
+  const [on, setOn] = useOptimistic(acceptingJobs);
   const [error, setError] = useState<string | null>(null);
   const [confirmOff, setConfirmOff] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   // Turning it off asks first
   function change(next: boolean) {
@@ -33,16 +32,15 @@ export function GoLiveCard({
   }
 
   function apply(next: boolean) {
-    setOn(next);
     setError(null);
     startTransition(async () => {
-      const result = await setAcceptingJobsAction(next);
-      if (!result.ok) {
-        setOn(!next);
-        setError(result.error);
-        return;
-      }
-      if (next) router.push("/dashboard/requests?live=1");
+      setOn(next);
+      // Turning on goes to the requests board
+      const result = await setAcceptingJobsAction(
+        next,
+        next ? "/dashboard/requests?live=1" : undefined,
+      );
+      if (!result.ok) setError(result.error);
     });
   }
 

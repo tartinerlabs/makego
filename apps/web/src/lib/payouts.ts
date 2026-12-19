@@ -13,6 +13,7 @@
  * losses (negative balances) the Maker can't repay.
  */
 
+import "server-only";
 import { db } from "@web/db";
 import { makerProfiles } from "@web/db/schema/makers";
 import { getStripe } from "@web/lib/stripe";

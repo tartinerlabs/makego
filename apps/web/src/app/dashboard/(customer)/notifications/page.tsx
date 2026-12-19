@@ -9,6 +9,7 @@ import {
 import { listMyNotifications } from "@web/lib/data";
 import { Bell } from "lucide-react";
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { NotificationList } from "./components/notification-list";
 
@@ -51,5 +52,6 @@ async function Notifications() {
     );
   }
   // Read after the data so the time is per request, not prerendered
+  await io();
   return <NotificationList items={items} now={Date.now()} />;
 }

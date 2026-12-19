@@ -17,15 +17,15 @@ import {
 } from "@heroui/react";
 import { saveMakerProfileAction } from "@web/lib/actions";
 import type { MakerKind, MakerProfile } from "@web/lib/data/types";
+import type { Route } from "next";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 
 type Props = {
   profile?: MakerProfile;
   /** Where to go after saving. */
   next: string;
-  cancelHref: string;
+  cancelHref: Route;
 };
 
 export function ProfileForm({ profile, next, cancelHref }: Props) {
@@ -37,7 +37,6 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
   const [phone, setPhone] = useState(profile?.phone ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,19 +46,18 @@ export function ProfileForm({ profile, next, cancelHref }: Props) {
       return;
     }
     startTransition(async () => {
-      const result = await saveMakerProfileAction({
-        displayName,
-        kind,
-        uen: kind === "business" ? uen : undefined,
-        yearsExperience: Number.isNaN(years) ? undefined : years,
-        hours,
-        phone,
-      });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      router.push(next);
+      const result = await saveMakerProfileAction(
+        {
+          displayName,
+          kind,
+          uen: kind === "business" ? uen : undefined,
+          yearsExperience: Number.isNaN(years) ? undefined : years,
+          hours,
+          phone,
+        },
+        next,
+      );
+      if (!result.ok) setError(result.error);
     });
   }
 

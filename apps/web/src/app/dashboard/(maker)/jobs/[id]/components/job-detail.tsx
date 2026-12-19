@@ -177,9 +177,7 @@ function EndedCard({ job }: { job: Job }) {
 /** One accepted order, from the owner's side. */
 export async function JobDetail({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: Pick<PageProps<"/dashboard/jobs/[id]">, "params">) {
   const { id } = await params;
   const job = await getJob(id);
   if (!job) notFound();

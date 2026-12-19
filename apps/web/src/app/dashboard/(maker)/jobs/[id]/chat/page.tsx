@@ -7,9 +7,7 @@ export const metadata: Metadata = { title: "Job chat" };
 
 export default function JobChatPage({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: PageProps<"/dashboard/jobs/[id]/chat">) {
   return (
     <Suspense fallback={<ChatSkeleton />}>
       <JobChatView params={params} />

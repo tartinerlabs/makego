@@ -8,10 +8,7 @@ export const metadata: Metadata = { title: "Order" };
 export default function OrderPage({
   params,
   searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+}: PageProps<"/dashboard/orders/[id]">) {
   return (
     <div className="pt-6">
       <Suspense fallback={<DetailSkeleton />}>

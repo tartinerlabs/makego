@@ -1,4 +1,11 @@
-import { Alert, buttonVariants, Card, Chip, Link } from "@heroui/react";
+import {
+  Alert,
+  buttonVariants,
+  Card,
+  Chip,
+  Link,
+  Skeleton,
+} from "@heroui/react";
 import type { Material, OwnerProfile } from "@web/lib/data";
 import {
   getJob,
@@ -10,6 +17,7 @@ import {
   listRequests,
 } from "@web/lib/data";
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import NextLink from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AcceptedBanner } from "./components/accepted-banner";
@@ -32,7 +40,7 @@ export default function RequestsPage({
             gets the job.
           </p>
         </div>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Skeleton className="h-7 w-44 rounded-full" />}>
           <AcceptingStatus />
         </Suspense>
       </header>
@@ -43,7 +51,7 @@ export default function RequestsPage({
           </Suspense>
         </div>
         <aside aria-label="Your setup" className="flex flex-col gap-6">
-          <Suspense fallback={null}>
+          <Suspense fallback={<Skeleton className="h-56 rounded-2xl" />}>
             <SetupSummary />
           </Suspense>
           <Card>
@@ -181,6 +189,8 @@ async function RequestsData({
     accepted.status !== "released" &&
     accepted.status !== "cancelled";
 
+  // Read the clock at request time, not in a prerender
+  await io();
   return (
     <div className="flex flex-col gap-4">
       {justLive && profile.acceptingJobs && (

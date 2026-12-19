@@ -1,7 +1,7 @@
 import { Alert, Avatar, Breadcrumbs, Card, Chip, Link } from "@heroui/react";
 import { ChatThread } from "@web/components/chat-thread";
 import { StatusChip } from "@web/components/status-chip";
-import { sendChatMessageAction } from "@web/lib/actions";
+import { markJobChatReadAction, sendChatMessageAction } from "@web/lib/actions";
 import { getJob, getJobChat, type Job, type JobChat } from "@web/lib/data";
 import { formatDateTime, formatDay, formatMinutes } from "@web/lib/format";
 import { Check, Clock, Lock } from "lucide-react";
@@ -17,9 +17,7 @@ const Num = ({ children }: { children: ReactNode }) => (
 
 export async function JobChatView({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: Pick<PageProps<"/dashboard/jobs/[id]/chat">, "params">) {
   const { id } = await params;
   const [job, chat] = await Promise.all([getJob(id), getJobChat(id)]);
   if (!job || !chat) notFound();
@@ -123,6 +121,7 @@ export async function JobChatView({
           <ChatThread
             threadId={job.id}
             send={sendChatMessageAction}
+            markRead={markJobChatReadAction}
             messages={chat.messages}
             firstUnreadId={chat.firstUnreadId}
             otherName={chat.customer.firstName}

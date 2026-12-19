@@ -1,18 +1,12 @@
-"use client";
-
-import { Breadcrumbs, RouterProvider } from "@heroui/react";
-import { useRouter } from "next/navigation";
+import { Breadcrumbs } from "@heroui/react";
 
 export function OrderBreadcrumbs({ id }: { id: string }) {
-  const router = useRouter();
   return (
-    <RouterProvider navigate={router.push}>
-      <Breadcrumbs className="mb-3">
-        <Breadcrumbs.Item href="/dashboard/orders">Orders</Breadcrumbs.Item>
-        <Breadcrumbs.Item>
-          <span className="font-mono tabular-nums">{id}</span>
-        </Breadcrumbs.Item>
-      </Breadcrumbs>
-    </RouterProvider>
+    <Breadcrumbs className="mb-3">
+      <Breadcrumbs.Item href="/dashboard/orders">Orders</Breadcrumbs.Item>
+      <Breadcrumbs.Item>
+        <span className="font-mono tabular-nums">{id}</span>
+      </Breadcrumbs.Item>
+    </Breadcrumbs>
   );
 }

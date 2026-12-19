@@ -8,6 +8,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { oAuthProxy } from "better-auth/plugins";
+import { revalidateTag } from "next/cache";
 
 export const auth = betterAuth({
   appName: brand.name,
@@ -43,6 +44,10 @@ export const auth = betterAuth({
             message:
               "You have paid orders that aren't finished yet. Collect or cancel them, then delete your account.",
           });
+      },
+      // A deleted Maker's stock no longer counts toward the cached order options
+      afterDelete: async () => {
+        revalidateTag("order-options", { expire: 0 });
       },
     },
   },

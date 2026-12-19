@@ -2,7 +2,10 @@ import { Link } from "@heroui/react";
 import brand from "@tinkroo/brand";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Terms" };
+export const metadata: Metadata = {
+  title: "Terms",
+  alternates: { canonical: "/terms" },
+};
 
 const sections = [
   {

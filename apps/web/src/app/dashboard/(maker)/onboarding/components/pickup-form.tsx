@@ -14,7 +14,6 @@ import {
 } from "@heroui/react";
 import { updatePickupLocationAction } from "@web/lib/actions";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 
 type Props = {
@@ -41,7 +40,6 @@ export function PickupForm({
   const [askArea, setAskArea] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   const shownArea = code.trim() === postalCode ? area : "";
 
@@ -50,17 +48,18 @@ export function PickupForm({
     setError(null);
     const postal = code.trim();
     startTransition(async () => {
-      const result = await updatePickupLocationAction({
-        postalCode: postal,
-        area: askArea && pickArea ? pickArea : undefined,
-      });
+      const result = await updatePickupLocationAction(
+        {
+          postalCode: postal,
+          area: askArea && pickArea ? pickArea : undefined,
+        },
+        next,
+      );
       if (!result.ok) {
         // A valid code we can't place: let the owner choose the area.
         if (/^\d{6}$/.test(postal)) setAskArea(true);
         setError(result.error);
-        return;
       }
-      router.push(next);
     });
   }
 

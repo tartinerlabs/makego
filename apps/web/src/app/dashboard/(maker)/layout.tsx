@@ -1,11 +1,12 @@
 import { AppShell } from "@web/components/app-shell";
-import { getOwnerNavCounts } from "@web/lib/data";
-import { type ReactNode, Suspense } from "react";
+import { getCurrentUser, getOwnerNavCounts } from "@web/lib/data";
+import { Suspense } from "react";
 
-export default function MakerLayout({ children }: { children: ReactNode }) {
+export default function MakerLayout({ children }: LayoutProps<"/dashboard">) {
   return (
     <AppShell
       side="owner"
+      user={getCurrentUser()}
       chips={{
         "/dashboard/requests": (
           <Suspense fallback={null}>
