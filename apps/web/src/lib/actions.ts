@@ -10,6 +10,9 @@ import { serializeOrder } from "@web/app/dashboard/(customer)/orders/[id]/search
 import * as data from "@web/lib/data";
 import type {
   ActionResult,
+  CustomerCartLine,
+  CustomerModel,
+  LocalCustomerItems,
   MakerPrices,
   MakerProfileInput,
   MaterialId,
@@ -52,6 +55,49 @@ function sitePath(path: string, fallback: Route): Route {
 }
 
 // ---------- customer ----------
+
+// Saved, the cart and the pickup postal code, kept in the account
+
+export async function saveModelAction(
+  model: CustomerModel & { savedAt?: string; photoKey?: string },
+) {
+  return done(data.saveModel(model));
+}
+
+export async function unsaveModelAction(modelId: string) {
+  return done(data.unsaveModel(modelId));
+}
+
+export async function renameSavedModelAction(modelId: string, name: string) {
+  return done(data.renameSavedModel(modelId, name));
+}
+
+export async function upsertCartLineAction(
+  line: Omit<CustomerCartLine, "model"> & { model: CustomerModel },
+) {
+  return done(data.upsertCartLine(line));
+}
+
+export async function setCartQuantityAction(modelId: string, quantity: number) {
+  return done(data.setCartQuantity(modelId, quantity));
+}
+
+export async function removeCartLineAction(modelId: string) {
+  return done(data.removeCartLine(modelId));
+}
+
+export async function clearCartAction() {
+  return done(data.clearCart());
+}
+
+export async function setPickupPostalCodeAction(postalCode: string) {
+  return done(data.setPickupPostalCode(postalCode));
+}
+
+/** What this browser kept before Saved and the cart moved to the account. */
+export async function mergeCustomerItemsAction(items: LocalCustomerItems) {
+  return done(data.mergeCustomerItems(items));
+}
 
 /** Pickup area for a postal code, or null if it isn't one we cover. Read only. */
 export async function areaForPostalCodeAction(postalCode: string) {

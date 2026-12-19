@@ -30,6 +30,9 @@ export type SavedModel = {
   /** Rough filament (g) and print time (min) for one set, used for estimates. */
   grams?: number;
   minutes?: number;
+  /** When and with which photo it was saved, so Undo puts it back as it was. */
+  savedAt?: string;
+  photoKey?: string;
 };
 
 export type CartLine = {

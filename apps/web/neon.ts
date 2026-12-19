@@ -8,6 +8,8 @@ export default defineConfig({
     "printer-photos": { access: "private" },
     // Photos in order chats; only the customer and the Maker see them
     "chat-photos": { access: "private" },
+    // Customers' own photos for saved models; only they see them
+    "saved-photos": { access: "private" },
   },
   // Branch policy: per-branch tuning
   branch: (branch) => {

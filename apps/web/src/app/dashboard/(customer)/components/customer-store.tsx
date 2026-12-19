@@ -1,6 +1,23 @@
 "use client";
 
-import type { MaterialId, NewRequestLine } from "@web/lib/data/types";
+import {
+  clearCartAction,
+  mergeCustomerItemsAction,
+  removeCartLineAction,
+  renameSavedModelAction,
+  saveModelAction,
+  setCartQuantityAction,
+  setPickupPostalCodeAction,
+  unsaveModelAction,
+  upsertCartLineAction,
+} from "@web/lib/actions";
+import type {
+  CustomerItems,
+  CustomerModel,
+  MaterialId,
+  NewRequestLine,
+} from "@web/lib/data/types";
+import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
 /**
@@ -23,6 +40,9 @@ export type SavedModel = {
   gramsEach?: number;
   minutesEach?: number;
   fileCount?: number;
+  /** When and with which photo it was saved, so Undo puts it back as it was. */
+  savedAt?: string;
+  photoKey?: string;
 };
 
 export type CartLine = {
@@ -41,35 +61,57 @@ export type Pickup = { postalCode: string; area: string };
 export const MAX_NAME = 80;
 export const MAX_QTY = 20;
 
+/** Only what the account keeps of a model. */
+const toCustomerModel = (m: SavedModel): CustomerModel => ({
+  id: m.id,
+  name: m.name,
+  source: m.source,
+  url: m.url,
+  hex: m.hex,
+  sizeMm: m.sizeMm,
+  fileCount: m.fileCount,
+});
+
+const toCustomerLine = (line: CartLine) => ({
+  model: toCustomerModel(line.model),
+  material: line.material,
+  colourId: line.colourId,
+  quantity: line.qty,
+  note: line.note,
+});
+
+/** Keys this browser used before Saved and the cart moved to the account. */
+const LOCAL_KEYS = {
+  saved: "tinkroo:saved",
+  cart: "tinkroo:cart",
+  pickup: "tinkroo:pickup",
+};
+
+function readLocal<T>(key: string): T | undefined {
+  try {
+    const stored = localStorage.getItem(key);
+    return stored ? (JSON.parse(stored) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Loads a JSON value kept in this browser and saves every change back.
- * `isLoaded` stays false until the first read, so pages can wait instead of
- * flashing the empty state.
+ * Moves what this browser kept before account sync into the account, once.
+ * The keys are removed only after the merge succeeds.
  */
-function usePersisted<T>(key: string, initial: T) {
-  const [value, setValue] = useState(initial);
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(key);
-      if (stored) setValue(JSON.parse(stored) as T);
-    } catch {
-      // A missing or unreadable value starts from `initial`.
-    }
-    setIsLoaded(true);
-  }, [key]);
-
-  const update = (next: (current: T) => T) =>
-    setValue((current) => {
-      const result = next(current);
-      try {
-        localStorage.setItem(key, JSON.stringify(result));
-      } catch {}
-      return result;
-    });
-
-  return [value, update, isLoaded] as const;
+async function mergeLocalItems() {
+  const saved = readLocal<SavedModel[]>(LOCAL_KEYS.saved) ?? [];
+  const cart = readLocal<CartLine[]>(LOCAL_KEYS.cart) ?? [];
+  const pickup = readLocal<Pickup | null>(LOCAL_KEYS.pickup);
+  if (saved.length === 0 && cart.length === 0 && !pickup) return;
+  const result = await mergeCustomerItemsAction({
+    saved: saved.map(toCustomerModel),
+    cart: cart.map(toCustomerLine),
+    postalCode: pickup?.postalCode,
+  });
+  if (result.ok)
+    for (const key of Object.values(LOCAL_KEYS)) localStorage.removeItem(key);
 }
 
 type CustomerStore = {
@@ -96,68 +138,121 @@ type CustomerStore = {
 const CustomerContext = createContext<CustomerStore | null>(null);
 
 /**
- * Saved, the cart and the pickup postal code live in this browser until
- * account sync is built, so they work before logging in, as in the app.
+ * Saved, the cart and the pickup postal code, kept in the account so the app
+ * and the web show the same. Changes show at once and are saved in the
+ * background; every save refreshes the page, which brings the account's copy
+ * back, so a failed save is undone. Coming back to the tab refreshes too, to
+ * pick up changes made in the app.
  */
-export function CustomerStoreProvider({ children }: { children: ReactNode }) {
-  const [saved, setSaved, savedLoaded] = usePersisted<SavedModel[]>(
-    "tinkroo:saved",
-    [],
-  );
-  const [cart, setCart, cartLoaded] = usePersisted<CartLine[]>(
-    "tinkroo:cart",
-    [],
-  );
-  const [pickup, setPickup, pickupLoaded] = usePersisted<Pickup | null>(
-    "tinkroo:pickup",
-    null,
-  );
+export function CustomerStoreProvider({
+  items,
+  children,
+}: {
+  items: Promise<CustomerItems>;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [saved, setSaved] = useState<SavedModel[]>([]);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [pickup, setPickupState] = useState<Pickup>();
+
+  useEffect(() => {
+    let active = true;
+    items.then((next) => {
+      if (!active) return;
+      setSaved(next.saved);
+      setCart(
+        next.cart.map(({ quantity, ...line }) => ({
+          ...line,
+          modelId: line.model.id,
+          qty: quantity,
+        })),
+      );
+      setPickupState(next.pickup);
+      setIsLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [items]);
+
+  useEffect(() => {
+    mergeLocalItems().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [router]);
 
   const store: CustomerStore = {
-    isLoaded: savedLoaded && cartLoaded && pickupLoaded,
+    isLoaded,
     saved,
     save: (model) => {
       if (saved.some((m) => m.id === model.id)) return false;
       setSaved((current) =>
         current.some((m) => m.id === model.id) ? current : [model, ...current],
       );
+      saveModelAction(toCustomerModel(model));
       return true;
     },
-    unsave: (modelId) =>
-      setSaved((current) => current.filter((m) => m.id !== modelId)),
-    restore: (model, index) =>
+    unsave: (modelId) => {
+      setSaved((current) => current.filter((m) => m.id !== modelId));
+      unsaveModelAction(modelId);
+    },
+    restore: (model, index) => {
       setSaved((current) =>
         current.some((m) => m.id === model.id)
           ? current
           : [...current.slice(0, index), model, ...current.slice(index)],
-      ),
+      );
+      saveModelAction({
+        ...toCustomerModel(model),
+        savedAt: model.savedAt,
+        photoKey: model.photoKey,
+      });
+    },
     rename: (modelId, name) => {
       const next = name.trim().slice(0, MAX_NAME).trim();
       if (!next) return;
       setSaved((current) =>
         current.map((m) => (m.id === modelId ? { ...m, name: next } : m)),
       );
+      renameSavedModelAction(modelId, next);
     },
     cart,
-    upsertLine: (line) =>
+    upsertLine: (line) => {
       setCart((current) =>
         current.some((l) => l.modelId === line.modelId)
           ? current.map((l) => (l.modelId === line.modelId ? line : l))
           : [...current, line],
-      ),
-    setQty: (modelId, qty) =>
+      );
+      upsertCartLineAction(toCustomerLine(line));
+    },
+    setQty: (modelId, qty) => {
+      const next = Math.max(1, Math.min(MAX_QTY, qty));
       setCart((current) =>
-        current.map((l) =>
-          l.modelId === modelId
-            ? { ...l, qty: Math.max(1, Math.min(MAX_QTY, qty)) }
-            : l,
-        ),
-      ),
-    removeLine: (modelId) =>
-      setCart((current) => current.filter((l) => l.modelId !== modelId)),
-    clearCart: () => setCart(() => []),
-    pickup: pickup ?? undefined,
-    setPickup: (next) => setPickup(() => next),
+        current.map((l) => (l.modelId === modelId ? { ...l, qty: next } : l)),
+      );
+      setCartQuantityAction(modelId, next);
+    },
+    removeLine: (modelId) => {
+      setCart((current) => current.filter((l) => l.modelId !== modelId));
+      removeCartLineAction(modelId);
+    },
+    clearCart: () => {
+      setCart([]);
+      clearCartAction();
+    },
+    pickup,
+    setPickup: (next) => {
+      setPickupState(next);
+      setPickupPostalCodeAction(next.postalCode);
+    },
   };
 
   return <CustomerContext value={store}>{children}</CustomerContext>;

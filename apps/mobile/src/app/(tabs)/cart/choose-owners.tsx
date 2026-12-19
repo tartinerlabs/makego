@@ -8,7 +8,12 @@ import {
 import { ModelTile } from "@mobile/components/model-tile";
 import { colours, MAX_OWNERS_FIRST_ROUND } from "@mobile/data/mock";
 import { toOwner } from "@mobile/data/orders";
-import { useCart, useOrders, useProfile } from "@mobile/data/store";
+import {
+  sizeMm,
+  useCart,
+  useOrders,
+  useProfile,
+} from "@mobile/data/store";
 import type { Material, Owner } from "@mobile/data/types";
 import {
   requestNotifications,
@@ -158,12 +163,6 @@ function MakerRow({
     </ListGroup.Item>
   );
 }
-
-/** "118 × 64 × 40 mm" -> [118, 64, 40]. Undefined when the size is unknown. */
-const sizeMm = (size?: string) => {
-  const [w, d, h] = size?.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
-  return w && d && h ? ([w, d, h] as [number, number, number]) : undefined;
-};
 
 const materialId = (material: Material) =>
   material.toLowerCase() as "pla" | "petg" | "tpu";

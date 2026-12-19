@@ -8,7 +8,7 @@ import {
 import { ModelTile } from "@mobile/components/model-tile";
 import { formatMinutes } from "@mobile/data/mock";
 import { useCart, useSaved } from "@mobile/data/store";
-import * as ImagePicker from "expo-image-picker";
+import { pickPhoto } from "@mobile/lib/photo";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -111,13 +111,14 @@ export default function ModelDetailScreen() {
   };
 
   // Links come without a photo, so the customer can add their own.
+  // Shrunk to a data URL, so it can be kept in the account.
   const addPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 1,
-    });
-    if (result.canceled) return;
-    saved.setImage(model.id, result.assets[0].uri);
+    try {
+      const photo = await pickPhoto("library");
+      if (photo) saved.setImage(model.id, photo);
+    } catch {
+      toast.show({ label: "Couldn't use that photo. Try another one." });
+    }
   };
 
   const facts = [

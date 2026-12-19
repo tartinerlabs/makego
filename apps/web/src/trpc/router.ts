@@ -1,6 +1,7 @@
 import * as data from "@web/lib/data";
 import {
   COLOUR_SYSTEMS,
+  type CustomerModel,
   MATERIAL_IDS,
   type MakerPrices,
   type MakerProfileInput,
@@ -109,12 +110,108 @@ const postalCode = z
   .trim()
   .regex(/^\d{6}$/);
 
+/** A model in Saved or the cart; the data layer checks the values. */
+const customerModel = z.object({
+  id: z.string().min(1).max(200),
+  name: z.string().max(200),
+  source: z.string().max(200),
+  url: z.string().max(2000).optional(),
+  hex: z.string(),
+  sizeMm: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  fileCount: z.number().int().nonnegative().optional(),
+}) satisfies z.ZodType<CustomerModel>;
+
+const cartLine = z.object({
+  model: customerModel,
+  material,
+  colourId: z.string().min(1),
+  quantity: z.number().int(),
+  note: z.string().max(1000).optional(),
+});
+
+/** An image data URL; the data layer checks the type and the 400 KB limit. */
+const modelPhoto = z.string().max(1_000_000);
+
+const modelId = z.object({ modelId: z.string().min(1) });
+
 export const appRouter = router({
   options: publicProcedure.query(() => data.getOrderOptions()),
 
   areaForPostalCode: protectedProcedure
     .input(z.object({ postalCode: z.string() }))
     .query(({ input }) => data.getAreaForPostalCode(input.postalCode)),
+
+  /**
+   * Saved, the cart and the pickup postal code, kept in the account so the app
+   * and the web show the same. Reads and writes only the signed-in account's.
+   */
+  customer: router({
+    items: protectedProcedure.query(() => data.getCustomerItems()),
+
+    /** Undo passes back savedAt and photoKey, so the model returns as it was. */
+    save: protectedProcedure
+      .input(
+        customerModel.extend({
+          savedAt: z.iso.datetime().optional(),
+          photoKey: z.string().max(500).optional(),
+        }),
+      )
+      .mutation(({ input }) => data.saveModel(input)),
+
+    unsave: protectedProcedure
+      .input(modelId)
+      .mutation(({ input }) => data.unsaveModel(input.modelId)),
+
+    rename: protectedProcedure
+      .input(modelId.extend({ name: z.string().max(200) }))
+      .mutation(({ input }) =>
+        data.renameSavedModel(input.modelId, input.name),
+      ),
+
+    setPhoto: protectedProcedure
+      .input(modelId.extend({ photo: modelPhoto }))
+      .mutation(({ input }) =>
+        data.setSavedModelPhoto(input.modelId, input.photo),
+      ),
+
+    upsertLine: protectedProcedure
+      .input(cartLine)
+      .mutation(({ input }) => data.upsertCartLine(input)),
+
+    setQuantity: protectedProcedure
+      .input(modelId.extend({ quantity: z.number().int() }))
+      .mutation(({ input }) =>
+        data.setCartQuantity(input.modelId, input.quantity),
+      ),
+
+    removeLine: protectedProcedure
+      .input(modelId)
+      .mutation(({ input }) => data.removeCartLine(input.modelId)),
+
+    clearCart: protectedProcedure.mutation(() => data.clearCart()),
+
+    setPostalCode: protectedProcedure
+      .input(z.object({ postalCode }))
+      .mutation(({ input }) => data.setPickupPostalCode(input.postalCode)),
+
+    /** What the phone kept before logging in, merged into the account once. */
+    merge: protectedProcedure
+      .input(
+        z.object({
+          saved: z
+            .array(
+              customerModel.extend({
+                photo: modelPhoto.optional(),
+                savedAt: z.string().optional(),
+              }),
+            )
+            .max(500),
+          cart: z.array(cartLine).max(100),
+          postalCode: z.string().optional(),
+        }),
+      )
+      .mutation(({ input }) => data.mergeCustomerItems(input)),
+  }),
 
   makers: router({
     /** Owners who can print a cart, or an expired or released order. */

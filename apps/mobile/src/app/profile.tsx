@@ -3,7 +3,7 @@ import { initialsOf } from "@mobile/components/account-button";
 import { useMakerSetup } from "@mobile/components/maker-setup";
 import { ModelTile } from "@mobile/components/model-tile";
 import { models } from "@mobile/data/mock";
-import { useCart, useProfile } from "@mobile/data/store";
+import { useProfile } from "@mobile/data/store";
 import { authClient } from "@mobile/lib/auth-client";
 import {
   requestNotifications,
@@ -60,7 +60,6 @@ export default function ProfileScreen() {
   const makerState = useMakerSetup(!!session).data?.state;
   const isMaker = !!(makerState?.canGoLive || makerState?.acceptingJobs);
   const { profile, isLoaded, clear: clearProfile } = useProfile();
-  const { clear: clearCart } = useCart();
   const queryClient = useQueryClient();
   const [notifications, setNotifications] = useNotificationStatus();
   const [isPending, startTransition] = useTransition();
@@ -71,9 +70,8 @@ export default function ProfileScreen() {
     );
 
   /** Leaves nothing account-specific behind for the next person on this
-   * phone. Saved models are device-local by design and stay. */
+   * phone. Saved, the cart and the postal code stay in the account. */
   const clearAccountData = () => {
-    clearCart();
     clearProfile();
     queryClient.clear();
   };
@@ -92,7 +90,7 @@ export default function ProfileScreen() {
   const logout = () =>
     Alert.alert(
       `Log out of ${brand.name}?`,
-      "Your orders stay in your account. Saved models stay on this phone.",
+      "Your saved models, cart and orders stay in your account.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -118,7 +116,7 @@ export default function ProfileScreen() {
   const deleteAccount = () =>
     Alert.alert(
       "Delete your account?",
-      "This deletes your cart, orders, chats and postal code. Open requests are cancelled. If you're a maker, your printer setup is deleted too. This can't be undone.",
+      "This deletes your saved models, cart, orders, chats and postal code. Open requests are cancelled. If you're a maker, your printer setup is deleted too. This can't be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -184,7 +182,8 @@ export default function ProfileScreen() {
           {session ? null : (
             <FieldGroup.SectionFooter>
               <Text>
-                Log in to order prints. Saved models stay on this phone.
+                Log in to order prints and see your saved models on all your
+                devices.
               </Text>
             </FieldGroup.SectionFooter>
           )}

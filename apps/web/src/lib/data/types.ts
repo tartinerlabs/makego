@@ -665,6 +665,59 @@ export type NewRequestLine = {
   note?: string;
 };
 
+/**
+ * A model in a customer's Saved or cart, as the account keeps it for the app
+ * and the web. Models saved from a link have no size; the file of a model
+ * saved from a file stays on the device it came from.
+ */
+export type CustomerModel = {
+  /** "printables:12345" for links, "file-…" for files. */
+  id: string;
+  name: string;
+  source: string;
+  url?: string;
+  hex: string;
+  sizeMm?: [number, number, number];
+  fileCount?: number;
+};
+
+export type CustomerSavedModel = CustomerModel & {
+  /** A short-lived link to the customer's own photo of it. */
+  image?: string;
+  /** Where that photo is kept, so Undo can put it back. */
+  photoKey?: string;
+  savedAt: string;
+};
+
+export type CustomerCartLine = {
+  /** The model as it was when added, so the line survives it leaving Saved. */
+  model: CustomerModel & { image?: string };
+  material: MaterialId;
+  colourId: string;
+  quantity: number;
+  note?: string;
+};
+
+/** Saved, the cart and the pickup postal code of the signed-in customer. */
+export type CustomerItems = {
+  /** Newest first. */
+  saved: CustomerSavedModel[];
+  /** Oldest first. */
+  cart: CustomerCartLine[];
+  pickup?: { postalCode: string; area: string };
+};
+
+/**
+ * What a device kept before the customer logged in, merged into the account
+ * once. The account's own copies win.
+ */
+export type LocalCustomerItems = {
+  /** `photo` is an image data URL. */
+  saved: (CustomerModel & { photo?: string; savedAt?: string })[];
+  cart: (Omit<CustomerCartLine, "model"> & { model: CustomerModel })[];
+  postalCode?: string;
+};
+
 /** Owners near the customer, split by whether they can print every line. */
 export type NearbyMakers = {
   /** Nearest first. */

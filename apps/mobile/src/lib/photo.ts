@@ -33,6 +33,11 @@ async function shrinkPhoto(uri: string, width: number, height: number) {
   }
 }
 
+/** A photo file on this phone, shrunk to a JPEG data URL. */
+export function photoFromFile(uri: string) {
+  return shrinkPhoto(uri, 0, 0);
+}
+
 /**
  * Takes or chooses a photo and shrinks it to a JPEG data URL. Undefined if
  * the person cancelled or the camera is off (they're told how to turn it on).

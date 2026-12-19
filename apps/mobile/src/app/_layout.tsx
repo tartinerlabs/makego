@@ -8,7 +8,11 @@ import {
   SavedProvider,
 } from "@mobile/data/store";
 import { makeTRPCClient, TRPCProvider } from "@mobile/lib/trpc";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { registerDevMenuItems } from "expo-dev-menu";
 import { ObserveRoot, useObserve } from "expo-observe";
@@ -23,7 +27,12 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { HeroUINativeProvider } from "heroui-native";
 import { useEffect, useMemo, useState } from "react";
-import { Platform, useColorScheme } from "react-native";
+import {
+  AppState,
+  type AppStateStatus,
+  Platform,
+  useColorScheme,
+} from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -95,6 +104,15 @@ function RootLayout() {
     SplashScreen.hideAsync();
     markInteractive();
   }, [fontsLoaded, markInteractive]);
+
+  // Coming back to the app refetches, e.g. Saved changed on the web meanwhile.
+  useEffect(() => {
+    const onChange = (status: AppStateStatus) => {
+      if (Platform.OS !== "web") focusManager.setFocused(status === "active");
+    };
+    const subscription = AppState.addEventListener("change", onChange);
+    return () => subscription.remove();
+  }, []);
 
   if (!fontsLoaded) return null;
 

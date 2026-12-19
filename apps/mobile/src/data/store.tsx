@@ -2,18 +2,35 @@ import { colours, models } from "@mobile/data/mock";
 import { toAppOrder } from "@mobile/data/orders";
 import type {
   CartLine,
+  Material,
   Order,
   Rating,
   ReportReason,
   SavedModel,
 } from "@mobile/data/types";
+import { authClient } from "@mobile/lib/auth-client";
 import { linkedModel, parseModelLink } from "@mobile/lib/model-link";
+import { photoFromFile } from "@mobile/lib/photo";
 import { useTRPC } from "@mobile/lib/trpc";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NewRequestLine as RequestLine } from "@web/lib/data/types";
+import type {
+  CustomerCartLine,
+  CustomerItems,
+  CustomerModel,
+  CustomerSavedModel,
+  MaterialId,
+  NewRequestLine as RequestLine,
+} from "@web/lib/data/types";
 import * as SecureStore from "expo-secure-store";
 import Storage from "expo-sqlite/kv-store";
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 /**
  * Loads a JSON value kept on this phone and saves every change back.
@@ -56,13 +73,108 @@ function usePersisted<T>(
   return [value, update, isLoaded] as const;
 }
 
-// Saved models live on this phone, so they work before logging in. Each entry
-// is kept whole: a linked model is only its name, site and link.
+// Saved, the cart and the pickup postal code are kept in the account, so the
+// app and the web show the same. Logged out, Saved stays on this phone and is
+// merged into the account at login.
+
+/** "118 × 64 × 40 mm" -> [118, 64, 40]. Undefined when the size is unknown. */
+export const sizeMm = (size?: string) => {
+  const [w, d, h] = size?.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+  return w && d && h ? ([w, d, h] as [number, number, number]) : undefined;
+};
+
+/** Only what the account keeps of a model. */
+const toCustomerModel = (m: SavedModel): CustomerModel => ({
+  id: m.id,
+  name: m.name,
+  source: m.source,
+  url: m.url,
+  hex: m.hex,
+  sizeMm: sizeMm(m.size),
+  fileCount: m.parts,
+});
+
+/** A model from the account. Sample models get their photo and estimates back. */
+function fromCustomerModel(
+  m: CustomerModel &
+    Partial<Pick<SavedModel, "image" | "savedAt" | "photoKey">>,
+): SavedModel {
+  const sample = models.find((s) => s.id === m.id);
+  return {
+    ...sample,
+    id: m.id,
+    name: m.name,
+    source: m.source,
+    url: m.url,
+    hex: m.hex,
+    image: m.image ?? sample?.image,
+    size: m.sizeMm ? `${m.sizeMm.join(" × ")} mm` : sample?.size,
+    parts: m.fileCount ?? sample?.parts,
+    savedAt: m.savedAt,
+    photoKey: m.photoKey,
+  };
+}
+
+const toCartLine = (line: CustomerCartLine): CartLine => ({
+  modelId: line.model.id,
+  model: fromCustomerModel(line.model),
+  material: line.material.toUpperCase() as Material,
+  colourId: line.colourId,
+  qty: line.quantity,
+  note: line.note,
+});
+
+const toCustomerLine = (line: CartLine) => ({
+  model: toCustomerModel(line.model),
+  material: line.material.toLowerCase() as MaterialId,
+  colourId: line.colourId,
+  quantity: line.qty,
+  note: line.note,
+});
+
+/**
+ * The signed-in account's Saved, cart and postal code, and a way to change the
+ * cached copy at once while a save runs. Undefined data when logged out.
+ * After the last running save, the account's copy is fetched again, so a
+ * failed save is undone.
+ */
+function useAccountItems() {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const { data: session, isPending: isSessionPending } =
+    authClient.useSession();
+  const loggedIn = !!session?.user;
+  const queryKey = trpc.customer.items.queryKey();
+  const query = useQuery({
+    ...trpc.customer.items.queryOptions(),
+    enabled: loggedIn,
+  });
+
+  const update = (change: (items: CustomerItems) => CustomerItems) => {
+    queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, (items) => items && change(items));
+  };
+  const settle = () => {
+    // This save is still counted while onSettled runs.
+    if (queryClient.isMutating() <= 1)
+      queryClient.invalidateQueries({ queryKey });
+  };
+
+  return {
+    loggedIn,
+    userId: session?.user?.id,
+    isSessionPending,
+    items: loggedIn ? query.data : undefined,
+    isPending: loggedIn && query.isPending,
+    update,
+    settle,
+  };
+}
 
 type SavedStore = {
   /** Newest first. */
   models: SavedModel[];
-  /** False until the saved list has been read from this phone. */
+  /** False until the saved list has been read. */
   isLoaded: boolean;
   /** Adds a model to Saved. Returns false when it was already there. */
   add: (model: SavedModel) => boolean;
@@ -71,7 +183,7 @@ type SavedStore = {
   restore: (model: SavedModel, index: number) => void;
   /** Renames a saved model, up to 80 characters. A blank name is ignored. */
   rename: (modelId: string, name: string) => void;
-  /** Sets the photo of a saved model, e.g. one picked for a link. */
+  /** Sets the customer's own photo (an image data URL) of a saved model. */
   setImage: (modelId: string, image: string) => void;
   /** Empties Saved. Only the developer screen uses it. */
   clear: () => void;
@@ -85,43 +197,162 @@ const SavedContext = createContext<SavedStore | null>(null);
 /** Longest model name, as when pasting a link. */
 const MAX_NAME = 80;
 
+/** A photo kept on this phone, as an image data URL the account can take. */
+async function localPhoto(image?: string) {
+  if (!image || /^https?:/.test(image)) return undefined;
+  if (image.startsWith("data:")) return image;
+  // Photos picked before account sync were kept as files on this phone.
+  return photoFromFile(image).catch(() => undefined);
+}
+
 export function SavedProvider({ children }: { children: ReactNode }) {
-  // A new key: the old "saved-models" held ids of mock models only.
-  const [saved, setSaved, isLoaded] = usePersisted<SavedModel[]>(
+  const trpc = useTRPC();
+  const account = useAccountItems();
+  // Saved while logged out. A new key: the old "saved-models" held ids of
+  // mock models only.
+  const [local, setLocal, isLocalLoaded] = usePersisted<SavedModel[]>(
     "saved-models-v2",
     [],
   );
+  const save = useMutation(trpc.customer.save.mutationOptions());
+  const unsave = useMutation(trpc.customer.unsave.mutationOptions());
+  const rename = useMutation(trpc.customer.rename.mutationOptions());
+  const setPhoto = useMutation(trpc.customer.setPhoto.mutationOptions());
+  const { mutateAsync: mergeAsync } = useMutation(
+    trpc.customer.merge.mutationOptions(),
+  );
+  const { userId, settle } = account;
+  // Tried once per login, so a failed merge doesn't repeat on every render.
+  const mergedFor = useRef<string>(undefined);
+
+  // At login, what was saved on this phone moves into the account.
+  useEffect(() => {
+    if (!userId || !isLocalLoaded || local.length === 0) return;
+    if (mergedFor.current === userId) return;
+    mergedFor.current = userId;
+    Promise.all(
+      local.map(async (m) => ({
+        ...toCustomerModel(m),
+        photo: await localPhoto(m.image),
+        savedAt: m.savedAt,
+      })),
+    )
+      .then((saved) => mergeAsync({ saved, cart: [] }))
+      .then((result) => {
+        if (result.ok) setLocal(() => []);
+      })
+      .catch(() => {})
+      .finally(settle);
+  }, [userId, isLocalLoaded, local, mergeAsync, setLocal, settle]);
+
+  const synced = account.items?.saved.map(fromCustomerModel);
+  // Until the merge finishes, models saved on this phone still show.
+  const saved = account.loggedIn
+    ? [
+        ...local.filter((m) => !synced?.some((s) => s.id === m.id)),
+        ...(synced ?? []),
+      ]
+    : local;
+
+  const changeSaved = (
+    change: (saved: CustomerSavedModel[]) => CustomerSavedModel[],
+  ) =>
+    account.update((items) => ({ ...items, saved: change(items.saved) }));
+
+  const toSynced = (model: SavedModel): CustomerSavedModel => ({
+    ...toCustomerModel(model),
+    image: model.image,
+    photoKey: model.photoKey,
+    savedAt: model.savedAt ?? new Date().toISOString(),
+  });
 
   const store: SavedStore = {
     models: saved,
-    isLoaded,
+    isLoaded: account.loggedIn
+      ? !account.isPending
+      : !account.isSessionPending && isLocalLoaded,
     add: (model) => {
       if (saved.some((m) => m.id === model.id)) return false;
-      setSaved((current) =>
-        current.some((m) => m.id === model.id) ? current : [model, ...current],
-      );
+      if (!account.loggedIn) {
+        setLocal((current) =>
+          current.some((m) => m.id === model.id)
+            ? current
+            : [{ ...model, savedAt: new Date().toISOString() }, ...current],
+        );
+        return true;
+      }
+      changeSaved((current) => [toSynced(model), ...current]);
+      save.mutate(toCustomerModel(model), { onSettled: account.settle });
       return true;
     },
-    remove: (modelId) =>
-      setSaved((current) => current.filter((m) => m.id !== modelId)),
-    restore: (model, index) =>
-      setSaved((current) =>
+    remove: (modelId) => {
+      if (!account.loggedIn) {
+        setLocal((current) => current.filter((m) => m.id !== modelId));
+        return;
+      }
+      changeSaved((current) => current.filter((m) => m.id !== modelId));
+      unsave.mutate({ modelId }, { onSettled: account.settle });
+    },
+    restore: (model, index) => {
+      if (!account.loggedIn) {
+        setLocal((current) =>
+          current.some((m) => m.id === model.id)
+            ? current
+            : [...current.slice(0, index), model, ...current.slice(index)],
+        );
+        return;
+      }
+      changeSaved((current) =>
         current.some((m) => m.id === model.id)
           ? current
-          : [...current.slice(0, index), model, ...current.slice(index)],
-      ),
+          : [
+              ...current.slice(0, index),
+              toSynced(model),
+              ...current.slice(index),
+            ],
+      );
+      save.mutate(
+        {
+          ...toCustomerModel(model),
+          savedAt: model.savedAt,
+          photoKey: model.photoKey,
+        },
+        { onSettled: account.settle },
+      );
+    },
     rename: (modelId, name) => {
       const next = name.trim().slice(0, MAX_NAME).trim();
       if (!next) return;
-      setSaved((current) =>
+      if (!account.loggedIn) {
+        setLocal((current) =>
+          current.map((m) => (m.id === modelId ? { ...m, name: next } : m)),
+        );
+        return;
+      }
+      changeSaved((current) =>
         current.map((m) => (m.id === modelId ? { ...m, name: next } : m)),
       );
+      rename.mutate({ modelId, name: next }, { onSettled: account.settle });
     },
-    setImage: (modelId, image) =>
-      setSaved((current) =>
+    setImage: (modelId, image) => {
+      if (!account.loggedIn) {
+        setLocal((current) =>
+          current.map((m) => (m.id === modelId ? { ...m, image } : m)),
+        );
+        return;
+      }
+      changeSaved((current) =>
         current.map((m) => (m.id === modelId ? { ...m, image } : m)),
-      ),
-    clear: () => setSaved(() => []),
+      );
+      setPhoto.mutate({ modelId, photo: image }, { onSettled: account.settle });
+    },
+    clear: () => {
+      setLocal(() => []);
+      if (!account.loggedIn) return;
+      for (const m of synced ?? [])
+        unsave.mutate({ modelId: m.id }, { onSettled: account.settle });
+      changeSaved(() => []);
+    },
     has: (modelId) => saved.some((m) => m.id === modelId),
     get: (modelId) =>
       saved.find((m) => m.id === modelId) ??
@@ -138,8 +369,6 @@ export function useSaved() {
 }
 
 // The pickup postal code, asked for the first time the customer chooses makers.
-// Kept on this phone, encrypted in the Keychain/Keystore, until the profile
-// API exists.
 
 type Profile = { postalCode: string; area: string };
 
@@ -148,25 +377,56 @@ type ProfileStore = {
   profile?: Profile;
   isLoaded: boolean;
   setPostalCode: (postalCode: string, area: string) => void;
-  /** Forgets the postal code, e.g. after logging out or deleting the account. */
+  /** Forgets the postal code kept on this phone before account sync. */
   clear: () => void;
 };
 
 const ProfileContext = createContext<ProfileStore | null>(null);
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile, isLoaded] = usePersisted<Profile | null>(
+  const trpc = useTRPC();
+  const account = useAccountItems();
+  // Kept on this phone, encrypted in the Keychain/Keystore, before account
+  // sync; merged into the account at the next login.
+  const [local, setLocal, isLocalLoaded] = usePersisted<Profile | null>(
     "profile",
     null,
     SecureStore,
   );
+  const setPostalCode = useMutation(
+    trpc.customer.setPostalCode.mutationOptions(),
+  );
+  const { mutateAsync: mergeAsync } = useMutation(
+    trpc.customer.merge.mutationOptions(),
+  );
+  const { userId, settle } = account;
+  const mergedFor = useRef<string>(undefined);
+
+  useEffect(() => {
+    if (!userId || !local || mergedFor.current === userId) return;
+    mergedFor.current = userId;
+    mergeAsync({ saved: [], cart: [], postalCode: local.postalCode })
+      .then((result) => {
+        if (result.ok) setLocal(() => null);
+      })
+      .catch(() => {})
+      .finally(settle);
+  }, [userId, local, mergeAsync, setLocal, settle]);
 
   const store: ProfileStore = {
-    profile: profile ?? undefined,
-    isLoaded,
-    setPostalCode: (postalCode, area) =>
-      setProfile(() => ({ postalCode, area })),
-    clear: () => setProfile(() => null),
+    profile: account.loggedIn
+      ? (account.items?.pickup ?? local ?? undefined)
+      : (local ?? undefined),
+    isLoaded: account.loggedIn ? !account.isPending : isLocalLoaded,
+    setPostalCode: (postalCode, area) => {
+      if (!account.loggedIn) {
+        setLocal(() => ({ postalCode, area }));
+        return;
+      }
+      account.update((items) => ({ ...items, pickup: { postalCode, area } }));
+      setPostalCode.mutate({ postalCode }, { onSettled: account.settle });
+    },
+    clear: () => setLocal(() => null),
   };
 
   return <ProfileContext value={store}>{children}</ProfileContext>;
@@ -178,42 +438,98 @@ export function useProfile() {
   return store;
 }
 
-// In-memory cart so the mock flow is clickable. Replaced by the API later.
+// The cart needs an account: adding while logged out asks to log in first.
 
 type CartStore = {
   lines: CartLine[];
   upsert: (line: CartLine) => void;
   setQty: (modelId: string, qty: number) => void;
   remove: (modelId: string) => void;
+  /** Empties the cart in the account, e.g. once it was sent to makers. */
   clear: () => void;
 };
 
 const CartContext = createContext<CartStore | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  // A new customer starts with an empty cart; models come in from Saved.
-  const [lines, setLines] = useState<CartLine[]>([]);
+  const trpc = useTRPC();
+  const account = useAccountItems();
+  const upsertLine = useMutation(trpc.customer.upsertLine.mutationOptions());
+  const setQuantity = useMutation(trpc.customer.setQuantity.mutationOptions());
+  const removeLine = useMutation(trpc.customer.removeLine.mutationOptions());
+  const clearCart = useMutation(trpc.customer.clearCart.mutationOptions());
+  const { mutateAsync: mergeAsync } = useMutation(
+    trpc.customer.merge.mutationOptions(),
+  );
+  const { userId, settle } = account;
+  // Lines added while the login was still finishing, sent once it has.
+  const [pending, setPending] = useState<CartLine[]>([]);
+  const isSending = useRef(false);
+
+  useEffect(() => {
+    if (!userId || pending.length === 0 || isSending.current) return;
+    isSending.current = true;
+    const sent = pending;
+    mergeAsync({ saved: [], cart: sent.map(toCustomerLine) })
+      .catch(() => undefined)
+      // Sent or not, these lines don't go again: a failed send would repeat.
+      .finally(() => {
+        isSending.current = false;
+        setPending((current) => current.filter((l) => !sent.includes(l)));
+        settle();
+      });
+  }, [userId, pending, mergeAsync, settle]);
+
+  const synced = account.items?.cart.map(toCartLine) ?? [];
+  const lines = [
+    ...synced,
+    ...pending.filter((p) => !synced.some((l) => l.modelId === p.modelId)),
+  ];
+
+  const changeCart = (
+    change: (cart: CustomerCartLine[]) => CustomerCartLine[],
+  ) =>
+    account.update((items) => ({ ...items, cart: change(items.cart) }));
 
   const store: CartStore = {
     lines,
-    upsert: (line) =>
-      setLines((current) => {
-        const exists = current.some((l) => l.modelId === line.modelId);
-        return exists
-          ? current.map((l) => (l.modelId === line.modelId ? line : l))
-          : [...current, line];
-      }),
-    setQty: (modelId, qty) =>
-      setLines((current) =>
-        current.map((l) =>
-          l.modelId === modelId
-            ? { ...l, qty: Math.max(1, Math.min(20, qty)) }
-            : l,
-        ),
-      ),
-    remove: (modelId) =>
-      setLines((current) => current.filter((l) => l.modelId !== modelId)),
-    clear: () => setLines([]),
+    upsert: (line) => {
+      if (!account.loggedIn) {
+        setPending((current) => [
+          ...current.filter((l) => l.modelId !== line.modelId),
+          line,
+        ]);
+        return;
+      }
+      const customerLine = toCustomerLine(line);
+      const next = {
+        ...customerLine,
+        model: { ...customerLine.model, image: line.model.image },
+      };
+      changeCart((current) =>
+        current.some((l) => l.model.id === line.modelId)
+          ? current.map((l) => (l.model.id === line.modelId ? next : l))
+          : [...current, next],
+      );
+      upsertLine.mutate(customerLine, { onSettled: account.settle });
+    },
+    setQty: (modelId, qty) => {
+      const quantity = Math.max(1, Math.min(20, qty));
+      changeCart((current) =>
+        current.map((l) => (l.model.id === modelId ? { ...l, quantity } : l)),
+      );
+      setQuantity.mutate({ modelId, quantity }, { onSettled: account.settle });
+    },
+    remove: (modelId) => {
+      setPending((current) => current.filter((l) => l.modelId !== modelId));
+      changeCart((current) => current.filter((l) => l.model.id !== modelId));
+      removeLine.mutate({ modelId }, { onSettled: account.settle });
+    },
+    clear: () => {
+      setPending([]);
+      changeCart(() => []);
+      clearCart.mutate(undefined, { onSettled: account.settle });
+    },
   };
 
   return <CartContext value={store}>{children}</CartContext>;

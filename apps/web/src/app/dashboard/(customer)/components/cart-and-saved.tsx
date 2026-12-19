@@ -4,7 +4,7 @@ import { buttonVariants, Card, Skeleton } from "@heroui/react";
 import Link from "next/link";
 import { useCustomerStore } from "./customer-store";
 
-/** Cart and Saved live in this browser, so they're read here, not on the server. */
+/** Cart and Saved, from the customer store the layout loads for every page. */
 export function CartAndSaved() {
   const { isLoaded, cart, saved } = useCustomerStore();
   const pieces = cart.reduce((n, l) => n + l.qty, 0);
