@@ -1,4 +1,5 @@
 import { appReturnUrl, refreshPayouts } from "@web/lib/data";
+import { redirect } from "next/navigation";
 import { type NextRequest, NextResponse } from "next/server";
 import { loadPayoutsBackSearchParams } from "./search-params";
 
@@ -15,9 +16,7 @@ export async function GET(request: NextRequest) {
   const app = appReturnUrl(to);
   if (app) return NextResponse.redirect(app, 303);
   await refreshPayouts();
-  const back = new URL(
-    from === "profile" ? "/dashboard/profile" : "/dashboard/onboarding",
-    request.nextUrl,
-  );
-  return NextResponse.redirect(back, 303);
+  // A relative path: request.nextUrl holds the dev server's own address
+  // (localhost:<port>), not the host the Maker used
+  redirect(from === "profile" ? "/dashboard/profile" : "/dashboard/onboarding");
 }
