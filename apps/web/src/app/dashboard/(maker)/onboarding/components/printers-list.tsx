@@ -12,6 +12,7 @@ import type { Printer, PrinterTechnology } from "@web/lib/data/types";
 import { Camera, CircleCheck } from "lucide-react";
 import NextLink from "next/link";
 import { useState, useTransition } from "react";
+import { serializeOnboarding } from "../search-params";
 
 const TECHNOLOGY_LABEL: Record<PrinterTechnology, string> = {
   FDM: "Filament",
@@ -34,7 +35,7 @@ export function PrintersList({ printers, fromProfile }: Props) {
   const [removing, setRemoving] = useState<Printer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const from = fromProfile ? "&from=profile" : "";
+  const from = fromProfile ? "profile" : null;
 
   function remove(printer: Printer) {
     setRemoving(null);
@@ -88,7 +89,11 @@ export function PrintersList({ printers, fromProfile }: Props) {
                   )}
                 </div>
                 <NextLink
-                  href={`/dashboard/onboarding?step=printers&printer=${p.id}${from}`}
+                  href={serializeOnboarding("/dashboard/onboarding", {
+                    step: "printers",
+                    printer: p.id,
+                    from,
+                  })}
                   aria-label={`${photo ? "Edit" : "Add a photo of"} ${p.nickname || name}`}
                   className={buttonVariants({
                     variant: photo ? "ghost" : "outline",
@@ -124,7 +129,11 @@ export function PrintersList({ printers, fromProfile }: Props) {
 
       <div>
         <NextLink
-          href={`/dashboard/onboarding?step=printers&printer=new${from}`}
+          href={serializeOnboarding("/dashboard/onboarding", {
+            step: "printers",
+            printer: "new",
+            from,
+          })}
           className={buttonVariants({ variant: "outline" })}
         >
           Add a printer

@@ -1,4 +1,10 @@
-import { createLoader, parseAsBoolean, parseAsString } from "nuqs/server";
+import type { Route } from "next";
+import {
+  createLoader,
+  createSerializer,
+  parseAsBoolean,
+  parseAsString,
+} from "nuqs/server";
 
 export const requestsSearchParams = {
   /** The request just accepted. */
@@ -10,3 +16,9 @@ export const requestsSearchParams = {
 };
 
 export const loadRequestsSearchParams = createLoader(requestsSearchParams);
+
+export const serializeRequests = createSerializer<
+  typeof requestsSearchParams,
+  Route,
+  Route
+>(requestsSearchParams);

@@ -35,6 +35,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { serializeOrder } from "../orders/[id]/search-params";
 import { toRequestLines, useCustomerStore } from "./customer-store";
 
 const MATERIAL_NAME: Record<MaterialId, string> = {
@@ -295,7 +296,12 @@ function MakerList({
       clearCart();
       toast.success("Request sent");
       router.push(
-        `/dashboard/orders/${encodeURIComponent(result.data.id)}?sent=true`,
+        serializeOrder(
+          `/dashboard/orders/${encodeURIComponent(result.data.id)}`,
+          {
+            sent: true,
+          },
+        ),
       );
     });
   };

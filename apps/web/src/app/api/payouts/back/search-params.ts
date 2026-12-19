@@ -1,4 +1,9 @@
-import { createLoader, parseAsString, parseAsStringLiteral } from "nuqs/server";
+import {
+  createLoader,
+  createSerializer,
+  parseAsString,
+  parseAsStringLiteral,
+} from "nuqs/server";
 
 export const payoutsBackSearchParams = {
   /** An app address to go back into. */
@@ -10,3 +15,5 @@ export const payoutsBackSearchParams = {
 export const loadPayoutsBackSearchParams = createLoader(
   payoutsBackSearchParams,
 );
+
+export const serializePayoutsBack = createSerializer(payoutsBackSearchParams);

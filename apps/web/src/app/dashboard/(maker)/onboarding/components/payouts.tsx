@@ -1,6 +1,8 @@
 import { Alert, buttonVariants } from "@heroui/react";
+import { serializePayoutsStart } from "@web/app/api/payouts/start/search-params";
 import type { OwnerOnboarding } from "@web/lib/data";
 import NextLink from "next/link";
+import { serializeOnboarding } from "../search-params";
 
 type State = Pick<
   OwnerOnboarding,
@@ -28,7 +30,9 @@ export function PayoutsStep({
           payouts form.
         </p>
         <NextLink
-          href="/dashboard/onboarding?step=profile"
+          href={serializeOnboarding("/dashboard/onboarding", {
+            step: "profile",
+          })}
           className={buttonVariants({ variant: "primary" })}
         >
           Add your details
@@ -99,7 +103,11 @@ export function PayoutsCard({ state }: { state: State }) {
             {state.payoutsActionNeeded
               ? "Until you add them, we can't pay you for new orders. "
               : "Stripe is checking your details. "}
-            <a href="/api/payouts/start?from=profile">
+            <a
+              href={serializePayoutsStart("/api/payouts/start", {
+                from: "profile",
+              })}
+            >
               {state.payoutsActionNeeded ? "Update details" : "Check on Stripe"}
             </a>
           </Alert.Description>
@@ -110,7 +118,10 @@ export function PayoutsCard({ state }: { state: State }) {
     <p className="text-muted text-sm">
       Payouts are on.{" "}
       <a
-        href="/api/payouts/start?kind=dashboard&from=profile"
+        href={serializePayoutsStart("/api/payouts/start", {
+          kind: "dashboard",
+          from: "profile",
+        })}
         className="text-link underline"
       >
         See payouts and bank details on Stripe

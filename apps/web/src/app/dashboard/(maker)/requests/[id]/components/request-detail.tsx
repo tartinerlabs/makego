@@ -17,6 +17,7 @@ import {
   plural,
   sentTo,
 } from "@web/app/dashboard/(maker)/requests/components/request-format";
+import { serializeRequests } from "@web/app/dashboard/(maker)/requests/search-params";
 import { ModelLink } from "@web/components/model-link";
 import {
   declineRequestAction,
@@ -59,7 +60,7 @@ export function RequestDetail({
       const result = await declineRequestAction(
         r.id,
         undefined,
-        `/dashboard/requests?declined=${encodeURIComponent(r.id)}`,
+        serializeRequests("/dashboard/requests", { declined: r.id }),
       );
       if (!result.ok) toast.danger(result.error);
     });

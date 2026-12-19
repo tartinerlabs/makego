@@ -14,6 +14,7 @@ import {
   useOverlayState,
 } from "@heroui/react";
 import { RadioButtonGroup } from "@heroui-pro/react";
+import { serializeOnboarding } from "@web/app/dashboard/(maker)/onboarding/search-params";
 import { ModelLink } from "@web/components/model-link";
 import { acceptRequestAction } from "@web/lib/actions";
 import type {
@@ -26,6 +27,7 @@ import { formatDay, formatKm, formatMinutes, formatSgd } from "@web/lib/format";
 import { Link as LinkIcon, MapPin, Users, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
+import { serializeRequests } from "../search-params";
 import { expiresIn, MATERIAL_NAME, plural, weekday } from "./request-format";
 
 /** Outcomes the page shows by itself once it refreshes (the request turns into a cleared card). */
@@ -127,7 +129,7 @@ export function AcceptRequestButton({
       if (result.ok) {
         modal.close();
         router.push(
-          `/dashboard/requests?accepted=${encodeURIComponent(request.id)}`,
+          serializeRequests("/dashboard/requests", { accepted: request.id }),
         );
       } else if (CLEARED.has(result.code)) {
         // The refreshed page now shows why it's gone
@@ -255,7 +257,9 @@ export function AcceptRequestButton({
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="font-medium">Your rates</h3>
                       <Link
-                        href="/dashboard/onboarding?step=prices"
+                        href={serializeOnboarding("/dashboard/onboarding", {
+                          step: "prices",
+                        })}
                         className="font-semibold no-underline"
                       >
                         Edit rates
@@ -283,7 +287,11 @@ export function AcceptRequestButton({
                 ) : (
                   <p className="text-default-soft-foreground">
                     You haven't set your rates yet.{" "}
-                    <Link href="/dashboard/onboarding?step=prices">
+                    <Link
+                      href={serializeOnboarding("/dashboard/onboarding", {
+                        step: "prices",
+                      })}
+                    >
                       Edit rates
                     </Link>
                   </p>

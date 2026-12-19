@@ -25,7 +25,11 @@ import { PricesForm } from "./components/prices-form";
 import { PrinterForm } from "./components/printer-form";
 import { PrintersList } from "./components/printers-list";
 import { ProfileForm } from "./components/profile-form";
-import { loadOnboardingSearchParams, SETUP_STEPS } from "./search-params";
+import {
+  loadOnboardingSearchParams,
+  SETUP_STEPS,
+  serializeOnboarding,
+} from "./search-params";
 
 export const metadata: Metadata = { title: "Print for people near you" };
 
@@ -120,7 +124,7 @@ async function Onboarding({ searchParams }: Props) {
   const nextHref = (current: SetupStep): Route => {
     const next = SETUP_STEPS.find((s) => s !== current && !state[s]);
     return next
-      ? `/dashboard/onboarding?step=${next}`
+      ? serializeOnboarding("/dashboard/onboarding", { step: next })
       : "/dashboard/onboarding";
   };
   const cancelHref = fromProfile
@@ -138,7 +142,7 @@ async function Onboarding({ searchParams }: Props) {
       : undefined;
   const printersHref = fromProfile
     ? "/dashboard/profile"
-    : "/dashboard/onboarding?step=printers";
+    : serializeOnboarding("/dashboard/onboarding", { step: "printers" });
 
   const forms: Record<SetupStep, ReactNode> = {
     profile: (
@@ -438,7 +442,7 @@ function StepRow({
   todo?: string;
 }) {
   const copy = STEP_COPY[step];
-  const href: Route = `/dashboard/onboarding?step=${step}`;
+  const href = serializeOnboarding("/dashboard/onboarding", { step });
   return (
     <div className="flex flex-wrap items-center gap-4">
       <StepBadge state={done ? "done" : isNext ? "active" : "todo"} n={n} />

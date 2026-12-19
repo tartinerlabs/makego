@@ -1,4 +1,8 @@
-import { createLoader, parseAsStringLiteral } from "nuqs/server";
+import {
+  createLoader,
+  createSerializer,
+  parseAsStringLiteral,
+} from "nuqs/server";
 
 export const payoutsStartSearchParams = {
   kind: parseAsStringLiteral(["setup", "dashboard"]).withDefault("setup"),
@@ -9,3 +13,5 @@ export const payoutsStartSearchParams = {
 export const loadPayoutsStartSearchParams = createLoader(
   payoutsStartSearchParams,
 );
+
+export const serializePayoutsStart = createSerializer(payoutsStartSearchParams);

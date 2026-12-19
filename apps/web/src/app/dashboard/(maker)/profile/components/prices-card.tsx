@@ -1,10 +1,13 @@
 import { Card, Link } from "@heroui/react";
+import { serializeOnboarding } from "@web/app/dashboard/(maker)/onboarding/search-params";
 import type { MakerPrices, Material, MaterialId } from "@web/lib/data/types";
 import { formatSgd } from "@web/lib/format";
 
 type Props = { prices?: MakerPrices; materials: Material[] };
 
-const EDIT_HREF = "/dashboard/onboarding?step=prices";
+const EDIT_HREF = serializeOnboarding("/dashboard/onboarding", {
+  step: "prices",
+});
 
 export function PricesCard({ prices, materials }: Props) {
   const rows = prices

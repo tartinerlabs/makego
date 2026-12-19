@@ -1,3 +1,4 @@
+import { serializeOnboarding } from "@web/app/dashboard/(maker)/onboarding/search-params";
 import { payoutsLink } from "@web/lib/data";
 import { type NextRequest, NextResponse } from "next/server";
 import { loadPayoutsStartSearchParams } from "./search-params";
@@ -13,10 +14,13 @@ export async function GET(request: NextRequest) {
   const result = await payoutsLink(kind, { from: from ?? undefined });
   if (result.ok) return NextResponse.redirect(result.data.url, 303);
   const back = new URL(
-    from === "profile" ? "/dashboard/profile" : "/dashboard/onboarding",
+    from === "profile"
+      ? "/dashboard/profile"
+      : serializeOnboarding("/dashboard/onboarding", {
+          step: "payouts",
+          payoutsError: result.error,
+        }),
     request.nextUrl,
   );
-  if (!from) back.searchParams.set("step", "payouts");
-  back.searchParams.set("payouts_error", result.error);
   return NextResponse.redirect(back, 303);
 }

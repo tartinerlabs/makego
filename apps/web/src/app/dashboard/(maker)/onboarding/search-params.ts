@@ -1,4 +1,11 @@
-import { createLoader, parseAsString, parseAsStringLiteral } from "nuqs/server";
+import type { Route } from "next";
+import {
+  createLoader,
+  createSerializer,
+  parseAsString,
+  parseAsStringLiteral,
+  type UrlKeys,
+} from "nuqs/server";
 
 export const SETUP_STEPS = [
   "profile",
@@ -20,6 +27,16 @@ export const onboardingSearchParams = {
   payoutsError: parseAsString,
 };
 
+const onboardingUrlKeys: UrlKeys<typeof onboardingSearchParams> = {
+  payoutsError: "payouts_error",
+};
+
 export const loadOnboardingSearchParams = createLoader(onboardingSearchParams, {
-  urlKeys: { payoutsError: "payouts_error" },
+  urlKeys: onboardingUrlKeys,
 });
+
+export const serializeOnboarding = createSerializer<
+  typeof onboardingSearchParams,
+  Route,
+  Route
+>(onboardingSearchParams, { urlKeys: onboardingUrlKeys });

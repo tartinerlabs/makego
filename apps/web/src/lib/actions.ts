@@ -6,6 +6,7 @@
  * (Better Auth session, owner capability) also belong here.
  */
 
+import { serializeOrder } from "@web/app/dashboard/(customer)/orders/[id]/search-params";
 import * as data from "@web/lib/data";
 import type {
   ActionResult,
@@ -81,7 +82,11 @@ export async function chooseMakersAgainAction(
 ) {
   const result = await done(data.chooseMakersAgain(id, ownerIds, postalCode));
   if (result.ok)
-    redirect(`/dashboard/orders/${encodeURIComponent(id)}?sent=true`);
+    redirect(
+      serializeOrder(`/dashboard/orders/${encodeURIComponent(id)}`, {
+        sent: true,
+      }),
+    );
   return result;
 }
 
