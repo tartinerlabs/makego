@@ -1,5 +1,6 @@
 import { appReturnUrl, refreshPayouts } from "@web/lib/data";
 import { type NextRequest, NextResponse } from "next/server";
+import { loadPayoutsBackSearchParams } from "./search-params";
 
 /**
  * Where Stripe sends a Maker back to. Coming back doesn't mean payouts are on:
@@ -10,14 +11,12 @@ import { type NextRequest, NextResponse } from "next/server";
  * ?from=profile goes back to Profile; otherwise to setup.
  */
 export async function GET(request: NextRequest) {
-  const params = request.nextUrl.searchParams;
-  const app = appReturnUrl(params.get("to"));
+  const { to, from } = loadPayoutsBackSearchParams(request);
+  const app = appReturnUrl(to);
   if (app) return NextResponse.redirect(app, 303);
   await refreshPayouts();
   const back = new URL(
-    params.get("from") === "profile"
-      ? "/dashboard/profile"
-      : "/dashboard/onboarding",
+    from === "profile" ? "/dashboard/profile" : "/dashboard/onboarding",
     request.nextUrl,
   );
   return NextResponse.redirect(back, 303);

@@ -24,6 +24,7 @@ import { AcceptedBanner } from "./components/accepted-banner";
 import { AlertsBar } from "./components/alert-settings";
 import { RequestBoard } from "./components/request-board";
 import { RequestsSkeleton } from "./components/requests-skeleton";
+import { loadRequestsSearchParams } from "./search-params";
 
 export const metadata: Metadata = { title: "Requests" };
 
@@ -150,16 +151,14 @@ async function AcceptingStatus() {
   );
 }
 
-const one = (v: string | string[] | undefined) =>
-  typeof v === "string" ? v : undefined;
-
 async function RequestsData({
   searchParams,
 }: Pick<PageProps<"/dashboard/requests">, "searchParams">) {
-  const params = await searchParams;
-  const acceptedId = one(params.accepted);
-  const declinedId = one(params.declined);
-  const justLive = one(params.live) === "1";
+  const {
+    accepted: acceptedId,
+    declined: declinedId,
+    live: justLive,
+  } = await loadRequestsSearchParams(searchParams);
 
   const [
     requests,

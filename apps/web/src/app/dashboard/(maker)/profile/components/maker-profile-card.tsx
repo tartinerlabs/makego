@@ -1,11 +1,15 @@
 import { buttonVariants, Card, Link } from "@heroui/react";
+import { serializeOnboarding } from "@web/app/dashboard/(maker)/onboarding/search-params";
 import type { MakerProfile } from "@web/lib/data/types";
 import NextLink from "next/link";
 
 type Props = { profile?: MakerProfile };
 
 export function MakerProfileCard({ profile }: Props) {
-  const editHref = "/dashboard/onboarding?step=profile&from=profile";
+  const editHref = serializeOnboarding("/dashboard/onboarding", {
+    step: "profile",
+    from: "profile",
+  });
   return (
     <Card>
       <Card.Header className="flex-row items-start justify-between gap-4">

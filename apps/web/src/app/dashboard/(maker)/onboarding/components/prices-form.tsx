@@ -16,6 +16,7 @@ import { savePricesAction } from "@web/lib/actions";
 import type { MakerPrices, Material, MaterialId } from "@web/lib/data/types";
 import NextLink from "next/link";
 import { type FormEvent, useState, useTransition } from "react";
+import { serializeOnboarding } from "../search-params";
 
 type Props = {
   /** Materials in stock, to price per gram. */
@@ -142,7 +143,11 @@ export function PricesForm({ materials, prices, next }: Props) {
           ) : (
             <Description>
               Add your filament in stock first, then price it here.{" "}
-              <Link href="/dashboard/onboarding?step=filament">
+              <Link
+                href={serializeOnboarding("/dashboard/onboarding", {
+                  step: "filament",
+                })}
+              >
                 Add filament
               </Link>
             </Description>

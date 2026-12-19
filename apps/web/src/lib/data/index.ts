@@ -19,6 +19,8 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { serializePayoutsBack } from "@web/app/api/payouts/back/search-params";
+import { serializePayoutsStart } from "@web/app/api/payouts/start/search-params";
 import { db as postgres } from "@web/db";
 import { users } from "@web/db/schema/auth";
 import { customerProfiles } from "@web/db/schema/customers";
@@ -3048,14 +3050,21 @@ export async function payoutsLink(
   const app = appReturnUrl(options.app);
   if (options.app && !app)
     return fail("invalid_input", "That return address isn't allowed.");
-  const back = new URL("/api/payouts/back", origin);
-  if (app) back.searchParams.set("to", app);
-  else if (options.from) back.searchParams.set("from", options.from);
+  const back = new URL(
+    serializePayoutsBack(
+      "/api/payouts/back",
+      app ? { to: app } : { from: options.from },
+    ),
+    origin,
+  );
   // An expired web link makes a fresh one; the app asks again itself
   const refresh = app
     ? back
     : new URL(
-        `/api/payouts/start?kind=${kind}${options.from ? `&from=${options.from}` : ""}`,
+        serializePayoutsStart("/api/payouts/start", {
+          kind,
+          from: options.from,
+        }),
         origin,
       );
   try {

@@ -25,17 +25,14 @@ import { PricesForm } from "./components/prices-form";
 import { PrinterForm } from "./components/printer-form";
 import { PrintersList } from "./components/printers-list";
 import { ProfileForm } from "./components/profile-form";
+import {
+  loadOnboardingSearchParams,
+  SETUP_STEPS,
+  serializeOnboarding,
+} from "./search-params";
 
 export const metadata: Metadata = { title: "Print for people near you" };
 
-const SETUP_STEPS = [
-  "profile",
-  "printers",
-  "filament",
-  "pickup",
-  "prices",
-  "payouts",
-] as const;
 type SetupStep = (typeof SETUP_STEPS)[number];
 
 const STEP_COPY: Record<
@@ -86,8 +83,6 @@ const STEP_COPY: Record<
   },
 };
 
-// Query: step, printer (a printer id or "new"), from ("profile" to go back
-// there), payouts_error (set when going to Stripe failed).
 type Props = Pick<PageProps<"/dashboard/onboarding">, "searchParams">;
 
 export default function OnboardingPage({
@@ -101,13 +96,14 @@ export default function OnboardingPage({
 }
 
 async function Onboarding({ searchParams }: Props) {
-  const params = await searchParams;
-  const one = (v?: string | string[]) =>
-    typeof v === "string" ? v : undefined;
-  // Old links say "printer"
-  const step = one(params.step) === "printer" ? "printers" : one(params.step);
-  const printerParam = one(params.printer);
-  const fromProfile = one(params.from) === "profile";
+  const {
+    step: stepParam,
+    printer: printerParam,
+    from,
+    payoutsError,
+  } = await loadOnboardingSearchParams(searchParams);
+  const step = stepParam === "printer" ? "printers" : stepParam;
+  const fromProfile = from === "profile";
   const [state, profile, options, printerModels] = await Promise.all([
     getOnboarding(),
     getOwnerProfile(),
@@ -128,7 +124,7 @@ async function Onboarding({ searchParams }: Props) {
   const nextHref = (current: SetupStep): Route => {
     const next = SETUP_STEPS.find((s) => s !== current && !state[s]);
     return next
-      ? `/dashboard/onboarding?step=${next}`
+      ? serializeOnboarding("/dashboard/onboarding", { step: next })
       : "/dashboard/onboarding";
   };
   const cancelHref = fromProfile
@@ -146,7 +142,7 @@ async function Onboarding({ searchParams }: Props) {
       : undefined;
   const printersHref = fromProfile
     ? "/dashboard/profile"
-    : "/dashboard/onboarding?step=printers";
+    : serializeOnboarding("/dashboard/onboarding", { step: "printers" });
 
   const forms: Record<SetupStep, ReactNode> = {
     profile: (
@@ -210,7 +206,7 @@ async function Onboarding({ searchParams }: Props) {
         next={nextHref("prices")}
       />
     ),
-    payouts: <PayoutsStep state={state} error={one(params.payouts_error)} />,
+    payouts: <PayoutsStep state={state} error={payoutsError ?? undefined} />,
   };
 
   /** The first step still to do: its card gets the primary button. */
@@ -446,7 +442,7 @@ function StepRow({
   todo?: string;
 }) {
   const copy = STEP_COPY[step];
-  const href: Route = `/dashboard/onboarding?step=${step}`;
+  const href = serializeOnboarding("/dashboard/onboarding", { step });
   return (
     <div className="flex flex-wrap items-center gap-4">
       <StepBadge state={done ? "done" : isNext ? "active" : "todo"} n={n} />

@@ -13,7 +13,9 @@ import type { Colour, OrderStatus } from "@web/lib/data/types";
 import { isActive } from "@web/lib/format";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type Key, useState } from "react";
+import { useQueryStates } from "nuqs";
+import type { Key } from "react";
+import { type ORDER_FILTERS, ordersSearchParams } from "../search-params";
 
 export type OrderRow = {
   id: string;
@@ -27,7 +29,7 @@ export type OrderRow = {
   updated: { text?: string; mono?: string };
 };
 
-type Filter = "all" | "active" | "collected";
+type Filter = (typeof ORDER_FILTERS)[number];
 
 type ColumnId = "order" | "material" | "status" | "owner" | "updated";
 
@@ -57,8 +59,8 @@ const FILTERS: { id: Filter; label: string; test: (o: OrderRow) => boolean }[] =
 
 export function OrdersTable({ orders }: { orders: OrderRow[] }) {
   const router = useRouter();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const [{ filter, search: query }, setSearchParams] =
+    useQueryStates(ordersSearchParams);
   const isDesktop = useMediaQuery("(min-width: 768px)", {
     defaultValue: true,
     initializeWithValue: false,
@@ -81,7 +83,9 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
         <Segment
           aria-label="Filter orders"
           selectedKey={filter}
-          onSelectionChange={(key: Key) => setFilter(key as Filter)}
+          onSelectionChange={(key: Key) =>
+            setSearchParams({ filter: key as Filter })
+          }
         >
           {FILTERS.map((f) => (
             <Segment.Item key={f.id} id={f.id}>
@@ -95,7 +99,7 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
         <SearchField
           aria-label="Search orders"
           value={query}
-          onChange={setQuery}
+          onChange={(search) => setSearchParams({ search })}
           className="w-full sm:w-64"
         >
           <SearchField.Group>

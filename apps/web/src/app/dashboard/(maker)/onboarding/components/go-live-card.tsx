@@ -2,6 +2,7 @@
 
 import { Alert, AlertDialog, Button, Card, Switch } from "@heroui/react";
 import { AlertSettings } from "@web/app/dashboard/(maker)/requests/components/alert-settings";
+import { serializeRequests } from "@web/app/dashboard/(maker)/requests/search-params";
 import { setAcceptingJobsAction } from "@web/lib/actions";
 import { useOptimistic, useState, useTransition } from "react";
 
@@ -38,7 +39,9 @@ export function GoLiveCard({
       // Turning on goes to the requests board
       const result = await setAcceptingJobsAction(
         next,
-        next ? "/dashboard/requests?live=1" : undefined,
+        next
+          ? serializeRequests("/dashboard/requests", { live: true })
+          : undefined,
       );
       if (!result.ok) setError(result.error);
     });

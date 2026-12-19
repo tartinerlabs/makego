@@ -20,6 +20,7 @@ import { Check, Clock, Lock, MapPin, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { loadOrderSearchParams } from "../search-params";
 import { CancelOrderButton } from "./cancel-order-button";
 import { ConfirmCollectedButton } from "./confirm-collected-button";
 import {
@@ -50,10 +51,13 @@ export async function OrderDetail({
   params,
   searchParams,
 }: Pick<PageProps<"/dashboard/orders/[id]">, "params" | "searchParams">) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const [{ id }, { sent }] = await Promise.all([
+    params,
+    loadOrderSearchParams(searchParams),
+  ]);
   const order = await getMyOrder(id);
   if (!order) notFound();
-  const justSent = query.sent === "1" && order.status === "requested";
+  const justSent = sent && order.status === "requested";
   const makerName = order.owner ? firstName(order.owner.name) : "The Maker";
   const awaitingPayment =
     order.status === "accepted" && order.quote && !order.payment;
