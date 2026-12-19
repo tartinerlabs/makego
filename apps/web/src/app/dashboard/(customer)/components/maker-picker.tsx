@@ -25,6 +25,7 @@ import {
 import type { Maker, MaterialId, NearbyMakers } from "@web/lib/data/types";
 import { formatDimensions } from "@web/lib/format";
 import { MapPin } from "lucide-react";
+import { catchError, type ErrorInfo } from "next/error";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
@@ -107,12 +108,30 @@ export function MakerPicker({ mode }: { mode: PickerMode }) {
           Change
         </Button>
       </p>
-      <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
-        <MakerChoices mode={mode} />
-      </Suspense>
+      <MakersError>
+        <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
+          <MakerChoices mode={mode} />
+        </Suspense>
+      </MakersError>
     </div>
   );
 }
+
+/** If finding Makers fails, say so here with a retry, rather than replacing the page. */
+const MakersError = catchError((_props: object, { retry }: ErrorInfo) => (
+  <Alert status="danger">
+    <Alert.Indicator />
+    <Alert.Content>
+      <Alert.Title>Couldn't find Makers</Alert.Title>
+      <Alert.Description>
+        Check your connection and try again.
+      </Alert.Description>
+    </Alert.Content>
+    <Button variant="secondary" size="sm" onPress={() => retry()}>
+      Try again
+    </Button>
+  </Alert>
+));
 
 /** The pickup postal code, asked the first time. Makers see only the area until they accept. */
 function PostalCodeCard({ onDone }: { onDone: () => void }) {
@@ -260,13 +279,8 @@ function MakerList({
           chosen,
           postalCode,
         );
-        if (!result.ok) {
-          setError(result.error);
-          return;
-        }
-        router.push(
-          `/dashboard/orders/${encodeURIComponent(mode.orderId)}?sent=1`,
-        );
+        // On success the action goes to the order
+        if (!result.ok) setError(result.error);
         return;
       }
       const result = await sendRequestAction(

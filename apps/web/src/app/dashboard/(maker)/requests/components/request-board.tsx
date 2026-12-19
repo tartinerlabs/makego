@@ -19,6 +19,7 @@ import {
 import type { MakerPrices, ReadyOnOption, Request } from "@web/lib/data/types";
 import { formatKm } from "@web/lib/format";
 import { Inbox, Pause } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { type ReactNode, useState, useTransition } from "react";
 import { AcceptRequestButton } from "./accept-request-button";
@@ -331,7 +332,7 @@ function BoardEmpty({
   icon: ReactNode;
   title: string;
   body: string;
-  action: { label: string; href: string };
+  action: { label: string; href: Route };
 }) {
   return (
     <Card className="p-0">

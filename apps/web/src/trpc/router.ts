@@ -11,6 +11,7 @@ import {
   RATING_TAGS,
   REPORT_REASONS,
 } from "@web/lib/data/types";
+import { revalidateTag } from "next/cache";
 import * as z from "zod";
 import { protectedProcedure, publicProcedure, router } from "./init";
 
@@ -184,7 +185,12 @@ export const appRouter = router({
           }),
         ),
       )
-      .mutation(({ input }) => data.saveFilament(input)),
+      .mutation(async ({ input }) => {
+        const result = await data.saveFilament(input);
+        // The colours customers can pick come from live Makers' stock
+        revalidateTag("order:options", { expire: 0 });
+        return result;
+      }),
 
     savePickup: protectedProcedure
       .input(z.object({ postalCode: z.string(), area: z.string().optional() }))
@@ -196,7 +202,12 @@ export const appRouter = router({
 
     setAcceptingJobs: protectedProcedure
       .input(z.object({ on: z.boolean() }))
-      .mutation(({ input }) => data.setAcceptingJobs(input.on)),
+      .mutation(async ({ input }) => {
+        const result = await data.setAcceptingJobs(input.on);
+        // The colours customers can pick come from live Makers' stock
+        revalidateTag("order:options", { expire: 0 });
+        return result;
+      }),
 
     /**
      * A one-time link to Stripe's hosted payouts pages, opened in the app's
@@ -232,9 +243,12 @@ export const appRouter = router({
       .query(({ input }) => data.getMyOrder(input.id)),
 
     /** The chat with the order's maker. Opening it marks their messages read. */
-    chat: protectedProcedure
-      .input(orderId)
-      .query(({ input }) => data.getMyOrderChat(input.id)),
+    chat: protectedProcedure.input(orderId).query(async ({ input }) => {
+      const chat = await data.getMyOrderChat(input.id);
+      // A request, not a render: the app relies on this to mark them read
+      if (chat) await data.markOrderChatRead(input.id);
+      return chat;
+    }),
 
     /** Text, a photo (an image data URL), or both. */
     sendMessage: protectedProcedure

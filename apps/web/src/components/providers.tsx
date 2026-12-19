@@ -2,6 +2,7 @@
 
 import { RouterProvider, ToastProvider } from "@heroui/react";
 import { authClient } from "@web/lib/auth-client";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { type ReactNode, useEffect } from "react";
@@ -18,7 +19,11 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [user]);
 
   return (
-    <RouterProvider navigate={router.push}>
+    <RouterProvider
+      navigate={(path, routerOptions) =>
+        router.push(path as Route, routerOptions)
+      }
+    >
       {children}
       <ToastProvider placement="top end" />
     </RouterProvider>

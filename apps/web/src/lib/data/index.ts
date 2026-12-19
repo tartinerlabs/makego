@@ -6,10 +6,12 @@
  * jobs and chats. The mock store now only holds fixed lists (materials,
  * colours, printer models, areas) and the row shapes the views use.
  *
- * Each read awaits `connection()` because real data is per-request: pages must
- * already wrap these reads in <Suspense>, exactly as they will with the API.
+ * Reads of the signed-in account's data are per-request (they read the
+ * session from the request headers): pages wrap them in <Suspense>. Fixed
+ * lists are static, and getOrderOptions is cached for everyone.
  */
 
+import "server-only";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -66,9 +68,10 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
+import { cacheLife, cacheTag, io } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
+import { cache } from "react";
 import {
   AREAS,
   type ChatRow,
@@ -394,6 +397,8 @@ async function withMakers(s: Snapshot, records: MakerRecord[]) {
  */
 async function loadSnapshot(id?: string): Promise<Snapshot> {
   const s = await baseSnapshot();
+  // The sweep reads the clock
+  await io();
   await sweepExpired();
   const loaded = await loadOrders(s.me, id);
   s.orders = loaded.map(orderRow);
@@ -433,6 +438,13 @@ async function loadSnapshot(id?: string): Promise<Snapshot> {
   s.orderCounts = Object.fromEntries(counts.map((c) => [c.id, c.n]));
   return s;
 }
+
+/**
+ * loadSnapshot once per request, for reads. Writes call loadSnapshot itself:
+ * they read again after writing, and this would hand back what they read
+ * before.
+ */
+const readSnapshot = cache(loadSnapshot);
 
 /** Requests nobody accepted in 24 h become Expired. Safe to run on every read. */
 async function sweepExpired() {
@@ -761,9 +773,14 @@ function toOrder(s: Snapshot, row: OrderRow): Order {
 const byUpdated = (a: { updatedAt: string }, b: { updatedAt: string }) =>
   b.updatedAt.localeCompare(a.updatedAt);
 
-/** Materials, and the colours live Makers have in stock. */
+/**
+ * Materials, and the colours live Makers have in stock. The same for everyone,
+ * so cached; the Maker writes that change it update the "order:options" tag.
+ */
 export async function getOrderOptions(): Promise<OrderOptions> {
-  await connection();
+  "use cache";
+  cacheLife("hours");
+  cacheTag("order:options");
   const stock = await postgres
     .select({ colourIds: makerStock.colourIds })
     .from(makerStock)
@@ -783,18 +800,16 @@ export async function getOrderOptions(): Promise<OrderOptions> {
 }
 
 export async function listMyOrders(): Promise<Order[]> {
-  await connection();
-  const s = await loadSnapshot();
+  const s = await readSnapshot();
   return s.orders
     .filter((o) => o.customerId === s.me)
     .sort(byUpdated)
     .map((o) => toOrder(s, o));
 }
 
-/** The order's chat. Opening it marks the maker's messages as read. */
+/** The order's chat. Reading it doesn't mark anything read: see markOrderChatRead. */
 export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
-  await connection();
-  const s = await loadSnapshot(id);
+  const s = await readSnapshot(id);
   const row = myOrderRow(s, id);
   if (!row) return null;
   const chat = customerChatRow(s, row);
@@ -807,12 +822,6 @@ export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
       (!chat.customerLastReadAt ||
         Date.parse(m.at) > Date.parse(chat.customerLastReadAt)),
   )?.id;
-  await postgres
-    .update(orderChats)
-    .set({ customerLastReadAt: new Date() })
-    .where(
-      and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, chat.ownerId)),
-    );
   return {
     orderId: id,
     state,
@@ -833,6 +842,23 @@ export async function getMyOrderChat(id: string): Promise<OrderChat | null> {
       })),
     ),
   };
+}
+
+/** Marks the maker's messages in the order's chat as read by its customer. */
+export async function markOrderChatRead(id: string): Promise<ActionResult> {
+  const s = await loadSnapshot(id);
+  const row = myOrderRow(s, id);
+  if (!row) return fail("not_found", "Order not found.");
+  const chat = customerChatRow(s, row);
+  const { state } = customerChatInfo(row, chat);
+  if (!chat || state === "deleted") return ok;
+  await postgres
+    .update(orderChats)
+    .set({ customerLastReadAt: new Date() })
+    .where(
+      and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, chat.ownerId)),
+    );
+  return ok;
 }
 
 /** Sends a message, a photo (an image data URL) or both to the order's maker. */
@@ -877,8 +903,7 @@ export async function sendOrderMessage(
 }
 
 export async function getMyOrder(id: string): Promise<Order | null> {
-  await connection();
-  const s = await loadSnapshot(id);
+  const s = await readSnapshot(id);
   const row = myOrderRow(s, id);
   return row ? toOrder(s, row) : null;
 }
@@ -896,8 +921,7 @@ function acceptedBy(s: Snapshot, row: OrderRow, at: string) {
  * after it happened (or, for a photo, opened the chat).
  */
 export async function listMyNotifications(): Promise<OrderNotification[]> {
-  await connection();
-  const s = await loadSnapshot();
+  const s = await readSnapshot();
   const profile = await postgres.query.customerProfiles.findFirst({
     where: { userId: s.me },
   });
@@ -986,7 +1010,6 @@ export async function getMaker(
   id: string,
   postalCode?: string,
 ): Promise<Maker | null> {
-  await connection();
   const s = await baseSnapshot();
   if (id === s.me) return null;
   const record = await postgres.query.makerProfiles.findFirst({
@@ -1180,8 +1203,7 @@ function toJob(s: Snapshot, row: OrderRow): Job {
 
 /** Open requests for this owner, plus "accepted by someone else" cards not yet dismissed. Newest first. */
 export async function listRequests(): Promise<Request[]> {
-  await connection();
-  const s = await loadSnapshot();
+  const s = await readSnapshot();
   return requestRows(s)
     .filter((o) => {
       const state = requestState(s, o);
@@ -1196,16 +1218,14 @@ export async function listRequests(): Promise<Request[]> {
 
 /** Any request sent to this owner, in any state. Null if it never went to them. */
 export async function getRequest(id: string): Promise<Request | null> {
-  await connection();
-  const s = await loadSnapshot(id);
+  const s = await readSnapshot(id);
   const row = requestRows(s).find((o) => o.id === id);
   return row ? toRequest(s, row) : null;
 }
 
 /** Three days the owner can pick when accepting, one marked as suggested from the print time. */
 export async function getReadyOnOptions(id: string): Promise<ReadyOnOption[]> {
-  await connection();
-  const s = await loadSnapshot(id);
+  const s = await readSnapshot(id);
   const row = requestRows(s).find((o) => o.id === id);
   const minutes = (row && totals(row.lines).minutes) ?? 0;
   const suggested = Math.min(3, Math.max(1, Math.ceil(minutes / 600)));
@@ -1237,8 +1257,7 @@ const GROUPS: { key: JobGroup["key"]; title: string; has: JobStatus[] }[] = [
 
 /** My jobs, grouped Ready, Printing, Accepted, Collected, Released or cancelled. Empty groups left out. */
 export async function listMyJobs(): Promise<JobGroup[]> {
-  await connection();
-  const s = await loadSnapshot();
+  const s = await readSnapshot();
   const jobs = jobRows(s)
     .sort(byUpdated)
     .map((o) => toJob(s, o));
@@ -1251,16 +1270,14 @@ export async function listMyJobs(): Promise<JobGroup[]> {
 
 /** A job this owner accepted (including released or cancelled ones). */
 export async function getJob(id: string): Promise<Job | null> {
-  await connection();
-  const s = await loadSnapshot(id);
+  const s = await readSnapshot(id);
   const row = jobRows(s).find((o) => o.id === id);
   return row ? toJob(s, row) : null;
 }
 
-/** The job's chat. Opening it marks the customer's messages as read. */
+/** The job's chat. Reading it doesn't mark anything read: see markJobChatRead. */
 export async function getJobChat(id: string): Promise<JobChat | null> {
-  await connection();
-  const s = await loadSnapshot(id);
+  const s = await readSnapshot(id);
   const row = jobRows(s).find((o) => o.id === id);
   if (!row) return null;
   const chat = chatRow(s, id);
@@ -1290,11 +1307,6 @@ export async function getJobChat(id: string): Promise<JobChat | null> {
           isFromOther(s, m.authorId) &&
           (!chat.ownerLastReadAt || m.at > chat.ownerLastReadAt),
       )?.id;
-  if (chat && !deleted)
-    await postgres
-      .update(orderChats)
-      .set({ makerLastReadAt: new Date() })
-      .where(and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, s.me)));
   return {
     jobId: id,
     state,
@@ -1309,6 +1321,21 @@ export async function getJobChat(id: string): Promise<JobChat | null> {
       initials: customer.initials,
     },
   };
+}
+
+/** Marks the customer's messages in the job's chat as read by this Maker. */
+export async function markJobChatRead(id: string): Promise<ActionResult> {
+  const s = await loadSnapshot(id);
+  const row = jobRows(s).find((o) => o.id === id);
+  if (!row) return fail("not_found", "Job not found.");
+  const chat = chatRow(s, id);
+  const { state } = chatInfo(s, row, chat);
+  if (!chat || state === "deleted") return ok;
+  await postgres
+    .update(orderChats)
+    .set({ makerLastReadAt: new Date() })
+    .where(and(eq(orderChats.orderId, id), eq(orderChats.makerUserId, s.me)));
+  return ok;
 }
 
 // ---------- Maker setup: Postgres and the printer-photos bucket ----------
@@ -1332,11 +1359,17 @@ const isUuid = (id: string) =>
  * The account the request is from. The tRPC maker procedures already require
  * one; on the web, a missing or expired session goes to log in.
  */
-async function signedInUser() {
+const signedInUser = cache(async () => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
   return session.user;
-}
+});
+
+/** The signed-in account's name, email and photo, for navigation. */
+export const getCurrentUser = cache(async () => {
+  const { id, name, email, image } = await signedInUser();
+  return { id, name, email, image };
+});
 
 /** The Maker's saved setup, or undefined before their first save. */
 async function loadMaker(userId: string): Promise<MakerRecord | undefined> {
@@ -1525,7 +1558,6 @@ function accountName(name: string) {
 }
 
 export async function getOwnerProfile(): Promise<OwnerProfile> {
-  await connection();
   const user = await signedInUser();
   const [m, customer] = await Promise.all([
     loadMaker(user.id),
@@ -1567,7 +1599,6 @@ export async function getOwnerProfile(): Promise<OwnerProfile> {
 export async function getPrinterPhotos(
   printerId: string,
 ): Promise<PrinterPhotos | null> {
-  await connection();
   if (!isUuid(printerId)) return null;
   const user = await signedInUser();
   const printer = await postgres.query.makerPrinters.findFirst({
@@ -1626,20 +1657,17 @@ function onboarding(o: OwnerRow, payouts: Payouts): OwnerOnboarding {
 
 /** Printers to choose from in setup, each with its build volume. */
 export async function getPrinterModels(): Promise<PrinterModel[]> {
-  await connection();
   return PRINTER_MODELS;
 }
 
 export async function getOnboarding(): Promise<OwnerOnboarding> {
-  await connection();
   const user = await signedInUser();
   const maker = await loadMaker(user.id);
   return onboarding(makerRow(user.id, maker), payoutsFromRow(maker));
 }
 
 export async function getOwnerNavCounts(): Promise<OwnerNavCounts> {
-  await connection();
-  const s = await loadSnapshot();
+  const s = await readSnapshot();
   return {
     requests: requestRows(s).filter((o) => requestState(s, o) === "open")
       .length,
@@ -1656,7 +1684,6 @@ export async function getOwnerNavCounts(): Promise<OwnerNavCounts> {
 export async function getAreaForPostalCode(
   postalCode: string,
 ): Promise<string | null> {
-  await connection();
   await signedInUser();
   const area = areaFor(postalCode);
   return area && (await locatePostalCode(postalCode)) ? area : null;
@@ -1669,13 +1696,13 @@ function areaFor(postalCode: string) {
 
 /** Evening pickup windows an owner can offer, starting tomorrow. */
 export async function getPickupWindowOptions(): Promise<string[]> {
-  await connection();
   const fmt = new Intl.DateTimeFormat("en-SG", {
     weekday: "short",
     day: "numeric",
     month: "short",
     timeZone: "Asia/Singapore",
   });
+  await io();
   return [1, 2, 3].map((n) => {
     const label = fmt.format(new Date(Date.now() + n * DAY_MS));
     return `${label}, ${n === 2 ? "7–10 pm" : "6–9 pm"}`;
@@ -1919,7 +1946,6 @@ export async function listNearbyMakers(
     postalCode: string;
   },
 ): Promise<NearbyMakers | null> {
-  await connection();
   if ("orderId" in input) {
     const s = await loadSnapshot(input.orderId);
     const row = myOrderRow(s, input.orderId);
@@ -2985,7 +3011,11 @@ export async function setAcceptingJobs(on: boolean): Promise<ActionResult> {
 /** App schemes Stripe may send a Maker back to (one per build), as in auth.ts. */
 const APP_SCHEMES = ["tinkroo:", "tinkroo-preview:", "tinkroo-dev:", "exp:"];
 
-/** This site's address, from the request, for links Stripe sends people back to. */
+/**
+ * This site's public address, for links Stripe sends people back to. Read from
+ * the forwarded headers: behind a proxy (Vercel, portless) request.nextUrl
+ * carries the server's own localhost address, not the public one.
+ */
 async function siteOrigin() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");

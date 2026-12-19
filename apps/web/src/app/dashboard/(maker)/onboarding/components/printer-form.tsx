@@ -37,6 +37,7 @@ import {
 } from "@web/lib/data/types";
 import { shrinkPhoto } from "@web/lib/shrink-photo";
 import { Camera } from "lucide-react";
+import type { Route } from "next";
 import Image from "next/image";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,8 +52,8 @@ type Props = {
   savedPhotos?: PrinterPhotos;
   models: PrinterModel[];
   /** Where to go after saving. */
-  next: string;
-  cancelHref: string;
+  next: Route;
+  cancelHref: Route;
 };
 
 const DIMENSIONS = ["Width", "Depth", "Height"] as const;

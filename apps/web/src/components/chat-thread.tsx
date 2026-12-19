@@ -14,13 +14,21 @@ import type { ActionResult, ChatMessage as Message } from "@web/lib/data/types";
 import { formatDateTime } from "@web/lib/format";
 import { shrinkPhoto } from "@web/lib/shrink-photo";
 import { ArrowUp, ImagePlus } from "lucide-react";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import {
+  startTransition as startBackgroundTransition,
+  useEffect,
+  useOptimistic,
+  useState,
+  useTransition,
+} from "react";
 
 type Props = {
   /** The job or order id, passed to `send`. */
   threadId: string;
   /** A server action that sends a message or a photo. */
   send: (id: string, text: string, photo?: string) => Promise<ActionResult>;
+  /** A server action that marks the other person's messages read. */
+  markRead: (id: string) => Promise<ActionResult>;
   messages: Message[];
   firstUnreadId?: string;
   /** The other person's first name. */
@@ -34,6 +42,7 @@ type Props = {
 export function ChatThread({
   threadId,
   send: sendMessage,
+  markRead,
   messages,
   firstUnreadId,
   otherName,
@@ -49,6 +58,15 @@ export function ChatThread({
     sent,
   ]);
   const [isPending, startTransition] = useTransition();
+
+  // Opening the chat reads the other person's messages. Outside the send
+  // transition, so the composer doesn't show as busy.
+  useEffect(() => {
+    if (!firstUnreadId) return;
+    startBackgroundTransition(async () => {
+      await markRead(threadId);
+    });
+  }, [firstUnreadId, markRead, threadId]);
 
   const unreadAt = firstUnreadId
     ? shown.findIndex((m) => m.id === firstUnreadId)

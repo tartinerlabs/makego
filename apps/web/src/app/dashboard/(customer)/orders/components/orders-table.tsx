@@ -3,7 +3,6 @@
 import {
   Card,
   EmptyState,
-  RouterProvider,
   SearchField,
   Table,
   useMediaQuery,
@@ -109,49 +108,55 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
       <p className="sr-only" aria-live="polite">
         {visible.length === 1 ? "1 order" : `${visible.length} orders`} shown
       </p>
-      <RouterProvider navigate={router.push}>
-        <Table variant="secondary">
-          <Table.ScrollContainer>
-            <Table.Content
-              aria-label="Orders"
-              // Fixed layout lets titles truncate on phones
-              className="max-md:table-fixed md:min-w-3xl"
+      <Table variant="secondary">
+        <Table.ScrollContainer>
+          <Table.Content
+            aria-label="Orders"
+            // Fixed layout lets titles truncate on phones
+            className="max-md:table-fixed md:min-w-3xl"
+          >
+            <Table.Header columns={columns}>
+              {(c) => (
+                <Table.Column
+                  id={c.id}
+                  isRowHeader={c.id === "order"}
+                  className={c.className}
+                >
+                  {c.name}
+                </Table.Column>
+              )}
+            </Table.Header>
+            <Table.Body
+              items={visible}
+              dependencies={[columns]}
+              renderEmptyState={() => (
+                <EmptyState className="flex w-full flex-col items-center justify-center gap-4 py-10 text-center">
+                  <Search />
+                  <span className="text-sm text-muted">
+                    No orders match your search.
+                  </span>
+                </EmptyState>
+              )}
             >
-              <Table.Header columns={columns}>
-                {(c) => (
-                  <Table.Column
-                    id={c.id}
-                    isRowHeader={c.id === "order"}
-                    className={c.className}
-                  >
-                    {c.name}
-                  </Table.Column>
-                )}
-              </Table.Header>
-              <Table.Body
-                items={visible}
-                dependencies={[columns]}
-                renderEmptyState={() => (
-                  <EmptyState className="flex w-full flex-col items-center justify-center gap-4 py-10 text-center">
-                    <Search />
-                    <span className="text-sm text-muted">
-                      No orders match your search.
-                    </span>
-                  </EmptyState>
-                )}
-              >
-                {(o) => (
-                  <Table.Row id={o.id} href={`/dashboard/orders/${o.id}`}>
-                    <Table.Collection items={columns}>
-                      {(c) => <Table.Cell>{renderCell(o, c.id)}</Table.Cell>}
-                    </Table.Collection>
-                  </Table.Row>
-                )}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-        </Table>
-      </RouterProvider>
+              {(o) => (
+                <Table.Row
+                  id={o.id}
+                  href={`/dashboard/orders/${o.id}`}
+                  // Rows aren't <Link>s, so warm the order page when it's likely next
+                  onHoverStart={() =>
+                    router.prefetch(`/dashboard/orders/${o.id}`)
+                  }
+                  onFocus={() => router.prefetch(`/dashboard/orders/${o.id}`)}
+                >
+                  <Table.Collection items={columns}>
+                    {(c) => <Table.Cell>{renderCell(o, c.id)}</Table.Cell>}
+                  </Table.Collection>
+                </Table.Row>
+              )}
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
+      </Table>
     </Card>
   );
 }

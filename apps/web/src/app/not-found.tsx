@@ -7,7 +7,6 @@ import {
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@heroui-pro/react";
-import { AppShell } from "@web/components/app-shell";
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,8 +15,8 @@ export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
-    <AppShell side="customer">
-      <Card>
+    <main className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+      <Card className="w-full max-w-lg">
         <EmptyState size="lg">
           <EmptyStateHeader>
             <EmptyStateMedia variant="icon">
@@ -29,12 +28,12 @@ export default function NotFound() {
             </EmptyStateDescription>
           </EmptyStateHeader>
           <EmptyStateContent>
-            <Link href="/dashboard/saved" className={buttonVariants()}>
-              Go to Saved
+            <Link href="/" className={buttonVariants()}>
+              Go to home
             </Link>
           </EmptyStateContent>
         </EmptyState>
       </Card>
-    </AppShell>
+    </main>
   );
 }

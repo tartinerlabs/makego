@@ -31,7 +31,6 @@ import type {
 import { formatDimensions, formatKm, formatMinutes } from "@web/lib/format";
 import { Check, Clock, Link as LinkIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
 /** One request with all its models, before accepting: no name, no files. */
@@ -50,7 +49,6 @@ export function RequestDetail({
   prices?: MakerPrices;
   now: number;
 }) {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const expiry = expiresIn(r.expiresAt, now);
   const notes = r.lines.filter((l) => l.note);
@@ -58,10 +56,12 @@ export function RequestDetail({
 
   const decline = () =>
     startTransition(async () => {
-      const result = await declineRequestAction(r.id);
-      if (result.ok)
-        router.push(`/dashboard/requests?declined=${encodeURIComponent(r.id)}`);
-      else toast.danger(result.error);
+      const result = await declineRequestAction(
+        r.id,
+        undefined,
+        `/dashboard/requests?declined=${encodeURIComponent(r.id)}`,
+      );
+      if (!result.ok) toast.danger(result.error);
     });
 
   const undo = () =>

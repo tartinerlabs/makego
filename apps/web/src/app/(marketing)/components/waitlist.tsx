@@ -11,6 +11,7 @@ import {
 } from "@heroui/react";
 import brand from "@tinkroo/brand";
 import { Check, CircleAlert, Printer, ShoppingBag } from "lucide-react";
+import Link from "next/link";
 import {
   type ReactNode,
   useEffect,
@@ -419,9 +420,9 @@ export function Waitlist() {
                 <p className="text-[13px] leading-normal text-muted">
                   We'll only email you about {brand.name} opening near you.
                   Nothing to pay.{" "}
-                  <a href="/privacy" className="text-link underline">
+                  <Link href="/privacy" className="text-link underline">
                     Privacy notice
-                  </a>
+                  </Link>
                 </p>
               </div>
             </fieldset>

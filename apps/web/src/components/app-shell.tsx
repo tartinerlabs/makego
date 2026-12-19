@@ -16,15 +16,16 @@ import {
   Printer,
   ShoppingCart,
 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import posthog from "posthog-js";
-import { type ReactNode, Suspense } from "react";
+import { type ReactNode, Suspense, use, useEffect } from "react";
 
 type Side = "customer" | "owner";
 
 type NavItem = {
-  href: string;
+  href: Route;
   label: string;
   icon: LucideIcon;
 };
@@ -43,17 +44,23 @@ const NAV: Record<Side, NavItem[]> = {
   ],
 };
 
+/** The signed-in account, read on the server by the layout. */
+type User = { name: string; image?: string | null };
+
 /** Trailing counts per nav href, e.g. open requests. Usually Suspense-wrapped server components. */
 type NavChips = Partial<Record<string, ReactNode>>;
 
 /** Navigation and page frame for one side of the marketplace. */
 export function AppShell({
   side,
+  user,
   chips,
   headerEnd,
   children,
 }: {
   side: Side;
+  /** Not awaited, so the frame renders before the session is read. */
+  user: Promise<User>;
   chips?: NavChips;
   /** Shown at the right of the top bar, e.g. the notifications bell. */
   headerEnd?: ReactNode;
@@ -61,8 +68,15 @@ export function AppShell({
 }) {
   const router = useRouter();
 
+  // HeroUI menu items aren't <Link>s, so warm this side's pages and the other side's home by hand.
+  useEffect(() => {
+    const other = side === "customer" ? "owner" : "customer";
+    for (const { href } of NAV[side]) router.prefetch(href);
+    router.prefetch(NAV[other][0].href);
+  }, [router, side]);
+
   return (
-    <Sidebar.Provider navigate={router.push}>
+    <Sidebar.Provider navigate={(href) => router.push(href as Route)}>
       <Sidebar>
         <Sidebar.Header>
           <Brand side={side} />
@@ -71,7 +85,9 @@ export function AppShell({
         <Sidebar.Content>
           <NavMenu side={side} chips={chips} />
         </Sidebar.Content>
-        <AccountMenu />
+        <Suspense fallback={null}>
+          <AccountMenu user={user} />
+        </Suspense>
         <Sidebar.Rail />
       </Sidebar>
       <Sidebar.Mobile>
@@ -82,7 +98,9 @@ export function AppShell({
         <Sidebar.Content>
           <NavMenu side={side} chips={chips} />
         </Sidebar.Content>
-        <AccountMenu />
+        <Suspense fallback={null}>
+          <AccountMenu user={user} />
+        </Suspense>
       </Sidebar.Mobile>
       <Sidebar.Main className="min-w-0 bg-background">
         <div className="flex h-14 items-center gap-3 px-4 md:px-6">
@@ -133,11 +151,8 @@ function ModeToggle({ side }: { side: Side }) {
 }
 
 /** The signed-in person, with logout. */
-function AccountMenu() {
-  const router = useRouter();
-  const { data: session } = authClient.useSession();
-  if (!session) return null;
-  const { name, image } = session.user;
+function AccountMenu({ user }: { user: Promise<User> }) {
+  const { name, image } = use(user);
 
   return (
     <Sidebar.Footer className="px-2 pt-0 pb-2">
@@ -165,7 +180,8 @@ function AccountMenu() {
               if (key !== "logout") return;
               await authClient.signOut();
               posthog.reset();
-              router.push("/login");
+              // Full page load so no state from the signed-in session stays mounted.
+              window.location.href = "/login";
             }}
           >
             <Dropdown.Item id="logout" textValue="Log out" variant="danger">
@@ -192,7 +208,7 @@ function initials(name: string) {
 function NavMenu({ side, chips }: { side: Side; chips?: NavChips }) {
   return (
     <Sidebar.Group>
-      {/* Reading the URL suspends during prerender, so the fallback marks nothing current */}
+      {/* The segment suspends during prerender under dynamic routes like orders/[id], so the fallback marks nothing current */}
       <Suspense fallback={<Menu side={side} chips={chips} />}>
         <CurrentMenu side={side} chips={chips} />
       </Suspense>
@@ -201,14 +217,13 @@ function NavMenu({ side, chips }: { side: Side; chips?: NavChips }) {
 }
 
 function CurrentMenu({ side, chips }: { side: Side; chips?: NavChips }) {
-  const pathname = usePathname();
-  return (
-    <Menu
-      side={side}
-      chips={chips}
-      current={currentHref(NAV[side], pathname)}
-    />
-  );
+  // The segment below the (customer) or (maker) layout, so /dashboard/orders/123 gives "orders".
+  const segment = useSelectedLayoutSegment();
+  const href = segment === null ? "/dashboard" : `/dashboard/${segment}`;
+  const current = NAV[side].some((item) => item.href === href)
+    ? href
+    : undefined;
+  return <Menu side={side} chips={chips} current={current} />;
 }
 
 function Menu({
@@ -241,11 +256,4 @@ function Menu({
       ))}
     </Sidebar.Menu>
   );
-}
-
-/** The item whose href is the longest prefix of the path, so /dashboard/orders/123 marks "Orders". */
-function currentHref(items: NavItem[], pathname: string) {
-  return items
-    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }

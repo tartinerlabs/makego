@@ -18,6 +18,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import {
   CartLine,
@@ -638,18 +639,18 @@ export default function MarketingPage() {
             aria-label="Legal"
             className="flex flex-wrap gap-x-6 text-[15px] font-medium"
           >
-            <a
+            <Link
               href="/privacy"
               className="inline-flex min-h-11 items-center text-link hover:underline"
             >
               Privacy notice
-            </a>
-            <a
+            </Link>
+            <Link
               href="/terms"
               className="inline-flex min-h-11 items-center text-link hover:underline"
             >
               Terms
-            </a>
+            </Link>
           </nav>
         </div>
       </footer>

@@ -19,7 +19,6 @@ import type {
   StockMaterial,
 } from "@web/lib/data/types";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 
 type Props = {
@@ -47,7 +46,6 @@ export function FilamentForm({ materials, stock, palette, next }: Props) {
   );
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   const matched = materials
     .map((m) => ({ name: m.name, count: rows[m.id].colourIds.size }))
@@ -66,12 +64,9 @@ export function FilamentForm({ materials, stock, palette, next }: Props) {
           material: m.id,
           colourIds: rows[m.id].on ? [...rows[m.id].colourIds] : [],
         })),
+        next,
       );
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      router.push(next);
+      if (!result.ok) setError(result.error);
     });
   }
 

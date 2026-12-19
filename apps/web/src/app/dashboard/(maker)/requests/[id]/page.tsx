@@ -1,5 +1,6 @@
 import { getOwnerProfile, getReadyOnOptions, getRequest } from "@web/lib/data";
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { RequestDetail } from "./components/request-detail";
@@ -29,6 +30,8 @@ async function RequestData({
   if (!request) notFound();
   if (request.state === "accepted") redirect(`/dashboard/jobs/${request.id}`);
 
+  // Read the clock at request time, not in a prerender
+  await io();
   return (
     <RequestDetail
       request={request}

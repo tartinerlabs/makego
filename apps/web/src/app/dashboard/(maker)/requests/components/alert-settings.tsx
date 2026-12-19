@@ -4,26 +4,42 @@ import { Alert, Button, Link, Switch, toast } from "@heroui/react";
 import { setEmailAlertsAction } from "@web/lib/actions";
 import { authClient } from "@web/lib/auth-client";
 import { Bell, BellOff, Mail } from "lucide-react";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useSyncExternalStore, useTransition } from "react";
 
 type Permission = NotificationPermission | "unsupported";
 
+// Notification.permission has no change event: tell readers after we ask for it
+const listeners = new Set<() => void>();
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+}
+
+function getPermission(): Permission {
+  return "Notification" in window && "serviceWorker" in navigator
+    ? Notification.permission
+    : "unsupported";
+}
+
+// The server can't know this browser's permission
+const getServerPermission = (): Permission => "default";
+
 /** Browser notifications on this computer: the permission, and a way to ask for it. */
 export function useBrowserAlerts() {
-  // The server can't know this browser's permission: read it after hydration
-  const [permission, setPermission] = useState<Permission>("default");
-  useEffect(() => {
-    setPermission(
-      "Notification" in window && "serviceWorker" in navigator
-        ? Notification.permission
-        : "unsupported",
-    );
-  }, []);
+  const permission = useSyncExternalStore(
+    subscribe,
+    getPermission,
+    getServerPermission,
+  );
 
   async function turnOn() {
     if (permission === "unsupported") return;
     await navigator.serviceWorker.register("/sw.js");
-    setPermission(await Notification.requestPermission());
+    await Notification.requestPermission();
+    for (const listener of listeners) listener();
   }
 
   return [permission, turnOn] as const;

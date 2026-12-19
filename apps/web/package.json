@@ -7,7 +7,7 @@
     "dev:stripe": "stripe listen -p tinkroo --thin-events '*' --forward-to $(portless get tinkroo)/api/stripe/webhook --forward-thin-to $(portless get tinkroo)/api/stripe/webhook",
     "build": "next build",
     "start": "next start",
-    "check-types": "tsc --noEmit",
+    "check-types": "next typegen && tsc --noEmit",
     "auth:generate": "vercel env run -- auth generate --output src/db/schema/auth.ts --yes",
     "db:push": "vercel env run -- drizzle-kit push",
     "db:generate": "drizzle-kit generate",

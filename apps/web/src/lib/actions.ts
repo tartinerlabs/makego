@@ -18,19 +18,36 @@ import type {
   RatingInput,
   ReportReason,
 } from "@web/lib/data/types";
-import { refresh, revalidatePath } from "next/cache";
+import type { Route } from "next";
+import { refresh, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
 
 /**
  * Refresh after every action, including failures: a failure usually means the
  * data changed underneath the page (accepted elsewhere, cancelled), so the page
  * should show the current state rather than keep offering the stale action.
+ * refresh() is enough for uncached data: other routes fetch it fresh when
+ * visited, and prefetched routes stay usable. Writes that change the cached
+ * order options (the colours live Makers have) also update "order:options".
  */
 async function done<T>(result: Promise<ActionResult<T>>) {
   const r = await result;
-  // Order and job lists, and the nav counts, live on other routes too
-  revalidatePath("/", "layout");
   refresh();
   return r;
+}
+
+/**
+ * A redirect target the client sent: only a path on this site, else the
+ * fallback. Parsing as a URL catches "//host", "/\host" and "/\t/host",
+ * which browsers read as another site.
+ */
+function sitePath(path: string, fallback: Route): Route {
+  const base = "http://site.invalid";
+  if (!path.startsWith("/") || !URL.canParse(path, base)) return fallback;
+  const url = new URL(path, base);
+  return url.origin === base
+    ? (`${url.pathname}${url.search}${url.hash}` as Route)
+    : fallback;
 }
 
 // ---------- customer ----------
@@ -62,7 +79,9 @@ export async function chooseMakersAgainAction(
   ownerIds: string[],
   postalCode: string,
 ) {
-  return done(data.chooseMakersAgain(id, ownerIds, postalCode));
+  const result = await done(data.chooseMakersAgain(id, ownerIds, postalCode));
+  if (result.ok) redirect(`/dashboard/orders/${encodeURIComponent(id)}?sent=1`);
+  return result;
 }
 
 export async function cancelOrderAction(id: string) {
@@ -101,6 +120,14 @@ export async function sendOrderMessageAction(
   return done(data.sendOrderMessage(id, text, photo));
 }
 
+/**
+ * Marks the Maker's messages read once the customer has the chat open. No
+ * refresh: the open chat keeps its "new" divider until the next one.
+ */
+export async function markOrderChatReadAction(id: string) {
+  return data.markOrderChatRead(id);
+}
+
 export async function markNotificationsReadAction() {
   return done(data.markNotificationsRead());
 }
@@ -119,8 +146,16 @@ export async function acceptRequestAction(
   return done(data.acceptRequest(id, readyOn, quote));
 }
 
-export async function declineRequestAction(id: string, reason?: string) {
-  return done(data.declineRequest(id, reason));
+/** With `next`, goes there after declining. */
+export async function declineRequestAction(
+  id: string,
+  reason?: string,
+  next?: string,
+) {
+  const result = await done(data.declineRequest(id, reason));
+  if (result.ok && next !== undefined)
+    redirect(sitePath(next, "/dashboard/requests"));
+  return result;
 }
 
 export async function undoDeclineRequestAction(id: string) {
@@ -169,18 +204,37 @@ export async function sendChatMessageAction(
   return done(data.sendChatMessage(id, text, photo));
 }
 
+/**
+ * Marks the customer's messages read once the Maker has the chat open. No
+ * refresh: the open chat keeps its "new" divider until the next one.
+ */
+export async function markJobChatReadAction(id: string) {
+  return data.markJobChatRead(id);
+}
+
 // ---------- owner: profile and onboarding ----------
 
-export async function setAcceptingJobsAction(on: boolean) {
-  return done(data.setAcceptingJobs(on));
+/** With `next`, goes there after saving. */
+export async function setAcceptingJobsAction(on: boolean, next?: string) {
+  const result = await done(data.setAcceptingJobs(on));
+  updateTag("order:options");
+  if (result.ok && next !== undefined)
+    redirect(sitePath(next, "/dashboard/requests"));
+  return result;
 }
 
 export async function setEmailAlertsAction(on: boolean) {
   return done(data.setEmailAlerts(on));
 }
 
-export async function saveMakerProfileAction(input: MakerProfileInput) {
-  return done(data.saveMakerProfile(input));
+/** Onboarding steps go to `next` once saved. */
+export async function saveMakerProfileAction(
+  input: MakerProfileInput,
+  next: string,
+) {
+  const result = await done(data.saveMakerProfile(input));
+  if (result.ok) redirect(sitePath(next, "/dashboard/onboarding"));
+  return result;
 }
 
 export async function addPrinterAction(input: PrinterInput) {
@@ -200,22 +254,37 @@ export async function setMaterialStockAction(
   colourIds: string[],
   spools?: number,
 ) {
-  return done(data.setMaterialStock(material, colourIds, spools));
+  const result = await done(data.setMaterialStock(material, colourIds, spools));
+  updateTag("order:options");
+  return result;
 }
 
 export async function saveFilamentAction(
   stock: { material: MaterialId; colourIds: string[]; spools?: number }[],
+  next: string,
 ) {
-  return done(data.saveFilament(stock));
+  const result = await done(data.saveFilament(stock));
+  updateTag("order:options");
+  if (result.ok) redirect(sitePath(next, "/dashboard/onboarding"));
+  return result;
 }
 
-export async function updatePickupLocationAction(input: {
-  postalCode: string;
-  area?: string;
-}) {
-  return done(data.updatePickupLocation(input));
+/** With `next` (onboarding), goes there once saved. */
+export async function updatePickupLocationAction(
+  input: {
+    postalCode: string;
+    area?: string;
+  },
+  next?: string,
+) {
+  const result = await done(data.updatePickupLocation(input));
+  if (result.ok && next !== undefined)
+    redirect(sitePath(next, "/dashboard/onboarding"));
+  return result;
 }
 
-export async function savePricesAction(prices: MakerPrices) {
-  return done(data.savePrices(prices));
+export async function savePricesAction(prices: MakerPrices, next: string) {
+  const result = await done(data.savePrices(prices));
+  if (result.ok) redirect(sitePath(next, "/dashboard/onboarding"));
+  return result;
 }

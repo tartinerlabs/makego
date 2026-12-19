@@ -6,7 +6,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { GoogleLogin, LoginError } from "./components/google-login";
 
-export const metadata: Metadata = { title: "Log in" };
+export const metadata: Metadata = {
+  title: "Log in",
+  alternates: { canonical: "/login" },
+};
 
 /** Printer owners log in here before using the owner pages. */
 export default function LoginPage() {

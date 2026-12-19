@@ -5,7 +5,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title ?? "New request", {
       body: data.body,
-      data: { url: data.url ?? "/owner" },
+      data: { url: data.url ?? "/dashboard/requests" },
     }),
   );
 });

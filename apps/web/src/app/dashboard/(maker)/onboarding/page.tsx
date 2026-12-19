@@ -14,7 +14,7 @@ import {
 } from "@web/lib/data";
 import { formatSgd } from "@web/lib/format";
 import { Check, Clock, MapPin, Package } from "lucide-react";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import NextLink from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { FilamentForm } from "./components/filament-form";
@@ -86,19 +86,13 @@ const STEP_COPY: Record<
   },
 };
 
-type Props = {
-  searchParams: Promise<{
-    step?: string | string[];
-    /** A printer id to edit, or "new". */
-    printer?: string | string[];
-    /** "profile" when opened from the Profile page, to go back there. */
-    from?: string | string[];
-    /** Set when going to Stripe failed. */
-    payouts_error?: string | string[];
-  }>;
-};
+// Query: step, printer (a printer id or "new"), from ("profile" to go back
+// there), payouts_error (set when going to Stripe failed).
+type Props = Pick<PageProps<"/dashboard/onboarding">, "searchParams">;
 
-export default function OnboardingPage({ searchParams }: Props) {
+export default function OnboardingPage({
+  searchParams,
+}: PageProps<"/dashboard/onboarding">) {
   return (
     <Suspense fallback={<OnboardingSkeleton />}>
       <Onboarding searchParams={searchParams} />
@@ -131,7 +125,7 @@ async function Onboarding({ searchParams }: Props) {
     for (const c of s.colours) if (!palette.has(c.id)) palette.set(c.id, c);
 
   /** After saving a step, go to the next one still to do, or back to the overview. */
-  const nextHref = (current: SetupStep) => {
+  const nextHref = (current: SetupStep): Route => {
     const next = SETUP_STEPS.find((s) => s !== current && !state[s]);
     return next
       ? `/dashboard/onboarding?step=${next}`
@@ -452,7 +446,7 @@ function StepRow({
   todo?: string;
 }) {
   const copy = STEP_COPY[step];
-  const href = `/dashboard/onboarding?step=${step}`;
+  const href: Route = `/dashboard/onboarding?step=${step}`;
   return (
     <div className="flex flex-wrap items-center gap-4">
       <StepBadge state={done ? "done" : isNext ? "active" : "todo"} n={n} />

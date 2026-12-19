@@ -2,13 +2,14 @@
 
 import { Alert, AlertDialog, Button, Label, Link, Switch } from "@heroui/react";
 import { setAcceptingJobsAction } from "@web/lib/actions";
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 import { SaveError, SaveStatus, useAutosave } from "./autosave";
 
 type Props = { initialOn: boolean; canGoLive: boolean };
 
 export function ProfileHeader({ initialOn, canGoLive }: Props) {
-  const [on, setOn] = useState(initialOn);
+  // Shows the new value while saving; the server's value takes over after
+  const [on, setOn] = useOptimistic(initialOn);
   const [confirmOff, setConfirmOff] = useState(false);
   const { isPending, saved, error, save } = useAutosave();
 
@@ -19,11 +20,10 @@ export function ProfileHeader({ initialOn, canGoLive }: Props) {
   }
 
   function apply(next: boolean) {
-    setOn(next);
-    save(
-      () => setAcceptingJobsAction(next),
-      () => setOn(!next),
-    );
+    save(() => {
+      setOn(next);
+      return setAcceptingJobsAction(next);
+    });
   }
 
   return (

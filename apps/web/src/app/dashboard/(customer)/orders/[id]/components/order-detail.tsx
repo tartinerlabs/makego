@@ -49,10 +49,7 @@ const joinNames = (names: string[]) =>
 export async function OrderDetail({
   params,
   searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+}: Pick<PageProps<"/dashboard/orders/[id]">, "params" | "searchParams">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const order = await getMyOrder(id);
   if (!order) notFound();
