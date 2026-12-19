@@ -28,7 +28,7 @@ import { redirect } from "next/navigation";
  * should show the current state rather than keep offering the stale action.
  * refresh() is enough for uncached data: other routes fetch it fresh when
  * visited, and prefetched routes stay usable. Writes that change the cached
- * order options (the colours live Makers have) also update "order-options".
+ * order options (the colours live Makers have) also update "order:options".
  */
 async function done<T>(result: Promise<ActionResult<T>>) {
   const r = await result;
@@ -217,7 +217,7 @@ export async function markJobChatReadAction(id: string) {
 /** With `next`, goes there after saving. */
 export async function setAcceptingJobsAction(on: boolean, next?: string) {
   const result = await done(data.setAcceptingJobs(on));
-  updateTag("order-options");
+  updateTag("order:options");
   if (result.ok && next !== undefined)
     redirect(sitePath(next, "/dashboard/requests"));
   return result;
@@ -255,7 +255,7 @@ export async function setMaterialStockAction(
   spools?: number,
 ) {
   const result = await done(data.setMaterialStock(material, colourIds, spools));
-  updateTag("order-options");
+  updateTag("order:options");
   return result;
 }
 
@@ -264,7 +264,7 @@ export async function saveFilamentAction(
   next: string,
 ) {
   const result = await done(data.saveFilament(stock));
-  updateTag("order-options");
+  updateTag("order:options");
   if (result.ok) redirect(sitePath(next, "/dashboard/onboarding"));
   return result;
 }

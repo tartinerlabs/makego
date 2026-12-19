@@ -47,7 +47,7 @@ export const auth = betterAuth({
       },
       // A deleted Maker's stock no longer counts toward the cached order options
       afterDelete: async () => {
-        revalidateTag("order-options", { expire: 0 });
+        revalidateTag("order:options", { expire: 0 });
       },
     },
   },

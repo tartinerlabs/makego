@@ -775,12 +775,12 @@ const byUpdated = (a: { updatedAt: string }, b: { updatedAt: string }) =>
 
 /**
  * Materials, and the colours live Makers have in stock. The same for everyone,
- * so cached; the Maker writes that change it update the "order-options" tag.
+ * so cached; the Maker writes that change it update the "order:options" tag.
  */
 export async function getOrderOptions(): Promise<OrderOptions> {
   "use cache";
   cacheLife("hours");
-  cacheTag("order-options");
+  cacheTag("order:options");
   const stock = await postgres
     .select({ colourIds: makerStock.colourIds })
     .from(makerStock)

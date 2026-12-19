@@ -188,7 +188,7 @@ export const appRouter = router({
       .mutation(async ({ input }) => {
         const result = await data.saveFilament(input);
         // The colours customers can pick come from live Makers' stock
-        revalidateTag("order-options", { expire: 0 });
+        revalidateTag("order:options", { expire: 0 });
         return result;
       }),
 
@@ -205,7 +205,7 @@ export const appRouter = router({
       .mutation(async ({ input }) => {
         const result = await data.setAcceptingJobs(input.on);
         // The colours customers can pick come from live Makers' stock
-        revalidateTag("order-options", { expire: 0 });
+        revalidateTag("order:options", { expire: 0 });
         return result;
       }),
 
