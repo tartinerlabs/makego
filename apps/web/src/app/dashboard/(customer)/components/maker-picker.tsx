@@ -295,7 +295,7 @@ function MakerList({
       clearCart();
       toast.success("Request sent");
       router.push(
-        `/dashboard/orders/${encodeURIComponent(result.data.id)}?sent=1`,
+        `/dashboard/orders/${encodeURIComponent(result.data.id)}?sent=true`,
       );
     });
   };

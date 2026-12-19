@@ -80,7 +80,8 @@ export async function chooseMakersAgainAction(
   postalCode: string,
 ) {
   const result = await done(data.chooseMakersAgain(id, ownerIds, postalCode));
-  if (result.ok) redirect(`/dashboard/orders/${encodeURIComponent(id)}?sent=1`);
+  if (result.ok)
+    redirect(`/dashboard/orders/${encodeURIComponent(id)}?sent=true`);
   return result;
 }
 

@@ -38,7 +38,7 @@ export function GoLiveCard({
       // Turning on goes to the requests board
       const result = await setAcceptingJobsAction(
         next,
-        next ? "/dashboard/requests?live=1" : undefined,
+        next ? "/dashboard/requests?live=true" : undefined,
       );
       if (!result.ok) setError(result.error);
     });

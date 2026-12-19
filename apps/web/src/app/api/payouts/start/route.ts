@@ -1,5 +1,6 @@
 import { payoutsLink } from "@web/lib/data";
 import { type NextRequest, NextResponse } from "next/server";
+import { loadPayoutsStartSearchParams } from "./search-params";
 
 /**
  * Sends a signed-in Maker to Stripe's hosted payouts pages. Also Stripe's
@@ -8,10 +9,8 @@ import { type NextRequest, NextResponse } from "next/server";
  * ?kind=setup (default) or dashboard; ?from=profile to come back to Profile.
  */
 export async function GET(request: NextRequest) {
-  const params = request.nextUrl.searchParams;
-  const kind = params.get("kind") === "dashboard" ? "dashboard" : "setup";
-  const from = params.get("from") === "profile" ? "profile" : undefined;
-  const result = await payoutsLink(kind, { from });
+  const { kind, from } = loadPayoutsStartSearchParams(request);
+  const result = await payoutsLink(kind, { from: from ?? undefined });
   if (result.ok) return NextResponse.redirect(result.data.url, 303);
   const back = new URL(
     from === "profile" ? "/dashboard/profile" : "/dashboard/onboarding",
