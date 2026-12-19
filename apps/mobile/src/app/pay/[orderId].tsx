@@ -74,13 +74,14 @@ export default function PayScreen() {
       const { clientSecret, publishableKey } = await startPayment(order.id);
       await initStripe({
         publishableKey,
-        merchantIdentifier: "merchant.com.tinkroo.mobile",
+        // Apple Pay is off until the merchant ID is set up in Apple Developer.
+        // merchantIdentifier: "merchant.com.tinkroo.mobile",
         urlScheme: Linking.createURL("").replace(/:\/\/.*$/, ""),
       });
       const init = await initPaymentSheet({
         paymentIntentClientSecret: clientSecret,
         merchantDisplayName: "Tinkroo",
-        applePay: { merchantCountryCode: "SG" },
+        // applePay: { merchantCountryCode: "SG" },
         googlePay: {
           merchantCountryCode: "SG",
           currencyCode: "SGD",
